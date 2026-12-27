@@ -18,7 +18,7 @@ enum WineLaunchFailure: Equatable, Sendable {
         case .vulkanUnavailable:
             return "The game could not create a Vulkan instance, so the graphics driver is unavailable. Check your Graphics settings (MoltenVK is the safe choice) and ensure the Wine runtime is complete." + logLine
         case .clientCrashed:
-            return "The game client reported a fatal crash (ERROR #132 / memory access violation)." + logLine
+            return "The game client reported a fatal exception. Check the game?s Errors folder for a crash report." + logLine
         case .runtimeFault:
             return "Wine or its translation runtime reported a fatal error. Check the launch log for details." + logLine
         case .unhandledException:
@@ -36,6 +36,7 @@ enum WineOutputClassifier {
     static let startupWindow: TimeInterval = 10
 
     static let error132Markers = [
+        "Fatal exception!", // izo/WoWSilicon-silo 51fb6b597, including clean exits
         "ERROR #132",
         "ACCESS_VIOLATION"
     ]
@@ -103,7 +104,7 @@ struct BoundedOutputTail: Sendable {
 
     mutating func append(_ chunk: String) {
         partial += chunk
-        while let newline = partial.firstIndex(of: "\n") {
+        while let newline = partial.firstIndex(where: \.isNewline) {
             push(String(partial[partial.startIndex..<newline]))
             partial = String(partial[partial.index(after: newline)...])
         }
@@ -137,6 +138,7 @@ final class WineOutputCapture: @unchecked Sendable {
     private var handle: FileHandle?
     private var written = 0
     private var sawClientCrash = false
+    private var markerOverlap = ""
 
     // Limit only the launcher's own generated session files, including older captures.
     static func trimLogs(in folder: URL, preserving current: URL) {
@@ -176,8 +178,12 @@ final class WineOutputCapture: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         tail.append(text)
-        if !sawClientCrash && WineOutputClassifier.containsClientCrash(text) {
-            sawClientCrash = true
+        if !sawClientCrash {
+            // A pipe read can split the marker. Remember the result even after tail eviction.
+            let combined = markerOverlap + text
+            sawClientCrash = WineOutputClassifier.containsClientCrash(combined)
+            let overlap = (WineOutputClassifier.error132Markers.map { $0.count }.max() ?? 1) - 1
+            markerOverlap = String(combined.suffix(overlap))
         }
         if let handle, written < Self.maxLogBytes {
             let remaining = Self.maxLogBytes - written

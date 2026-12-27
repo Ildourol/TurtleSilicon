@@ -2,6 +2,16 @@ import XCTest
 @testable import WoWSiliconSwift
 
 final class WineOutputClassifierTests: XCTestCase {
+    func testSplitFatalMarkerSurvivesCRLFTailEviction() {
+        let capture = WineOutputCapture(logURL: nil)
+        capture.append(Data("Fatal exce".utf8))
+        capture.append(Data("ption!\r\n".utf8))
+        capture.append(Data(String(repeating: "later\r\n", count: 60).utf8))
+        XCTAssertFalse(capture.tailText.contains("Fatal"))
+        XCTAssertEqual(WineOutputClassifier.classify(exitCode: 0, duration: 60,
+            outputTail: capture.tailText, sawClientCrash: capture.detectedClientCrash), .clientCrashed)
+    }
+
     func testRuntimeFailuresAfterStartup() {
         for marker in ["wine: Unhandled trap", "rosetta error: translation", "assertion failed [x]"] {
             XCTAssertEqual(WineOutputClassifier.classify(exitCode: 1, duration: 60, outputTail: marker), .runtimeFault)
