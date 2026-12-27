@@ -263,11 +263,12 @@ enum ModService {
         }
         var outputLines: [String] = []
         let rawLines = existingContent.components(separatedBy: "\n")
-        let hadTrailingNewline = existingContent.hasSuffix("\n")
+        // Use utf8 byte check: in Swift "\r\n" is one Character, so hasSuffix("\n") is false for CRLF.
+        let hadTrailingNewline = existingContent.utf8.last == 0x0A
         let iterLines = hadTrailingNewline && rawLines.last == "" ? Array(rawLines.dropLast()) : rawLines
 
         for rawLine in iterLines {
-            let hasCR = rawLine.hasSuffix("\r")
+            let hasCR = rawLine.utf8.last == 0x0D
             let body = hasCR ? String(rawLine.dropLast()) : rawLine
             let trimmed = body.trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty || trimmed.hasPrefix("#") {

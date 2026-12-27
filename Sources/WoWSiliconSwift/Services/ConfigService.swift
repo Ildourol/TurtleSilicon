@@ -366,7 +366,7 @@ struct ConfigService {
 
         let eol = content.contains("\r\n") ? "\r\n" : "\n"
         var newContent = content
-        if !newContent.isEmpty && !newContent.hasSuffix("\n") {
+        if !newContent.isEmpty && newContent.utf8.last != 0x0A {
             newContent += eol
         }
         newContent += replacement + eol
@@ -376,7 +376,7 @@ struct ConfigService {
     private static func removeSetting(content: String, key: String) -> String {
         let escapedKey = NSRegularExpression.escapedPattern(for: key)
         let pattern = #"(?i)^[ \t]*set[ \t]+"# + escapedKey + #"[ \t]+"[^"]*""#
-        let hadTrailingNewline = content.hasSuffix("\n")
+        let hadTrailingNewline = content.utf8.last == 0x0A
         let eol = content.contains("\r\n") ? "\r\n" : "\n"
         var lines = content.components(separatedBy: "\n")
         if hadTrailingNewline, lines.last == "" {
@@ -384,7 +384,7 @@ struct ConfigService {
         }
 
         lines.removeAll { line in
-            let body = line.hasSuffix("\r") ? String(line.dropLast()) : line
+            let body = line.utf8.last == 0x0D ? String(line.dropLast()) : line
             return body.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
         }
 
