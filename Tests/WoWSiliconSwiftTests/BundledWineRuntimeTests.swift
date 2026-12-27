@@ -250,4 +250,39 @@ final class BundledWineRuntimeTests: XCTestCase {
         XCTAssertTrue(report.issues.contains(where: { $0.contains("mtld3d.conf") }))
         XCTAssertTrue(report.issues.contains(where: { $0.contains("runtime-lock.json") }))
     }
+
+    func testValidateProvenanceAcceptsPreview330ARM64FEXRuntime() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TortoiseRuntimeProvFEX-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("lib/aarch64"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("share/wowsilicon"), withIntermediateDirectories: true)
+
+        for name in ["wine", "wineserver"] {
+            let exe = root.appendingPathComponent("bin/\(name)")
+            try Data("#!/bin/sh\n".utf8).write(to: exe)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
+        }
+        try Data("# mtld3d\n".utf8).write(to: root.appendingPathComponent("lib/mtld3d.conf"))
+        // Preview 3.3.0 stores runtimeRevision as integer 18.
+        try Data(#"{"runtimeRevision":18,"wine":{"version":"11.13"},"mtld3d":{"version":"v0.13.0"}}"#.utf8)
+            .write(to: root.appendingPathComponent("share/wowsilicon/runtime-lock.json"))
+        try Data(#"{"macOSMinimumVersion":"26.5","fex":{"sourceCommit":"e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6"}}"#.utf8)
+            .write(to: root.appendingPathComponent("share/wowsilicon/arm64-runtime-lock.json"))
+
+        let report = BundledWineRuntime.validateProvenance(rootURL: root)
+        XCTAssertTrue(report.isValid, report.issues.joined(separator: "; "))
+        XCTAssertEqual(report.runtimeRevision, "r18")
+        XCTAssertEqual(report.mtld3dVersion, "v0.13.0")
+        XCTAssertTrue(report.isARM64FEX)
+        XCTAssertEqual(report.minimumMacOSVersion, "26.5")
+        XCTAssertEqual(report.fexCommit, "e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6")
+
+        let env = BundledWineRuntime.makeEnvironment(
+            resourceURL: nil,
+            environment: [BundledWineRuntime.environmentOverride: root.path]
+        )
+        XCTAssertTrue(env["DYLD_LIBRARY_PATH"]?.hasPrefix(root.appendingPathComponent("lib/aarch64").path) == true)
+    }
 }

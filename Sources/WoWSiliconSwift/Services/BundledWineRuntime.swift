@@ -82,20 +82,28 @@ enum BundledWineRuntime {
         result.merge(parseEnvironmentVariables(customVariables)) { _, custom in custom }
         result = BundledX87Runtime.removingWineEnvironmentKeys(from: result)
         result["WINEPREFIX"] = winePrefixURL.path
-        guard let externalURL = externalLibraryDirectoryURL(
+        guard let rootURL = rootURL(
             resourceURL: resourceURL,
             environment: environment
         ) else {
             return result
         }
 
+        var searchPaths: [String] = []
+        // Preview 3.3.0 ARM64/FEX runtimes place host arm64 dylibs in lib/aarch64.
+        let arm64LibURL = rootURL.appendingPathComponent("lib/aarch64", isDirectory: true)
+        if FileManager.default.fileExists(atPath: arm64LibURL.path) {
+            searchPaths.append(arm64LibURL.path)
+        }
+        let externalURL = rootURL.appendingPathComponent("lib/external", isDirectory: true)
+        searchPaths.append(externalURL.path)
+
         let existing = environment["DYLD_LIBRARY_PATH"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if let existing, !existing.isEmpty {
-            result["DYLD_LIBRARY_PATH"] = "\(externalURL.path):\(existing)"
-        } else {
-            result["DYLD_LIBRARY_PATH"] = externalURL.path
+            searchPaths.append(existing)
         }
+        result["DYLD_LIBRARY_PATH"] = searchPaths.joined(separator: ":")
         return result
     }
 
@@ -181,13 +189,16 @@ enum BundledWineRuntime {
         let runtimeRevision: String?
         let wineVersion: String?
         let mtld3dVersion: String?
+        let isARM64FEX: Bool
+        let minimumMacOSVersion: String?
+        let fexCommit: String?
         let issues: [String]
 
         var isValid: Bool { issues.isEmpty }
     }
 
     /// Read-only, fail-closed integrity check for a bundled Wine runtime directory (TS-04).
-    /// Verifies executable entry points, `mtld3d.conf`, and `runtime-lock.json` metadata
+    /// Supports both x86_64 Rosetta (`r17`) and ARM64 FEX (`r18` / Preview 3.3.0) layouts
     /// without executing binaries or modifying the runtime.
     static func validateProvenance(
         rootURL: URL,
@@ -201,6 +212,9 @@ enum BundledWineRuntime {
                 runtimeRevision: nil,
                 wineVersion: nil,
                 mtld3dVersion: nil,
+                isARM64FEX: false,
+                minimumMacOSVersion: nil,
+                fexCommit: nil,
                 issues: ["Runtime directory missing at \(rootURL.path)."]
             )
         }
@@ -221,6 +235,18 @@ enum BundledWineRuntime {
             issues.append("Missing lib/mtld3d.conf.")
         }
 
+        let arm64LockURL = rootURL.appendingPathComponent("share/wowsilicon/arm64-runtime-lock.json", isDirectory: false)
+        var isARM64FEX = false
+        var minMacOS: String?
+        var fexCommit: String?
+        if let arm64Data = try? Data(contentsOf: arm64LockURL),
+           let arm64Lock = try? JSONSerialization.jsonObject(with: arm64Data) as? [String: Any] {
+            isARM64FEX = true
+            minMacOS = (arm64Lock["macOSMinimumVersion"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            fexCommit = ((arm64Lock["fex"] as? [String: Any])?["sourceCommit"] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
         let lockURL = rootURL.appendingPathComponent("share/wowsilicon/runtime-lock.json", isDirectory: false)
         guard let lockData = try? Data(contentsOf: lockURL),
               let lock = try? JSONSerialization.jsonObject(with: lockData) as? [String: Any] else {
@@ -229,11 +255,21 @@ enum BundledWineRuntime {
                 runtimeRevision: nil,
                 wineVersion: nil,
                 mtld3dVersion: nil,
+                isARM64FEX: isARM64FEX,
+                minimumMacOSVersion: minMacOS,
+                fexCommit: fexCommit,
                 issues: issues
             )
         }
 
-        let revision = (lock["runtimeRevision"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let revision: String?
+        if let str = lock["runtimeRevision"] as? String {
+            revision = str.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else if let num = lock["runtimeRevision"] as? Int {
+            revision = "r\(num)"
+        } else {
+            revision = nil
+        }
         let wineVersion = ((lock["wine"] as? [String: Any])?["version"] as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let mtld3dVersion = ((lock["mtld3d"] as? [String: Any])?["version"] as? String)?
@@ -253,6 +289,9 @@ enum BundledWineRuntime {
             runtimeRevision: revision,
             wineVersion: wineVersion,
             mtld3dVersion: mtld3dVersion,
+            isARM64FEX: isARM64FEX,
+            minimumMacOSVersion: minMacOS,
+            fexCommit: fexCommit,
             issues: issues
         )
     }

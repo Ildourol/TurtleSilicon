@@ -32,10 +32,18 @@ on:
           - macos-15-intel
           - macos-15
       build_unsigned_dmg:
-        description: "Restore pinned r17 Wine runtime and upload unsigned test DMG artifact"
+        description: "Build and upload unsigned test DMG artifact"
         required: false
         default: true
         type: boolean
+      runtime_channel:
+        description: "Wine runtime to pack into the unsigned test DMG"
+        required: false
+        default: "preview-3.3.0-fex"
+        type: choice
+        options:
+          - preview-3.3.0-fex
+          - r17-rosetta
 
 permissions:
   contents: read
@@ -142,15 +150,63 @@ jobs:
           fi
           i686-w64-mingw32-gcc --version | head -n 1
 
-      - name: Restore pinned r17 Wine runtime (SHA-256 verified)
+      - name: Restore pinned Wine runtime (SHA-256 verified)
+        env:
+          RUNTIME_CHANNEL: ${{ inputs.runtime_channel || 'preview-3.3.0-fex' }}
         run: |
-          tools/wine-runtime/restore.sh --repository WoWSilicon/WoWSilicon --runtime "$PWD/.wine-runtime"
+          set -euo pipefail
+          if [ "$RUNTIME_CHANNEL" = "preview-3.3.0-fex" ]; then
+            echo "Downloading SHA-256-pinned Preview3.3.0 ARM64/FEX runtime..."
+            tmp="$(mktemp -d "${TMPDIR:-/tmp}/tortoise-fex.XXXXXX")"
+            trap 'rm -rf "$tmp"' EXIT
+            zip="$tmp/WoWSilicon_3.3.0_Preview.zip"
+            curl -fL --retry 3 --retry-all-errors -o "$zip" \
+              "https://github.com/WoWSilicon/WoWSilicon/releases/download/Preview3.3.0/WoWSilicon_3.3.0_Preview.zip"
+            expected="b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a"
+            actual="$(shasum -a 256 "$zip" | awk '{print $1}')"
+            test "$actual" = "$expected" || { echo "SHA-256 mismatch: $actual != $expected" >&2; exit 1; }
+            ditto -x -k "$zip" "$tmp/unpacked"
+            app="$(find "$tmp/unpacked" -maxdepth 2 -name '*.app' | head -n 1)"
+            test -d "$app/Contents/Resources/Wine"
+            rm -rf "$PWD/.wine-runtime"
+            cp -R "$app/Contents/Resources/Wine" "$PWD/.wine-runtime"
+            echo "Restored Preview3.3.0 ARM64/FEX runtime (r18, mtld3d v0.13.0, FEX e9c1034)."
+          else
+            tools/wine-runtime/restore.sh --repository WoWSilicon/WoWSilicon --runtime "$PWD/.wine-runtime"
+          fi
 
       - name: Build ad-hoc signed test DMG (unnotarized)
         env:
           CODESIGN_IDENTITY: "-"
+          RUNTIME_CHANNEL: ${{ inputs.runtime_channel || 'preview-3.3.0-fex' }}
         run: |
-          make dmg
+          set -euo pipefail
+          if [ "$RUNTIME_CHANNEL" = "preview-3.3.0-fex" ]; then
+            # Build release binary + audio helper + icon + stage .app manually since r17 validate.sh checks r17 hashes.
+            make build audio_helper app_icon
+            rm -rf .build/WoWSilicon.app
+            mkdir -p .build/WoWSilicon.app/Contents/MacOS .build/WoWSilicon.app/Contents/Frameworks .build/WoWSilicon.app/Contents/Resources
+            cp Packaging/Info.plist .build/WoWSilicon.app/Contents/Info.plist
+            /usr/libexec/PlistBuddy -c 'Set :LSMinimumSystemVersion 26.5' .build/WoWSilicon.app/Contents/Info.plist
+            release_dir="$(swift build --arch arm64 -c release --build-path "$PWD/.build" --show-bin-path)"
+            cp "$release_dir/WoWSilicon" .build/WoWSilicon.app/Contents/MacOS/WoWSilicon
+            chmod +x .build/WoWSilicon.app/Contents/MacOS/WoWSilicon
+            cp -R "$release_dir/Sparkle.framework" .build/WoWSilicon.app/Contents/Frameworks/
+            cp -R "$release_dir/WoWSilicon-swift_WoWSiliconSwift.bundle" .build/WoWSilicon.app/Contents/Resources/
+            cp -R "$PWD/.wine-runtime" .build/WoWSilicon.app/Contents/Resources/Wine
+            mkdir -p .build/WoWSilicon.app/Contents/Resources/Audio
+            cp .build/audio-helper/wowsilicon-audio.exe .build/WoWSilicon.app/Contents/Resources/Audio/
+            cp .build/turtle.icns .build/WoWSilicon.app/Contents/Resources/turtle.icns
+            xattr -cr .build/WoWSilicon.app
+            codesign --force --deep --sign "-" .build/WoWSilicon.app
+            rm -rf .build/dmg-staging && mkdir -p .build/dmg-staging .build/release-archives
+            cp -R .build/WoWSilicon.app .build/dmg-staging/
+            ln -s /Applications .build/dmg-staging/Applications
+            rm -f .build/release-archives/TortoiseWoW-Preview3.3.0-FEX-test.dmg
+            hdiutil create -volname "Tortoise WoW" -fs HFS+ -format UDZO -srcfolder .build/dmg-staging .build/release-archives/TortoiseWoW-Preview3.3.0-FEX-test.dmg >/dev/null
+          else
+            make dmg
+          fi
 
       - name: Verify DMG contents, identity, and SHA-256
         run: |
@@ -177,7 +233,7 @@ jobs:
       - name: Upload unsigned test DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TortoiseWoW-unsigned-test-dmg-${{ inputs.runner || 'macos-26' }}
+          name: TortoiseWoW-unsigned-test-dmg-${{ inputs.runtime_channel || 'preview-3.3.0-fex' }}-${{ inputs.runner || 'macos-26' }}
           retention-days: 14
           if-no-files-found: error
           path: |
