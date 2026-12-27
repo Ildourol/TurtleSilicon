@@ -18,7 +18,7 @@ For **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`), load the relevant role 
 | [compatibility](compatibility.md) | Client profiles, DLL lists, server state, `COMPATIBILITY.md` | [client-preflight](../.agents/skills/client-preflight/SKILL.md), [migration-slice](../.agents/skills/migration-slice/SKILL.md) | `qa-security` |
 | [addons](addons.md) | Addon state, archive safety, addon recovery | [addon-safety](../.agents/skills/addon-safety/SKILL.md), [migration-slice](../.agents/skills/migration-slice/SKILL.md) | `qa-security` |
 | [macos-ui](macos-ui.md) | SwiftUI state, compact layout, accessibility, `650x600` window | [regression-review](../.agents/skills/regression-review/SKILL.md), [runtime-triage](../.agents/skills/runtime-triage/SKILL.md) | `qa-security` |
-| [qa-security](qa-security.md) | Independent review, privacy, failure paths, synthetic fixtures | [regression-review](../.agents/skills/regression-review/SKILL.md), [isolation-audit](../.agents/skills/isolation-audit/SKILL.md) | `lead` |
+| [qa-security](qa-security.md) | Independent review, privacy, failure paths, synthetic fixtures | [regression-review](../.agents/skills/regression-review/SKILL.md), [isolation-audit](../.agents/skills/isolation-audit/SKILL.md), [ci-pipeline-audit](../.agents/skills/ci-pipeline-audit/SKILL.md) | `lead` |
 | [release-docs](release-docs.md) | Release process, attribution, `RELEASE.md`, `SECURITY-LICENSING.md`, notices | [release-readiness](../.agents/skills/release-readiness/SKILL.md), [session-handoff](../.agents/skills/session-handoff/SKILL.md) | `qa-security` |
 
 ## Skill index and permissions
@@ -26,6 +26,7 @@ For **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`), load the relevant role 
 | Skill | Permission class | Typical use |
 |---|---|---|
 | [addon-safety](../.agents/skills/addon-safety/SKILL.md) | `writes local files` (assigned scope and disposable fixtures only) | Review addon repository/archive install and rollback |
+| [ci-pipeline-audit](../.agents/skills/ci-pipeline-audit/SKILL.md) | `read-only` | Audit GitHub Actions macOS CI, caching, runtime pins, DMG staging, and rollback readiness |
 | [client-preflight](../.agents/skills/client-preflight/SKILL.md) | `read-only` | Classify local client and loader metadata without executing it |
 | [graphics-audit](../.agents/skills/graphics-audit/SKILL.md) | `writes local files` (temporary fixtures only) | Validate one proposed graphics setting and its writers |
 | [isolation-audit](../.agents/skills/isolation-audit/SKILL.md) | `read-only` | Check for cross-install writes and identity collisions |

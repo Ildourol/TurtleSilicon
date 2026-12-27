@@ -1,11 +1,20 @@
 # Current State â€” Tortoise Silicon Mod
 
-**Updated:** 2026-12-27 (`tortoise` default branch: Preview 3.3.0 ARM64/FEX runtime support + `TS-09` + `TS-10` + privacy-safe shortcut logs)
+**Updated:** 2026-12-27 (`feat/ci-pipeline` branched from `tortoise` @ `93adaee`; CI/CD, Wine runtime caching, staged DMG verification, Linux checks, and build docs complete locally — pending macOS CI validation)
 **Destination:** `<fork-root>` (`https://github.com/Ildourol/TurtleSilicon`)
 **Branches:**
-- `tortoise` (**default branch**, carries all Tortoise WoW Stage 1â€“3 commits on top of `2d383ff`)
-- `main` @ `2d383ff` (**historic baseline** â€” untouched; matches upstream `WoWSilicon/WoWSilicon` `main` and `Preview3.3.0` tag)
-**Status:** 0.1.0 (30203) test candidate. macOS 26 run #52160792279 attempt 2 at 67e6a8e4d8a93697a3930ef42aa1b1ea78a2e54b built successfully and passed 194/195 tests. Tests/WoWSiliconSwiftTests/TroubleshootingServiceTests.swift:84 expected the selected x87 translation. Sources/WoWSiliconSwift/Services/TroubleshootingService.swift:370 had renamed it unconditionally. The fix distinguishes FEX from the saved preference. Verify the next dispatch before using the DMG.
+- `feat/ci-pipeline` (**local working branch**, CI/CD & runtime optimization pipeline on top of `93adaee`; no pushes, tags, or CI dispatches yet)
+- `tortoise` (**default branch**, untouched @ `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371`)
+- `main` @ `2d383ff` (**historic baseline** — untouched; matches upstream `WoWSilicon/WoWSilicon` `main` and `Preview3.3.0` tag)
+**Status:** Local `feat/ci-pipeline` optimization complete and reviewed by independent `qa-security` (all Critical/High/Medium/Low findings resolved). Live read-only baseline snapshot: `52169989808` attempt 2 (`4c29c0c`, `macos-26`) passed 196/196 tests then failed mounted `cmp` on missing `Contents/Resources/Patching/DllLoader/libDllLdr.dll`; `52174515160` (`macos-15`) and `52172634340` (`macos-26`) both timed out/cancelled at `22:02:05Z` (~15m00s queue wait); `52176350147` (`macos-15-intel`) finished debug build (`2m06s`) and tests (`56s`) on `x86_64` and moved to `mingw-w64`.
+
+## CI/CD Pipeline Optimization (`feat/ci-pipeline`, Local Only)
+
+- **Workflow & runner gating:** `.github/workflows/ci-macos.yml` keeps Linux `docs-and-static` automatic on push/PR (with `labeled` PR event type added), gates macOS builds/DMGs to `workflow_dispatch` or PR label `run-macos-ci`, separates concurrency groups (`ci-package-*`, `ci-compat-*` non-cancelling; `ci-dev-*` cancelling), adds pre-flight `scripts/ci/check-runner-compat.sh`, uses `HOMEBREW_NO_AUTO_UPDATE=1` for `mingw-w64`, splits SwiftPM cache restore/save (keyed on OS/arch/Xcode/Swift/`Package.swift`/`Package.resolved`), uses `compression-level: 0` for UDZO DMG uploads, and emits job summaries via `scripts/ci/write-build-report.py`. `.github/workflows/release.yml` remains disabled.
+- **Verified archive-first runtime caching:** Added `Packaging/WineRuntime/preview-runtime-lock.json` (`199,199,827` B ZIP vs `569,826,716` B extracted `Wine/`), `scripts/ci/runtime-cache-key.py`, `scripts/ci/restore-runtime.sh` (verifies archive size/SHA-256, `arm64-runtime-lock.json` SHA-256, symlink containment, regular/symlink target hashes, licenses, and 3 pinned DLLs staged outside `Sources/`), and hardened `tools/wine-runtime/restore.sh` with sibling staging, free-space check, and dangling-symlink guard.
+- **12-stage DMG packaging & DLL integrity:** Added `scripts/ci/verify-bundle-dlls.py` (supports both flat `<bundle>/Patching/` and nested `<bundle>/Contents/Resources/Patching/`, fails closed on dual/missing/empty/corrupt/symlink DLLs) and `scripts/ci/package-dmg.sh` (pre-sign, post-sign, and mounted read-only DMG verification + `build-manifest.json` + timing JSON).
+- **Makefile, Linux checks & tests:** Deferred macro evaluation and added `test`, `bin-path-release`, `build-info`, `verify_bundle` in `Makefile`; added `scripts/ci/check-linux-static.py` and `scripts/ci/tests/test_ci_pipeline.py` (20 synthetic tests).
+- **Docs, ADR, reports & skill:** Added `docs/build/{BUILD_ARCHITECTURE,CI_CD_AUDIT,RUNNER_COMPATIBILITY,CACHE_STRATEGY,WINE_RUNTIME_INTEGRITY,DMG_PACKAGING,BUILD_PERFORMANCE,TROUBLESHOOTING,SELF_HOSTED_RUNNER,ROLLBACK}.md`, `docs/decisions/CI_CD_OPTIMIZATION_ADR.md`, `docs/reports/{BUILD_BASELINE,BUILD_OPTIMIZATION_REPORT,REGRESSION_REPORT}.md`, and `.agents/skills/ci-pipeline-audit/SKILL.md` (routed in `agents/README.md`).
 
 ## Candidate changes
 
@@ -91,4 +100,4 @@ Windows checks for this slice include `python scripts/check-migration-docs.py`, 
 
 **Copy-paste T3 prompt to continue**
 
-> On tortoise, check the most recent 0.1.0 Preview FEX workflow dispatch and compare its SHA with the branch. Fix any errors commit by commit. Verify the DMG and checksum, audit runtime source and notices, and record remaining M4 checks. Leave main and the upstream publisher untouched.
+> Review `feat/ci-pipeline` commits and approve whether to push the branch to `origin` and run ONE on-demand `workflow_dispatch` on `macos-26` (`mode: package`, `build_unsigned_dmg: true`, `runtime_channel: preview-3.3.0-fex`) to measure cold-cache timing, verify `lib/wine/aarch64-unix/libvulkan.1.dylib` inside the real Preview ZIP on macOS, confirm all 196+ Swift tests and mounted-DMG DLL checks pass, and produce an unsigned test DMG for M4 MacBook Air end testing. Keep `main`, `tortoise`, and `.github/workflows/release.yml` untouched.
