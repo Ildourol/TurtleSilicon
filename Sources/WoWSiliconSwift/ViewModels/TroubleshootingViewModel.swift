@@ -130,7 +130,7 @@ final class TroubleshootingViewModel: ObservableObject, Identifiable {
     func resetApplicationSupport() {
         perform(action: "Resetting Tortoise WoW…") {
             try TroubleshootingService.resetApplicationSupport()
-            return "Tortoise WoW configuration removed. Please restart the app."
+            return "Tortoise WoW configuration removed. Backups were kept. Please restart the app."
         }
     }
 
