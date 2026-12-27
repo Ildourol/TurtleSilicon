@@ -2,6 +2,12 @@
 
 **Updated:** 2026-12-27. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## 0.2.0 development
+
+See [DLL manager and roadmap](V0.2.0.md). Local branch feat/0.2.0-dll-manager adds an inventory and import guards. No new build or runtime validation yet.
+
+Next prompt: Implement TS-09 transactional loader list edits with synthetic rollback tests before enabling root DLL toggles. Keep VanillaHelpers blocked under FEX.
+
 ## TS-09 companion follow-up
 
 Base 93adaeeadd7ad1c9f46fc51c773a5b6d9033f371 passed 196 tests and mounted verification in run 52176350147. Commit ad7e306 adds read-only companion fingerprints and preserves root DLL placement. It is not in the DMG. VanillaHelpers v1.1.2 remains blocked under FEX. Camera and UnitXP interaction is untested. Windows verified three hashes and two i386 headers. No client or DLL execution.
