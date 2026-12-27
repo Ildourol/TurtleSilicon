@@ -24,8 +24,11 @@ final class GameLaunchCoordinator {
     typealias ProcessCountProvider = @Sendable () -> Int?
     typealias GameLauncher = (GameVersion) async throws -> Void
 
+    static let defaultAudioBusyTimeout: TimeInterval = 10
+
     private let processCountProvider: ProcessCountProvider
     private let gameLauncher: GameLauncher
+    private let audioBusyTimeout: TimeInterval
     private var pendingVersion: GameVersion?
     private var playToWineInterval: LaunchPerformanceInterval?
 
@@ -35,10 +38,12 @@ final class GameLaunchCoordinator {
         },
         gameLauncher: @escaping GameLauncher = { version in
             try await LaunchService.shared.launch(version: version)
-        }
+        },
+        audioBusyTimeout: TimeInterval = defaultAudioBusyTimeout
     ) {
         self.processCountProvider = processCountProvider
         self.gameLauncher = gameLauncher
+        self.audioBusyTimeout = audioBusyTimeout
     }
 
     func prepareLaunch(
@@ -47,7 +52,12 @@ final class GameLaunchCoordinator {
     ) async -> GameLaunchPreflight {
         beginMeasurement(for: version)
 
+        let audioDeadline = Date().addingTimeInterval(max(0, audioBusyTimeout))
         while isAudioBusy() {
+            if Date() >= audioDeadline {
+                finishMeasurement(outcome: "audio busy timeout")
+                break
+            }
             do {
                 try await Task.sleep(for: .milliseconds(100))
             } catch {

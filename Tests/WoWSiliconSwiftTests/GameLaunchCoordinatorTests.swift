@@ -57,6 +57,27 @@ final class GameLaunchCoordinatorTests: XCTestCase {
         XCTAssertEqual(base, "base")
         XCTAssertEqual(tweaked, "tweaked")
     }
+
+    func testAudioBusyWaitTimesOutInsteadOfHanging() async throws {
+        let version = try XCTUnwrap(VersionManager.defaultVersions[VersionManager.defaultCurrentVersionID])
+        let coordinator = GameLaunchCoordinator(
+            processCountProvider: { 0 },
+            audioBusyTimeout: 0.15
+        )
+
+        let preflight = await coordinator.prepareLaunch(version: version, isAudioBusy: { true })
+        guard case .ready(let processCount) = preflight else {
+            return XCTFail("Expected preflight to proceed after audioBusy timeout")
+        }
+        XCTAssertEqual(processCount, 0)
+    }
+
+    func testProtectedEnvironmentKeysAreStrippedFromCustomShellAssignments() {
+        let result = BundledWineRuntime.shellEnvironmentAssignments(
+            "WINEPREFIX=/evil;DYLD_LIBRARY_PATH=/evil;WOWSILICON_SPATIAL_AUDIO_CONTROL=/evil;WOWSILICON_NORMALIZE_AUDIO_CONTROL=/evil;FOO=bar"
+        )
+        XCTAssertEqual(result, "FOO='bar'")
+    }
 }
 
 private actor LaunchCounter {

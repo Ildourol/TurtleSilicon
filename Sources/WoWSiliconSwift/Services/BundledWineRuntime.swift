@@ -119,11 +119,22 @@ enum BundledWineRuntime {
         return result
     }
 
+    /// Environment keys managed exclusively by the launcher so user overrides cannot redirect
+    /// bottle isolation, audio control files, or dynamic library loading.
+    static let protectedEnvironmentKeys: Set<String> = [
+        "WINEPREFIX",
+        "DYLD_LIBRARY_PATH",
+        "WOWSILICON_SPATIAL_AUDIO_CONTROL",
+        "WOWSILICON_NORMALIZE_AUDIO_CONTROL"
+    ]
+
     static func shellEnvironmentAssignments(_ rawValue: String) -> String {
         var variables = BundledX87Runtime.removingWineEnvironmentKeys(
             from: parseEnvironmentVariables(rawValue)
         )
-        variables.removeValue(forKey: "WINEPREFIX")
+        for key in protectedEnvironmentKeys {
+            variables.removeValue(forKey: key)
+        }
         return variables.sorted { $0.key < $1.key }
             .map { "\($0.key)=\(shellQuote($0.value))" }
             .joined(separator: " ")
