@@ -105,7 +105,12 @@ struct OptionsView: View {
             }
             optionAsAltControls
             retinaModeControls
-            rosettaX87Controls
+            if BundledWineRuntime.usesFEX() {
+                Text("FEX handles x87 translation automatically.")
+                    .foregroundStyle(.secondary)
+            } else {
+                rosettaX87Controls
+            }
             Divider()
                 .padding(.vertical, 4)
             wineBottleControls

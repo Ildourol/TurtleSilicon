@@ -185,6 +185,15 @@ enum BundledWineRuntime {
         return configurationURL
     }
 
+    static func usesFEX(root: URL? = BundledWineRuntime.rootURL()) -> Bool {
+        guard let root else { return false }
+        return FileManager.default.fileExists(atPath: root.appendingPathComponent("share/wowsilicon/arm64-runtime-lock.json").path)
+    }
+
+    static func effectiveX87(_ saved: X87Backend, root: URL? = BundledWineRuntime.rootURL()) -> X87Backend {
+        usesFEX(root: root) ? .disabled : saved
+    }
+
     struct RuntimeProvenanceReport: Equatable, Sendable {
         let runtimeRevision: String?
         let wineVersion: String?

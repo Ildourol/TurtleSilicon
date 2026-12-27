@@ -233,6 +233,7 @@ final class BundledWineRuntimeTests: XCTestCase {
         let report = BundledWineRuntime.validateProvenance(rootURL: root)
         XCTAssertTrue(report.isValid, report.issues.joined(separator: "; "))
         XCTAssertEqual(report.runtimeRevision, "r17")
+        XCTAssertEqual(BundledWineRuntime.effectiveX87(.rosettaX87, root: root), .rosettaX87)
         XCTAssertEqual(report.wineVersion, "11.13")
         XCTAssertEqual(report.mtld3dVersion, "v0.7.0")
     }
@@ -274,6 +275,7 @@ final class BundledWineRuntimeTests: XCTestCase {
         let report = BundledWineRuntime.validateProvenance(rootURL: root)
         XCTAssertTrue(report.isValid, report.issues.joined(separator: "; "))
         XCTAssertEqual(report.runtimeRevision, "r18")
+        XCTAssertEqual(BundledWineRuntime.effectiveX87(.rosettaX87, root: root), .disabled)
         XCTAssertEqual(report.mtld3dVersion, "v0.13.0")
         XCTAssertTrue(report.isARM64FEX)
         XCTAssertEqual(report.minimumMacOSVersion, "26.5")

@@ -367,7 +367,7 @@ enum TroubleshootingService {
 
             baseLog += "\nVersion Settings:\n"
             let settings = version.settings
-            baseLog += "  x87 Translation: \(settings.x87Backend.displayName) (\(settings.x87Backend.rawValue))\n"
+            baseLog += "  Saved x87 preference (ignored on FEX): \(settings.x87Backend.displayName) (\(settings.x87Backend.rawValue))\n"
             baseLog += "  Vanilla Tweaks: \(settings.enableVanillaTweaks)\n"
             baseLog += "  Remap Option as Alt: \(settings.remapOptionAsAlt)\n"
             baseLog += "  Auto Delete WDB: \(settings.autoDeleteWdb)\n"
