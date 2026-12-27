@@ -3,10 +3,10 @@
 **Updated:** 2026-12-27 (`feat/ci-pipeline` branched from `tortoise` @ `93adaee`; CI/CD, Wine runtime caching, staged DMG verification, Linux checks, and build docs complete locally — pending macOS CI validation)
 **Destination:** `<fork-root>` (`https://github.com/Ildourol/TurtleSilicon`)
 **Branches:**
-- `feat/ci-pipeline` (**local working branch**, CI/CD & runtime optimization pipeline on top of `93adaee`; no pushes, tags, or CI dispatches yet)
+- `feat/ci-pipeline` carries pipeline changes and release records. The DMG was built from `tortoise` before those changes.
 - `tortoise` (**default branch**, untouched @ `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371`)
 - `main` @ `2d383ff` (**historic baseline** — untouched; matches upstream `WoWSilicon/WoWSilicon` `main` and `Preview3.3.0` tag)
-**Status:** Local `feat/ci-pipeline` optimization complete and reviewed by independent `qa-security` (all Critical/High/Medium/Low findings resolved). Live read-only baseline snapshot: `52169989808` attempt 2 (`4c29c0c`, `macos-26`) passed 196/196 tests then failed mounted `cmp` on missing `Contents/Resources/Patching/DllLoader/libDllLdr.dll`; `52174515160` (`macos-15`) and `52172634340` (`macos-26`) both timed out/cancelled at `22:02:05Z` (~15m00s queue wait); `52176350147` (`macos-15-intel`) finished debug build (`2m06s`) and tests (`56s`) on `x86_64` and moved to `mingw-w64`.
+**Status:** [Preview 1](../releases/0.1.0-pre.1.md) built successfully in run 52176350147 at 93adaee. Downloaded DMG hash matches CI. Draft assets are for testing pending Wine r18 source and notice review. Next prompt: Verify the Preview runtime source and notices before public distribution, and keep the optimized macOS build on demand.
 
 ## CI/CD Pipeline Optimization (`feat/ci-pipeline`, Local Only)
 
