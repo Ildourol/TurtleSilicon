@@ -25,9 +25,12 @@ struct ConfigService {
     // MARK: - Public API
 
     static func applyGraphicsSettings(for version: GameVersion) throws {
+        guard !version.profileKind.isUnknown else {
+            throw ConfigServiceError.writeFailed("This profile uses an unsupported type (\(version.profileKind.rawValue)) and cannot be modified.")
+        }
         let gs = version.settings.graphicsSettings
         let configURL = try configFileURL(for: version)
-        var content = (try? String(contentsOf: configURL)) ?? ""
+        var (content, encoding) = try readConfigText(from: configURL)
 
         func set(_ key: String, _ value: String) {
             content = updateOrInsertSetting(content: content, key: key, value: value)
@@ -85,7 +88,14 @@ struct ConfigService {
         // Shadows
         applyShadowSettings(version: version, quality: gs.shadowQuality, set: set, remove: remove)
 
-        try content.write(to: configURL, atomically: true, encoding: .utf8)
+        guard let output = content.data(using: encoding) else {
+            throw ConfigServiceError.writeFailed("Config.wtf at \(configURL.path) was left untouched: the new settings cannot be saved in its text encoding.")
+        }
+        do {
+            try output.write(to: configURL, options: .atomic)
+        } catch {
+            throw ConfigServiceError.writeFailed(error.localizedDescription)
+        }
         try applyMtld3dSettings(for: version)
     }
 
@@ -300,47 +310,86 @@ struct ConfigService {
         let trimmed = version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let gameURL = version.gameDirectoryURL else { throw ConfigServiceError.gamePathMissing }
 
-        let wtfDir = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        // Resolve symlinked WTF/ and Config.wtf before creating directories or writing atomically.
+        let wtfDir = gameURL.appendingPathComponent("WTF", isDirectory: true).resolvingSymlinksInPath()
         do {
             try FileManager.default.createDirectory(at: wtfDir, withIntermediateDirectories: true)
         } catch {
             throw ConfigServiceError.unableToCreateDirectories(error.localizedDescription)
         }
 
-        return wtfDir.appendingPathComponent("Config.wtf", isDirectory: false)
+        return wtfDir.appendingPathComponent("Config.wtf", isDirectory: false).resolvingSymlinksInPath()
+    }
+
+    private static func readConfigText(from configURL: URL) throws -> (String, String.Encoding) {
+        guard FileManager.default.fileExists(atPath: configURL.path) else {
+            return ("", .utf8)
+        }
+
+        let data: Data
+        do {
+            data = try Data(contentsOf: configURL)
+        } catch {
+            throw ConfigServiceError.readFailed("Could not read Config.wtf at \(configURL.path), so it was left untouched. \(error.localizedDescription)")
+        }
+
+        if let utf8 = String(data: data, encoding: .utf8) {
+            return (utf8, .utf8)
+        }
+        // ISO Latin-1 maps every byte losslessly so non-UTF-8 lines round-trip byte-for-byte.
+        guard let latin1 = String(data: data, encoding: .isoLatin1) else {
+            throw ConfigServiceError.readFailed("Config.wtf at \(configURL.path) uses an unsupported text encoding and was left untouched.")
+        }
+        return (latin1, .isoLatin1)
     }
 
     private static func updateOrInsertSetting(content: String, key: String, value: String) -> String {
         let escapedKey = NSRegularExpression.escapedPattern(for: key)
-        let pattern = "(?i)SET\\s+\(escapedKey)\\s+\"[^\"]*\""
-        let regex = try? NSRegularExpression(pattern: pattern, options: [])
+        let pattern = #"(?i)^[ \t]*set[ \t]+"# + escapedKey + #"[ \t]+"[^"]*""#
         let replacement = "SET \(key) \"\(value)\""
+        var lines = content.components(separatedBy: "\n")
+        var found = false
 
-        if let regex = regex,
-           regex.firstMatch(in: content, options: [], range: NSRange(content.startIndex..., in: content)) != nil {
-            return regex.stringByReplacingMatches(
-                in: content, options: [],
-                range: NSRange(content.startIndex..., in: content),
-                withTemplate: NSRegularExpression.escapedTemplate(for: replacement)
-            )
+        for index in lines.indices {
+            let line = lines[index]
+            let hasCR = line.hasSuffix("\r")
+            let body = hasCR ? String(line.dropLast()) : line
+            if body.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
+                lines[index] = hasCR ? replacement + "\r" : replacement
+                found = true
+            }
         }
 
+        if found {
+            return lines.joined(separator: "\n")
+        }
+
+        let eol = content.contains("\r\n") ? "\r\n" : "\n"
         var newContent = content
-        if !newContent.isEmpty && !newContent.hasSuffix("\n") { newContent += "\n" }
-        newContent += replacement + "\n"
+        if !newContent.isEmpty && !newContent.hasSuffix("\n") {
+            newContent += eol
+        }
+        newContent += replacement + eol
         return newContent
     }
 
     private static func removeSetting(content: String, key: String) -> String {
         let escapedKey = NSRegularExpression.escapedPattern(for: key)
-        let pattern = "(?i)SET\\s+\(escapedKey)\\s+\"[^\"]*\""
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else { return content }
-        let result = regex.stringByReplacingMatches(
-            in: content, options: [],
-            range: NSRange(content.startIndex..., in: content),
-            withTemplate: ""
-        )
-        return result.replacingOccurrences(of: "\n\n", with: "\n")
+        let pattern = #"(?i)^[ \t]*set[ \t]+"# + escapedKey + #"[ \t]+"[^"]*""#
+        let hadTrailingNewline = content.hasSuffix("\n")
+        let eol = content.contains("\r\n") ? "\r\n" : "\n"
+        var lines = content.components(separatedBy: "\n")
+        if hadTrailingNewline, lines.last == "" {
+            lines.removeLast()
+        }
+
+        lines.removeAll { line in
+            let body = line.hasSuffix("\r") ? String(line.dropLast()) : line
+            return body.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+
+        guard !lines.isEmpty else { return "" }
+        return lines.joined(separator: "\n") + (hadTrailingNewline ? "\n" : (content.contains("\r\n") ? eol : ""))
     }
 
     private static func readSetting(content: String, key: String) -> String? {

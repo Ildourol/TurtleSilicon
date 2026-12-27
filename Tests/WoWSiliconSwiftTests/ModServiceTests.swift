@@ -47,14 +47,81 @@ final class ModServiceTests: XCTestCase {
         XCTAssertThrowsError(try ModService.installMod(from: sourceURL, version: makeVersion(gameURL: gameURL), supportsDLL: true))
     }
 
+    func testSetModPreservesCommentsAndLoadOrder() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let modsURL = gameURL.appendingPathComponent("mods", isDirectory: true)
+        try FileManager.default.createDirectory(at: modsURL, withIntermediateDirectories: true)
+        let dllsURL = gameURL.appendingPathComponent("dlls.txt")
+        let initial = """
+        # Ordered loader list
+        #nampower.dll
+        mods/winerosetta.dll
+        mods/zeta.dll
+        mods/alpha.dll
+        """
+        try (initial + "\n").write(to: dllsURL, atomically: true, encoding: .utf8)
+        let betaURL = modsURL.appendingPathComponent("beta.dll")
+        try Data([0x01]).write(to: betaURL)
+        let version = makeVersion(gameURL: gameURL)
+
+        let betaMod = ModInfo(
+            id: betaURL.path,
+            name: "beta.dll",
+            path: betaURL.path,
+            enabled: false,
+            required: false,
+            size: 1,
+            lastModified: Date(),
+            description: ""
+        )
+        _ = try ModService.setMod(betaMod, enabled: true, version: version)
+
+        let updated = try String(contentsOf: dllsURL, encoding: .utf8)
+        XCTAssertEqual(updated, """
+        # Ordered loader list
+        #nampower.dll
+        mods/winerosetta.dll
+        mods/zeta.dll
+        mods/alpha.dll
+        mods/beta.dll
+        """ + "\n")
+    }
+
+    func testSetModHandlesCaseInsensitiveDisableCRLFAndInlineComments() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let modsURL = gameURL.appendingPathComponent("mods", isDirectory: true)
+        try FileManager.default.createDirectory(at: modsURL, withIntermediateDirectories: true)
+        let dllsURL = gameURL.appendingPathComponent("dlls.txt")
+        let initial = "# Header\r\nmods/winerosetta.dll\r\nmods/Zeta.dll # keep note\r\nmods/Alpha.dll\r\n"
+        try initial.write(to: dllsURL, atomically: true, encoding: .utf8)
+        let alphaURL = modsURL.appendingPathComponent("alpha.dll")
+        try Data([0x01]).write(to: alphaURL)
+        let version = makeVersion(gameURL: gameURL)
+
+        let alphaMod = ModInfo(
+            id: alphaURL.path,
+            name: "alpha.dll",
+            path: alphaURL.path,
+            enabled: true,
+            required: false,
+            size: 1,
+            lastModified: Date(),
+            description: ""
+        )
+        _ = try ModService.setMod(alphaMod, enabled: false, version: version)
+
+        let updated = try String(contentsOf: dllsURL, encoding: .utf8)
+        XCTAssertEqual(updated, "# Header\r\nmods/winerosetta.dll\r\nmods/Zeta.dll # keep note\r\n")
+    }
+
     private func makeVersion(gameURL: URL) -> GameVersion {
         GameVersion(
             id: "test",
             displayName: "Test",
-            wowVersion: "3.3.5a",
+            wowVersion: "1.12.1",
             gamePath: gameURL.path,
-            executableName: "Wow.exe",
-            supportsVanillaTweaks: false,
+            executableName: "WoW.exe",
+            supportsVanillaTweaks: true,
             supportsDLLLoading: true,
             usesRosettaPatching: true
         )

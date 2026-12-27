@@ -88,4 +88,42 @@ final class WineProcessMonitorTests: XCTestCase {
 
         XCTAssertEqual(result, [505, 506])
     }
+
+    func testProcessIDsInOpenFilesMatchesOnlyTargetServerFolder() {
+        let output = """
+        p101
+        n/private/tmp/.wine-501/server-1000010-abcd/lock
+        p202
+        n/private/tmp/.wine-501/server-1000010-ffff/lock
+        p303
+        n/private/tmp/.wine-501/server-1000010-abcd
+        p404
+        n/private/tmp/.wine-501/server-1000010-abcdef/lock
+        """
+
+        let result = WineProcessMonitor.processIDs(
+            inOpenFiles: output,
+            serverFolder: "/.wine-501/server-1000010-abcd"
+        )
+
+        XCTAssertEqual(result, [101, 303])
+    }
+
+    func testProcessIDsInEnvironmentProcessListMatchesExactBottlePrefix() {
+        let output = #"""
+          701 /Applications/WoWSilicon.app/Contents/Resources/Wine/bin/wine Z:\Games\WoW.exe WINEPREFIX=/Users/test/TortoiseSiliconMod
+          702 /Applications/WoWSilicon.app/Contents/Resources/Wine/bin/wine Z:\Games\WoW.exe WINEPREFIX=/Users/test/TortoiseSiliconMod-2
+          703 /Applications/WoWSilicon.app/Contents/Resources/Wine/bin/wine Z:\Games\WoW.exe WINEPREFIX=/Users/test/TortoiseSiliconMod/
+          704 /Applications/WoWSilicon.app/Contents/Resources/Wine/bin/wine Z:\Games\Other.exe WINEPREFIX=/Users/test/WoWSilicon
+          705 /usr/bin/editor WINEPREFIX=/Users/test/TortoiseSiliconMod
+        """#
+
+        let result = WineProcessMonitor.processIDs(
+            inEnvironmentProcessList: output,
+            bottlePath: "/Users/test/TortoiseSiliconMod",
+            runtimeRoot: "/Applications/WoWSilicon.app/Contents/Resources/Wine"
+        )
+
+        XCTAssertEqual(result, [701, 703])
+    }
 }

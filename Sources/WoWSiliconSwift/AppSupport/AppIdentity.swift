@@ -1,11 +1,11 @@
 import Foundation
 
-/// Canonical product and isolation identity for Tortoise Silicon Mod.
+/// Canonical product and isolation identity for Tortoise WoW.
 ///
 /// Deliberately avoids both upstream `WoWSilicon` and legacy `TurtleSilicon`
 /// (which `MigrationService` previously treated as a removable legacy folder).
 enum AppIdentity {
-    static let displayName = "Tortoise Silicon Mod"
+    static let displayName = "Tortoise WoW"
     static let bundleIdentifier = "com.tortoisesilicon.mod"
     static let supportDirectoryName = "TortoiseSiliconMod"
     static let defaultBottleDirectoryName = "TortoiseSiliconMod"

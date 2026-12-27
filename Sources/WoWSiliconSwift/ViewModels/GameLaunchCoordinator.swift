@@ -31,7 +31,7 @@ final class GameLaunchCoordinator {
 
     init(
         processCountProvider: @escaping ProcessCountProvider = {
-            WineProcessMonitor.currentApplicationProcessCount()
+            WineProcessMonitor.applicationProcessCount(inBottle: WineRegistrySupport.winePrefixURL())
         },
         gameLauncher: @escaping GameLauncher = { version in
             try await LaunchService.shared.launch(version: version)

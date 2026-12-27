@@ -1,11 +1,11 @@
 # Current State — Tortoise Silicon Mod
 
-**Updated:** 2026-12-27 (Stage 1 `TS-01`/`TS-02`/`TS-03` implemented locally on `stage1/isolation`)
+**Updated:** 2026-12-27 (Stage 1 Batch 1: Tortoise WoW UI rename, 1.12.1-only scope, and P0 fork features implemented locally on `stage1/isolation`)
 **Destination:** `<fork-root>` (`https://github.com/Ildourol/TurtleSilicon`)
 **Branches:**
 - `docs/migration-foundation` @ `fe37daa` (Stage 0 foundation committed locally; **not pushed**)
-- `stage1/isolation` (current branch, branched from `fe37daa`; **uncommitted working tree, no pushes, no tags, no releases**)
-**Status:** **Stage 1 — Baseline, Identity & Isolation** (`TS-01` documented offline; `TS-02` and `TS-03` implemented locally, pending macOS `swift build`/`swift test`)
+- `stage1/isolation` @ `7a832ae` checkpoint (plus Batch 1 edits uncommitted locally; **no pushes, no tags, no releases**)
+**Status:** **Stage 1 — Baseline, Identity, Isolation & Batch 1 Fork Features** (pending macOS CI `swift build`/`swift test` and independent `qa-security` review)
 
 ## Inspected References
 
@@ -44,20 +44,33 @@ Both independent reviewers (Agy1 Gemini Helium 4 & OpenCode Go DeepSeek V4.1 Fla
 - **Medium (fixed):** Telemetry consent prompt & raw `realmlist` capture — prompt gated and `realmlist` set to `nil`.
 - **Medium (fixed):** Shortcut log & Terminal launch temp script names moved to `TortoiseSiliconMod`.
 
+## Completed on `stage1/isolation` Batch 1 (Pending macOS CI Build/Test)
+
+Full plan in [STAGE1-FORK-FEATURES-PLAN.md](STAGE1-FORK-FEATURES-PLAN.md).
+
+1. **UI Rename → `Tortoise WoW`:** Updated `AppIdentity.displayName`, `Packaging/Info.plist`, and user-facing strings across views, view models, and service errors (preserving `WoWSiliconSwift` module name and internal Wine env vars).
+2. **1.12.1-Only Focus:** Removed `burningsilicon` (2.4.3) and `wrathsilicon` (3.3.5a) from `VersionManager.defaultOrder`/`defaultVersions`, `AddVersionSheet`, `GameVersion.libSiliconPatchSubdirectory`, and `ModService.descriptionForMod`; removed TBC+ `Projected Textures` toggle from `GraphicsSectionView`.
+3. **Corrupt JSON Protection (`izo-WoWSilicon-silo` `51e35ab`):** Added `CorruptFileBackup.swift`, `.corrupt-<timestamp>` preservation & `persistenceBlocked` guard in `VersionStore`/`UserPrefsStore`/`MainDashboardViewModel`, and tolerant `GameProfileKind.unknown(String)` (blocked from launch in `LaunchService`).
+4. **Debug Log Privacy (`m4chin3-WoWSilicon` `6b6550b`):** Added `TroubleshootingService.hidingAccountNames(in:)`, hid custom env-var values (keys only), and updated the copy notice in `TroubleshootingView`.
+5. **Encoding-Safe & Symlink-Safe `Config.wtf` (`izo-WoWSilicon-silo` `3526d8c`/`bcf6dc1` + `m4chin3-WoWSilicon` `b34668d`):** `ConfigService` resolves symlinks, preserves UTF-8 / lossless ISO Latin-1 + CRLF, matches tabs/spaces, and throws typed `readFailed` instead of clobbering unreadable files.
+6. **Bottle-Scoped `forceQuitWine()` (`m4chin3-WoWSilicon` `b34668d`):** Added `WineProcessMonitor.processIDs(inBottle:running:)` / `processIDs(inOpenFiles:serverFolder:)` and scoped `LaunchService.forceQuitWine(bottle:)` to the active bottle's Wine server folder (eliminates global `SIGKILL` risk).
+7. **Wine Output Capture & 32-bit Crash Classification (`izo-WoWSilicon-silo` `d9812ee`/`249bc6d`/`3cf0405`/`51fb6b5` adapted):** Added `WineOutputClassifier.swift` logging under `<AppSupport>/TortoiseSiliconMod/logs/`, wired into `LaunchService.launchIntegrated` and `MainDashboardViewModel` (`ERROR #132`, signal, Vulkan, missing exe, startup failure; no x64/GnuTLS checks).
+8. **`ModService` `dlls.txt` Comment & Order Preservation:** Stops treating `#` comments as DLLs and preserves comments, blank lines, and existing DLL load order (replacing `enabledMods.sorted()`).
+9. **Turtle WoW `1.18.1` Client Recognition (`TS-08` foundation):** Added read-only `TurtleClientFingerprint.swift` verifying both size (`4,907,008` bytes) and SHA-256 for build `7272` and build `7979` (distinguishes identical-size builds without touching client files).
+
 ## Remaining Risks & Open Items
 
-1. **[Critical — Stage 2 `TS-05`]** Global, un-scoped `forceQuitWine()` kills unrelated Wine apps (`CrossOver`, `Whisky`, other bottles).
-2. **[High — `ADR-002`]** Preview 3.3.0 / FEX source absent at `2d383ff` (still x86_64 Wine 11.13 `r17` / `mtld3d v0.7.0`).
-3. **[Medium — deferred to macOS build validation]** `PRODUCT_NAME` / `CFBundleExecutable` / `Makefile` still produce `WoWSilicon.app` / `WoWSilicon` binary; rename after macOS `swift build` + `make bundle` verification.
-4. **[Medium — Stage 1 `TS-03` follow-up]** `WineBottleService.validateSelectedBottleURL` still uses `.standardizedFileURL` rather than `resolvingSymlinksInPath()`, and `Makefile` still contains upstream `SPARKLE_ACCOUNT`/`DOWNLOAD_URL_PREFIX` defaults (inert while `release.yml` is disabled).
-5. **[Medium — Stage 2]** Silent early exits, `handleExistingWineBeforeLaunch` busy deadlock, unbounded `isAudioBusy()` loop, `ModService.writeDllsFile` alphabetical sort bug, `ConfigService` non-UTF-8 clobber, live `user.reg` rewrite race, unhashed VC++ download, missing third-party licenses.
+1. **[High — `ADR-002`]** Preview 3.3.0 / FEX source absent at `2d383ff` (still x86_64 Wine 11.13 `r17` / `mtld3d v0.7.0`). Bundled Wine delivery model retained by owner decision.
+2. **[Medium — deferred to macOS CI verification]** `PRODUCT_NAME` / `CFBundleExecutable` / `Makefile` still produce `WoWSilicon.app` / `WoWSilicon` binary; rename after macOS CI `swift build` + `make bundle` verification.
+3. **[Medium — Stage 1b CI]** Non-publishing `.github/workflows/ci-macos.yml` not yet added (`release.yml` remains neutralized).
+4. **[Medium — Stage 2]** `TS-04` runtime provenance, remaining `TS-05` timeouts/env precedence (`isAudioBusy()`, `makeShellCommand` `baseEnv` precedence, `handleExistingWineBeforeLaunch`), live `user.reg` rewrite race, unhashed VC++ download, missing LGPL/third-party notices.
 
 ## Validation Status
 
-- **Windows offline checks:** `python scripts/check-migration-docs.py`, `git diff --check`, `plistlib` (`Info.plist`), YAML (`release.yml`), and static endpoint scan — run after edits; macOS `swift build`, `swift test`, and in-game verification remain **pending** (no macOS SDK/Swift toolchain on Windows).
+- **Windows offline checks:** `python scripts/check-migration-docs.py`, `git diff --check`, `plistlib` (`Info.plist`), static scans for removed `2.4.3`/`3.3.5a` options and upstream endpoints — macOS `swift build`, `swift test`, and M4 MacBook Air DMG end testing remain **pending** (Windows host lacks macOS SDK and Swift 6 toolchain).
 
-## Next Task — Re-review & Stage 1 `TS-04` / macOS Verification
+## Next Task — GitHub Actions macOS CI (`ci-macos.yml`) & `qa-security` Review
 
 **Copy-paste T3 prompt to continue:**
 
-> On `Ildourol/TurtleSilicon` branch `stage1/isolation`, review the updated diff (including fixes for H1 audio env vars, M1 profile migration gate, M3 log/script paths, M4 `realmlist = nil`, telemetry consent gate, and `Packaging/Info.plist` unit test). Run `swift build` and `swift test` on macOS if available (fixing any compiler warnings), verify `TS-01`–`TS-03` against disposable fixtures, then start `TS-04` (runtime provenance checks) or `TS-05` (scoped `forceQuitWine()` and launch lifecycle). Keep `release.yml` disabled and do not push tags.
+> On `Ildourol/TurtleSilicon` branch `stage1/isolation`, run an independent `qa-security` review of the Batch 1 diff (UI rename to Tortoise WoW, 1.12.1-only scope, `CorruptFileBackup`, `TroubleshootingService` redaction, encoding/symlink-safe `Config.wtf`, bottle-scoped `forceQuitWine`, `WineOutputClassifier`, `ModService` order preservation, `TurtleClientFingerprint`), fix any findings, commit locally, and draft the non-publishing `.github/workflows/ci-macos.yml` workflow (`swift build`, `swift test`, optional unsigned test DMG artifact). Keep `release.yml` disabled and do not push without explicit approval.

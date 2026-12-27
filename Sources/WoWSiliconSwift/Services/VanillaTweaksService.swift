@@ -15,7 +15,7 @@ enum VanillaTweaksError: LocalizedError {
         case .wowExecutableMissing(let path):
             return "WoW.exe not found at \(path)."
         case .wineMissing(let path):
-            return "Bundled Wine executable not found at \(path). Reinstall WoWSilicon and try again."
+            return "Bundled Wine executable not found at \(path). Reinstall \(AppIdentity.displayName) and try again."
         case .executionFailed(let message):
             return message
         case .outputMissing(let output):
@@ -39,6 +39,9 @@ enum VanillaTweaksService {
             throw VanillaTweaksError.resourcesMissing
         }
 
+        guard !version.profileKind.isUnknown else {
+            throw VanillaTweaksError.executionFailed("This profile uses an unsupported type (\(version.profileKind.rawValue)) and cannot be modified.")
+        }
         guard let wineExecutable = BundledWineRuntime.wineExecutableURL() else {
             let expectedPath = BundledWineRuntime.rootURL()?
                 .appendingPathComponent("bin/wine", isDirectory: false).path ?? "Contents/Resources/Wine/bin/wine"
@@ -61,7 +64,7 @@ enum VanillaTweaksService {
 
         let result = try ProcessRunner.run(
             executablePath: wineExecutable.path,
-            arguments: try makeArguments(for: version.settings),
+            arguments: try makeArguments(for: version.settings, executableName: wowURL.lastPathComponent),
             environment: makeWineEnvironment(
                 wineExecutable: wineExecutable,
                 customVariables: version.settings.environmentVariables
@@ -86,10 +89,10 @@ enum VanillaTweaksService {
         }
     }
 
-    private static func makeArguments(for settings: VersionSettings) throws -> [String] {
+    private static func makeArguments(for settings: VersionSettings, executableName: String = "WoW.exe") throws -> [String] {
         let base = ["./vanilla-tweaks.exe", "--no-frilldistance", "--no-farclip"]
         let custom = try parseCustomParameters(settings.vanillaTweaksParameters)
-        return base + custom + ["./WoW.exe"]
+        return base + custom + ["./\(executableName)"]
     }
 
     private static func parseCustomParameters(_ rawValue: String) throws -> [String] {

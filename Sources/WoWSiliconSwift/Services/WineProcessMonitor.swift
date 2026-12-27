@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 enum WineProcessMonitor {
     private static let wineHostExecutables: Set<String> = [
@@ -46,7 +47,100 @@ enum WineProcessMonitor {
         processIDs(applicationProcessesOnly: true)
     }
 
-    private static func processIDs(applicationProcessesOnly: Bool) -> Set<Int32>? {
+    static func processIDs(inBottle bottle: URL) -> Set<Int32>? {
+        var info = stat()
+        guard stat(bottle.path, &info) == 0 else { return [] }
+        let targetPrefix = bottle.resolvingSymlinksInPath().standardizedFileURL.path
+        var matched: Set<Int32> = []
+
+        // Primary match: inspect `ps eww` for explicit WINEPREFIX=<bottle> ownership.
+        // Client Wine processes inherit WINEPREFIX in their environment even when they do
+        // not hold a named open file inside wineserver's socket directory.
+        let runtimeRoot = BundledWineRuntime.rootURL()?.path
+        guard let envList = processListWithEnvironment() else { return nil }
+        matched.formUnion(processIDs(
+            inEnvironmentProcessList: envList,
+            bottlePath: targetPrefix,
+            runtimeRoot: runtimeRoot
+        ))
+
+        // Secondary match: catch wineserver and any processes holding open files inside
+        // Wine's per-bottle `/.wine-<uid>/server-<dev>-<ino>` directory.
+        var candidates = processIDs(in: envList, runtimeRoot: runtimeRoot)
+        candidates.remove(ProcessInfo.processInfo.processIdentifier)
+        if !candidates.isEmpty,
+           let lsofResult = try? ProcessRunner.runWithBoundedOutput(
+               executablePath: "/usr/sbin/lsof",
+               arguments: ["-n", "-P", "-Fpn", "-p", candidates.sorted().map(String.init).joined(separator: ",")],
+               timeout: 10
+           ) {
+            let device = UInt64(UInt32(bitPattern: info.st_dev))
+            let folder = "/.wine-\(getuid())/server-\(String(device, radix: 16))-\(String(info.st_ino, radix: 16))"
+            matched.formUnion(processIDs(inOpenFiles: lsofResult.stdout, serverFolder: folder))
+        }
+
+        matched.remove(ProcessInfo.processInfo.processIdentifier)
+        return matched
+    }
+
+    /// Parses `ps eww -axo pid=,command=` output and returns Wine PIDs whose environment
+    /// explicitly sets `WINEPREFIX=<bottlePath>` (normalized, trailing slash stripped).
+    static func processIDs(
+        inEnvironmentProcessList output: String,
+        bottlePath: String,
+        runtimeRoot: String?
+    ) -> Set<Int32> {
+        let normalizedTarget = bottlePath.hasSuffix("/") && bottlePath.count > 1
+            ? String(bottlePath.dropLast())
+            : bottlePath
+        let normalizedRuntime = normalizedRuntimeRoot(runtimeRoot)
+        return matchingProcessIDs(in: output) { commandAndEnv in
+            guard isWineProcess(commandAndEnv, runtimeRoot: normalizedRuntime) else { return false }
+            let tokens = commandAndEnv.split(whereSeparator: \.isWhitespace)
+            return tokens.contains { token in
+                guard token.hasPrefix("WINEPREFIX=") else { return false }
+                let rawValue = String(token.dropFirst("WINEPREFIX=".count))
+                let trimmed = rawValue.hasSuffix("/") && rawValue.count > 1
+                    ? String(rawValue.dropLast())
+                    : rawValue
+                return trimmed == normalizedTarget
+            }
+        }
+    }
+
+    static func processIDs(inOpenFiles output: String, serverFolder: String) -> Set<Int32> {
+        var result: Set<Int32> = []
+        var current: Int32?
+        for line in output.split(whereSeparator: \.isNewline) {
+            if line.first == "p" {
+                current = Int32(line.dropFirst())
+            } else if line.first == "n", let current,
+                      line.hasSuffix(serverFolder) || line.contains(serverFolder + "/") {
+                result.insert(current)
+            }
+        }
+        return result
+    }
+
+    static func applicationProcessCount(inBottle bottle: URL) -> Int? {
+        guard let bottlePIDs = processIDs(inBottle: bottle) else { return nil }
+        guard !bottlePIDs.isEmpty else { return 0 }
+        guard let appPIDs = currentApplicationProcessIDs() else { return nil }
+        return bottlePIDs.intersection(appPIDs).count
+    }
+
+    private static func processListWithEnvironment() -> String? {
+        guard let result = try? ProcessRunner.runWithBoundedOutput(
+            executablePath: "/bin/ps",
+            arguments: ["eww", "-axo", "pid=,command="],
+            timeout: 5
+        ), result.exitCode == 0 else {
+            return nil
+        }
+        return result.stdout
+    }
+
+    private static func processList() -> String? {
         guard let result = try? ProcessRunner.runWithBoundedOutput(
             executablePath: "/bin/ps",
             arguments: ["-axo", "pid=,command="],
@@ -54,11 +148,18 @@ enum WineProcessMonitor {
         ), result.exitCode == 0 else {
             return nil
         }
+        return result.stdout
+    }
+
+    private static func processIDs(applicationProcessesOnly: Bool) -> Set<Int32>? {
+        guard let list = processList() else {
+            return nil
+        }
 
         let runtimeRoot = BundledWineRuntime.rootURL()?.path
         return applicationProcessesOnly
-            ? applicationProcessIDs(in: result.stdout, runtimeRoot: runtimeRoot)
-            : processIDs(in: result.stdout, runtimeRoot: runtimeRoot)
+            ? applicationProcessIDs(in: list, runtimeRoot: runtimeRoot)
+            : processIDs(in: list, runtimeRoot: runtimeRoot)
     }
 
     static func processIDs(in processList: String, runtimeRoot: String?) -> Set<Int32> {

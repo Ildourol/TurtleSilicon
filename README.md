@@ -30,13 +30,13 @@ It bundles a customized Wine runtime alongside RosettaX87, DX9 translation, and 
   <img src="docs/assets/launcher-preview.png" alt="WoWSilicon launcher preview" width="760">
 </p>
 
-## Supported Clients
+## Supported Clients (Tortoise WoW Fork)
 
-- Vanilla 1.12.1
-- The Burning Crusade 2.4.3
-- Wrath of the Lich King 3.3.5a
-- Custom profiles based on the supported client families
+- **Turtle WoW 1.18.1 (1.12.1-based)** — both build **7272** and build **7979** (verified read-only by size + SHA-256)
+- Custom 1.12.1 profiles
 - Other 32-bit Direct3D 9 games through Non-WoW profiles
+
+*(2.4.3 and 3.3.5a profiles have been removed on this fork.)*
 
 ## Features
 
@@ -57,21 +57,23 @@ It bundles a customized Wine runtime alongside RosettaX87, DX9 translation, and 
 - A legally acquired local World of Warcraft client folder
 - Permission to modify the selected game folder
 
-## Installation
+## Installation & Updating (Test Builds)
 
-Download the latest release from:
+This fork (`Ildourol/TurtleSilicon`) currently distributes **unsigned, unnotarized test DMGs** via GitHub Actions (`ci-macos.yml`), not through the upstream `wowsilicon.github.io` site. Sparkle auto-update is disabled.
 
-https://wowsilicon.github.io/
-
-Move `WoWSilicon.app` to `/Applications`.
-
-If macOS blocks the app because the build is unsigned, remove the quarantine attribute after moving it:
+1. Open **Actions → macOS CI (Build, Test & Unsigned DMG)** on [`Ildourol/TurtleSilicon`](https://github.com/Ildourol/TurtleSilicon/actions) and download the unsigned test DMG artifact (unzip it to get the `.dmg` and `.sha256`).
+2. Quit the app if it is running, open the `.dmg`, and drag `WoWSilicon.app` into `/Applications` (choose **Replace** when updating).
+3. Because test builds are ad-hoc signed and unnotarized, remove macOS's download quarantine flag from the app **and its bundled Wine helpers** (only on builds you trust after verifying `.sha256`):
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/WoWSilicon.app
 ```
 
-Then open WoWSilicon, select the game folder, apply the required game patch, and launch the selected client profile.
+*(Alternatively, try opening the app once and click **Open Anyway** in **System Settings → Privacy & Security**; use the `xattr` command above if macOS blocks any bundled Wine helper inside the app.)*
+
+Replacing the `.app` does **not** delete your settings (`~/Library/Application Support/TortoiseSiliconMod/`), your Wine bottle (`~/TortoiseSiliconMod/`), or your game folders.
+
+Then open **Tortoise WoW**, select your 1.12.1 / Turtle WoW `1.18.1` (`7272` or `7979`) game folder, apply the game patch, and launch.
 
 ## Development
 
@@ -102,9 +104,7 @@ make run
 
 ## Releases
 
-Release automation is handled through GitHub Actions. A version tag such as `v2.6.0` builds the DMG, creates or updates the GitHub Release, generates the signed update feed, and publishes `appcast.xml` to the Pages repository.
-
-See [docs/releasing.md](docs/releasing.md) for the release flow and required repository secrets.
+Automated publishing is **disabled** on this fork (`.github/workflows/release.yml` is neutralized; see `ADR-005`). Unsigned test DMGs are produced only as downloadable workflow artifacts by `.github/workflows/ci-macos.yml`. Do not push `v*.*.*` tags or publish to upstream `WoWSilicon/wowsilicon.github.io`.
 
 ## Credits
 
@@ -116,11 +116,12 @@ WoWSilicon builds on the work of these open-source projects:
 - [x87sidecar](https://github.com/athei/x87sidecar) — isolated, cooperative x87 acceleration
 - [MTLd3D](https://github.com/athei/mtld3d) — Direct3D 9 translation through Metal
 
-## Tortoise Silicon Mod (Fork Notice)
+## Tortoise WoW (Fork Notice)
 
-This repository (`Ildourol/TurtleSilicon`) is a fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon) developing **Tortoise Silicon Mod** while preserving upstream WoWSilicon ancestry, SwiftUI architecture, and attribution below.
+This repository (`Ildourol/TurtleSilicon`) is a fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon) developing **Tortoise WoW** while preserving upstream WoWSilicon ancestry, SwiftUI architecture, and attribution above.
 
 - Engineering handbook: [docs/migration/README.md](docs/migration/README.md)
+- Roadmap & fork-feature plan: [docs/migration/TORTOISE-WOW-ROADMAP-AND-PLAN.md](docs/migration/TORTOISE-WOW-ROADMAP-AND-PLAN.md)
 - Agent & contributor rules: [AGENTS.md](AGENTS.md)
 - Current stage and next task: [docs/migration/CURRENT-STATE.md](docs/migration/CURRENT-STATE.md)
 

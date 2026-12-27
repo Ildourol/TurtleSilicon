@@ -179,7 +179,7 @@ struct OptionsView: View {
                     Label("Multiple realmlist.wtf files detected", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                         .font(.headline)
-                    Text("WoWSilicon found more than one realmlist.wtf in your game folder. Remove the duplicates so only one remains, then reopen this tab.")
+                    Text("Tortoise WoW found more than one realmlist.wtf in your game folder. Remove the duplicates so only one remains, then reopen this tab.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     ForEach(realmlistMultipleURLs, id: \.path) { url in
@@ -502,7 +502,7 @@ struct OptionsView: View {
                 }
             }
 
-            Text("The default is ~/WoWSilicon. Choose an empty folder or an existing Wine bottle. Wine Configuration uses the bundled runtime and the selected bottle.")
+            Text("The default is ~/\(AppIdentity.defaultBottleDirectoryName). Choose an empty folder or an existing Wine bottle. Wine Configuration uses the bundled runtime and the selected bottle.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

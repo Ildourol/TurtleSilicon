@@ -61,7 +61,7 @@ final class GraphicsBackendTests: XCTestCase {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: gameURL, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: gameURL) }
-        var version = try XCTUnwrap(VersionManager.defaultVersions["wrathsilicon"])
+        var version = try XCTUnwrap(VersionManager.defaultVersions["vanillasilicon"])
         version.gamePath = gameURL.path
 
         for driver in [VulkanDriver.moltenVK, .kosmicKrisp, .moltenVK] {
@@ -89,7 +89,7 @@ final class GraphicsBackendTests: XCTestCase {
     }
 
     func testTelemetryReportsSelectedRenderer() throws {
-        var version = try XCTUnwrap(VersionManager.defaultVersions["wrathsilicon"])
+        var version = try XCTUnwrap(VersionManager.defaultVersions["vanillasilicon"])
 
         version.settings.graphicsSettings.backend = .d9vk
         XCTAssertEqual(TelemetryEventContext(version: version).renderer, "d9vk")
@@ -99,7 +99,7 @@ final class GraphicsBackendTests: XCTestCase {
     }
 
     func testTelemetryReportsSelectedX87Translation() throws {
-        var version = try XCTUnwrap(VersionManager.defaultVersions["wrathsilicon"])
+        var version = try XCTUnwrap(VersionManager.defaultVersions["vanillasilicon"])
 
         version.settings.x87Backend = .rosettaX87
         XCTAssertEqual(TelemetryEventContext(version: version).x87Translation, "rosettax87")

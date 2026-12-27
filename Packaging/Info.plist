@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Tortoise Silicon Mod</string>
+	<string>Tortoise WoW</string>
 	<key>CFBundleExecutable</key>
 	<string>WoWSilicon</string>
 	<key>CFBundleIconFile</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>com.tortoisesilicon.mod</string>
 	<key>CFBundleName</key>
-	<string>Tortoise Silicon Mod</string>
+	<string>Tortoise WoW</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

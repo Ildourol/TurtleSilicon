@@ -72,8 +72,6 @@ struct GraphicsSectionView: View {
                         pickerRow("Shadows", selection: $settings.shadowQuality, options: ShadowQuality.allCases, label: \.displayName)
                         Divider()
                         toggleRow("Specular Lighting", isOn: $settings.specular)
-                        Divider()
-                        toggleRow("Projected Textures", isOn: $settings.projectedTextures)
                     }
                 }
 

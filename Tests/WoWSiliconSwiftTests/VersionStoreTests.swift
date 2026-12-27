@@ -38,11 +38,51 @@ final class VersionStoreTests: XCTestCase {
         XCTAssertEqual(result.manager.versions["custom"]?.gamePath, "/Games/WoW")
         XCTAssertEqual(result.manager.versions["custom"]?.settings.enableMetalHud, true)
         XCTAssertNotNil(result.manager.versions["vanillasilicon"])
-        XCTAssertNotNil(result.manager.versions["burningsilicon"])
-        XCTAssertNotNil(result.manager.versions["wrathsilicon"])
+        XCTAssertNil(result.manager.versions["burningsilicon"])
+        XCTAssertNil(result.manager.versions["wrathsilicon"])
     }
 
-    func testLoadFallsBackToDefaultsWhenVersionsFileIsInvalid() throws {
+    func testUnknownProfileKindRoundTripsUnchanged() throws {
+        let json = Data(#"{"id":"future","display_name":"Future","profile_kind":"future_kind","wow_version":"1.12.1"}"#.utf8)
+        let decoded = try JSONDecoder().decode(GameVersion.self, from: json)
+        XCTAssertEqual(decoded.profileKind, .unknown("future_kind"))
+        XCTAssertTrue(decoded.profileKind.isUnknown)
+
+        let reencoded = try JSONEncoder().encode(decoded)
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: reencoded) as? [String: Any])
+        XCTAssertEqual(object["profile_kind"] as? String, "future_kind")
+    }
+
+    func testEnsureDefaultsPreservesConfiguredLegacyProfile() {
+        var manager = VersionManager.makeDefault()
+        manager.versions["wrathsilicon"] = GameVersion(
+            id: "wrathsilicon",
+            displayName: "Custom Wrath",
+            wowVersion: "3.3.5a",
+            gamePath: "/Games/MyWrath",
+            executableName: "WoW.exe",
+            supportsVanillaTweaks: false,
+            supportsDLLLoading: true,
+            usesRosettaPatching: true
+        )
+        manager.versions["burningsilicon"] = GameVersion(
+            id: "burningsilicon",
+            displayName: "BurningSilicon (2.4.3)",
+            wowVersion: "2.4.3",
+            gamePath: "",
+            executableName: "WoW.exe",
+            supportsVanillaTweaks: false,
+            supportsDLLLoading: true,
+            usesRosettaPatching: true
+        )
+
+        manager.ensureDefaults()
+
+        XCTAssertNotNil(manager.versions["wrathsilicon"], "Configured profile must not be deleted")
+        XCTAssertNil(manager.versions["burningsilicon"], "Unconfigured legacy default is cleaned up")
+    }
+
+    func testLoadBacksUpCorruptVersionsFileBeforeReturningDefaults() throws {
         let supportURL = try makeTemporaryDirectory()
         let versionsURL = supportURL.appendingPathComponent("\(AppIdentity.supportDirectoryName)/versions.json")
         try FileManager.default.createDirectory(at: versionsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -51,6 +91,11 @@ final class VersionStoreTests: XCTestCase {
         let result = VersionStore(supportDirectory: supportURL).loadVersionManager()
 
         XCTAssertTrue(result.decodeFailed)
+        XCTAssertFalse(result.persistenceBlocked)
+        let backupURL = try XCTUnwrap(result.corruptBackupURL)
+        XCTAssertTrue(backupURL.lastPathComponent.hasPrefix("versions.json.corrupt-"))
+        XCTAssertEqual(try String(contentsOf: backupURL, encoding: .utf8), "{ not json")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: versionsURL.path))
         XCTAssertEqual(result.manager.currentVersionID, VersionManager.defaultCurrentVersionID)
         XCTAssertEqual(Set(result.manager.versions.keys), Set(VersionManager.defaultVersions.keys))
         XCTAssertFalse(result.warnings.isEmpty)
@@ -62,10 +107,10 @@ final class VersionStoreTests: XCTestCase {
         try FileManager.default.createDirectory(at: legacyURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try """
         {
-          "current_version_id": "wrathsilicon",
+          "current_version_id": "vanillasilicon",
           "versions": {
-            "wrathsilicon": {
-              "game_path": "/Games/Wrath",
+            "vanillasilicon": {
+              "game_path": "/Games/TurtleWoW",
               "settings": {
                 "environment_variables": "FOO=BAR",
                 "auto_delete_wdb": false,
@@ -79,14 +124,14 @@ final class VersionStoreTests: XCTestCase {
         """.write(to: legacyURL, atomically: true, encoding: .utf8)
 
         let result = VersionStore(supportDirectory: supportURL).loadVersionManager()
-        let wrath = try XCTUnwrap(result.manager.versions["wrathsilicon"])
+        let vanilla = try XCTUnwrap(result.manager.versions["vanillasilicon"])
 
-        XCTAssertEqual(result.manager.currentVersionID, "wrathsilicon")
-        XCTAssertEqual(wrath.gamePath, "/Games/Wrath")
-        XCTAssertEqual(wrath.settings.environmentVariables, "FOO=BAR")
-        XCTAssertFalse(wrath.settings.autoDeleteWdb)
-        XCTAssertTrue(wrath.settings.enableMetalHud)
-        XCTAssertTrue(wrath.settings.showTerminalNormally)
+        XCTAssertEqual(result.manager.currentVersionID, "vanillasilicon")
+        XCTAssertEqual(vanilla.gamePath, "/Games/TurtleWoW")
+        XCTAssertEqual(vanilla.settings.environmentVariables, "FOO=BAR")
+        XCTAssertFalse(vanilla.settings.autoDeleteWdb)
+        XCTAssertTrue(vanilla.settings.enableMetalHud)
+        XCTAssertTrue(vanilla.settings.showTerminalNormally)
     }
 
     func testProfileSelectionPreservesDistinctSettingsAcrossSaveAndLoad() throws {

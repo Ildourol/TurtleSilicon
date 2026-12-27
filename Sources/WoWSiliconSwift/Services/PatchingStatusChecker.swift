@@ -30,6 +30,15 @@ enum PatchingStatusChecker {
             )
         }
 
+        if version.profileKind.isUnknown {
+            return PatchStatusDescriptor(
+                applied: false,
+                text: "Unsupported profile",
+                level: .warning,
+                actionable: false
+            )
+        }
+
         if version.profileKind == .genericD3D9 {
             guard let executableURL = version.gameExecutableURL,
                   fileExists(at: executableURL) else {

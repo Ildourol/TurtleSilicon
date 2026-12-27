@@ -47,26 +47,56 @@ final class ConfigServiceTests: XCTestCase {
         XCTAssertFalse(content.contains("projectedTextures"))
     }
 
-    func testApplyGraphicsSettingsWritesTBCAndWrathStyleKeys() throws {
+    func testApplyGraphicsSettingsPreservesLatin1EncodingAndCRLF() throws {
         let gameURL = try makeTemporaryDirectory()
-        let settings = GraphicsSettings(
-            multisampling: .off,
-            textureFiltering: .trilinear,
-            projectedTextures: false,
-            groundEffectDensity: 3,
-            shadowQuality: .high
-        )
-        let version = makeVersion(wowVersion: "2.4.3", gamePath: gameURL.path, settings: settings)
+        let wtfURL = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        try FileManager.default.createDirectory(at: wtfURL, withIntermediateDirectories: true)
+        let configURL = wtfURL.appendingPathComponent("Config.wtf")
+        let original = "SET\tgxWindow \"1\"\r\nSET realmName \"Royaume d\u{E9}j\u{E0}\"\r\n  set   specular\t\"1\"\r\nSET gxMultisample \"4\"\r\nSET gxMultisampleQuality \"0.000000\"\r\n"
+        let bytes = try XCTUnwrap(original.data(using: .isoLatin1))
+        XCTAssertNil(String(data: bytes, encoding: .utf8), "fixture must not be valid UTF-8")
+        try bytes.write(to: configURL)
 
+        var settings = GraphicsSettings()
+        settings.specular = false
+        settings.multisampling = .off
+        let version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path, settings: settings)
         try ConfigService.applyGraphicsSettings(for: version)
 
-        let content = try configContent(in: gameURL)
-        XCTAssertFalse(content.contains("gxMultisample"))
-        XCTAssertTrue(content.contains(#"SET textureFilteringMode "1""#))
-        XCTAssertTrue(content.contains(#"SET projectedTextures "0""#))
-        XCTAssertTrue(content.contains(#"SET groundEffectDensity "64""#))
-        XCTAssertTrue(content.contains(#"SET groundEffectDist "140""#))
-        XCTAssertTrue(content.contains(#"SET shadowLevel "2""#))
+        let written = try Data(contentsOf: configURL)
+        let text = try XCTUnwrap(String(data: written, encoding: .isoLatin1))
+        XCTAssertTrue(text.contains("SET realmName \"Royaume d\u{E9}j\u{E0}\"\r\n"))
+        XCTAssertTrue(text.contains("SET specular \"0\"\r\n"))
+        XCTAssertTrue(text.contains("SET gxWindow \"1\"\r\n"))
+        XCTAssertFalse(text.contains("gxMultisample"))
+        // Ensure appended keys also use CRLF rather than mixing LF and CRLF.
+        let nonCRLF = text.replacingOccurrences(of: "\r\n", with: "")
+        XCTAssertFalse(nonCRLF.contains("\n"), "Expected consistent CRLF line endings")
+    }
+
+    func testApplyGraphicsSettingsRejectsUnknownProfileKind() throws {
+        let gameURL = try makeTemporaryDirectory()
+        var version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path)
+        version.profileKind = .unknown("future_kind")
+
+        XCTAssertThrowsError(try ConfigService.applyGraphicsSettings(for: version))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: gameURL.appendingPathComponent("WTF/Config.wtf").path))
+    }
+
+    func testApplyGraphicsSettingsRefusesToOverwriteUnreadableConfig() throws {
+        let gameURL = try makeTemporaryDirectory()
+        // Directory standing in for Config.wtf: exists on disk, cannot be read as a file.
+        let configURL = gameURL.appendingPathComponent("WTF/Config.wtf")
+        try FileManager.default.createDirectory(at: configURL, withIntermediateDirectories: true)
+        let version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path)
+
+        XCTAssertThrowsError(try ConfigService.applyGraphicsSettings(for: version)) { error in
+            guard case ConfigServiceError.readFailed = error else {
+                return XCTFail("Expected readFailed, got \(error)")
+            }
+        }
+        var isDirectory: ObjCBool = false
+        XCTAssertTrue(FileManager.default.fileExists(atPath: configURL.path, isDirectory: &isDirectory) && isDirectory.boolValue)
     }
 
     func testReadGraphicsSettingsReadsExistingConfig() throws {
@@ -79,16 +109,16 @@ final class ConfigServiceTests: XCTestCase {
         SET gxRefresh "144"
         SET gxVSync "1"
         SET gxMultisample "8"
-        SET textureFilteringMode "5"
+        SET trilinear "1"
+        SET anisotropic "16"
         SET specular "0"
-        SET projectedTextures "1"
         SET farclip "1277"
-        SET groundEffectDensity "32"
+        SET frillDensity "32"
         SET weatherDensity "1"
         SET particleDensity "0.7"
-        SET shadowLevel "1"
+        SET shadowlod "1"
         """.write(to: wtfURL.appendingPathComponent("Config.wtf"), atomically: true, encoding: .utf8)
-        let version = makeVersion(wowVersion: "3.3.5a", gamePath: gameURL.path)
+        let version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path)
 
         let settings = ConfigService.readGraphicsSettings(for: version)
 
@@ -99,7 +129,6 @@ final class ConfigServiceTests: XCTestCase {
         XCTAssertEqual(settings.multisampling, .x8)
         XCTAssertEqual(settings.textureFiltering, .anisotropicX16)
         XCTAssertFalse(settings.specular)
-        XCTAssertTrue(settings.projectedTextures)
         XCTAssertEqual(settings.viewDistance, 1277)
         XCTAssertEqual(settings.groundEffectDensity, 2)
         XCTAssertEqual(settings.weatherDensity, 1)

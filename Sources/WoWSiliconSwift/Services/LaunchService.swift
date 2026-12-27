@@ -40,6 +40,7 @@ struct WineApplicationFocusMatcher {
 
 enum LaunchServiceError: LocalizedError {
     case alreadyRunning
+    case unsupportedProfile(String)
     case gamePathMissing
     case x87RuntimeMissing(String)
     case vulkanDriverUnsupported(String)
@@ -57,20 +58,22 @@ enum LaunchServiceError: LocalizedError {
         switch self {
         case .alreadyRunning:
             return "The game is already running."
+        case .unsupportedProfile(let kind):
+            return "This profile uses an unsupported type (\(kind)) and cannot be launched by \(AppIdentity.displayName). It has been kept untouched."
         case .gamePathMissing:
             return "Game path is not set. Please configure it before launching."
         case .x87RuntimeMissing(let path):
-            return "Selected x87 runtime not found at \(path). Reinstall WoWSilicon and try again."
+            return "Selected x87 runtime not found at \(path). Reinstall \(AppIdentity.displayName) and try again."
         case .vulkanDriverUnsupported(let driver):
             return "\(driver) requires macOS 26 or later. Select MoltenVK in Graphics settings."
         case .vulkanDriverMissing(let driver):
-            return "The \(driver) Vulkan driver is not installed in this Wine runtime. Run tools/wine-runtime/install-kosmickrisp.sh and rebuild WoWSilicon."
+            return "The \(driver) Vulkan driver is not installed in this Wine runtime. Run tools/wine-runtime/install-kosmickrisp.sh and rebuild \(AppIdentity.displayName)."
         case .wineMissing(let path):
-            return "Bundled Wine executable not found at \(path). Reinstall WoWSilicon and try again."
+            return "Bundled Wine executable not found at \(path). Reinstall \(AppIdentity.displayName) and try again."
         case .executableMissing(let path):
             return "Game executable not found at \(path). Please verify your game installation."
         case .vanillaTweaksMissing:
-            return "Vanilla Tweaks is enabled but WoW_tweaked.exe was not found. WoWSilicon can create it automatically before launching."
+            return "Vanilla Tweaks is enabled but WoW_tweaked.exe was not found. \(AppIdentity.displayName) can create it automatically before launching."
         case .patchNotApplied:
             return "Patches no longer appear to be applied. Re-run the patching steps before launching."
         case .wdbCleanupFailed(let reason):
@@ -80,7 +83,7 @@ enum LaunchServiceError: LocalizedError {
         case .appleScriptFailed(let reason):
             return "Failed to launch in Terminal: \(reason)"
         case .versionMismatch(let base, let tweaked):
-            return "Build mismatch detected.\n\nWoW.exe: \(base)\nWoW_tweaked.exe: \(tweaked)\n\nWoWSilicon can re-generate the tweaked executable for you."
+            return "Build mismatch detected.\n\nWoW.exe: \(base)\nWoW_tweaked.exe: \(tweaked)\n\n\(AppIdentity.displayName) can re-generate the tweaked executable for you."
         }
     }
 }
@@ -89,6 +92,7 @@ final class LaunchService: @unchecked Sendable {
     static let shared = LaunchService()
 
     var processDidTerminate: (() -> Void)?
+    var launchDidReportProblem: ((WineLaunchFailure, URL?) -> Void)?
 
     private var runningProcesses: [Process] = []
     private let processQueue = DispatchQueue(label: AppIdentity.launchQueueLabel)
@@ -179,6 +183,9 @@ final class LaunchService: @unchecked Sendable {
         for version: GameVersion,
         performPrelaunchActions: Bool = true
     ) throws -> LaunchConfiguration {
+        if version.profileKind.isUnknown {
+            throw LaunchServiceError.unsupportedProfile(version.profileKind.rawValue)
+        }
         let trimmedGame = version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedGame.isEmpty, let gameURL = version.gameDirectoryURL else { throw LaunchServiceError.gamePathMissing }
 
@@ -343,12 +350,18 @@ final class LaunchService: @unchecked Sendable {
         process.standardOutput = stdout
         process.standardError = stderr
 
+        let capture = WineOutputCapture(
+            logURL: WineOutputCapture.defaultLogURL(profileID: configuration.version.id)
+        )
+        let startedAt = Date()
+
         stdout.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
             guard !data.isEmpty else {
                 handle.readabilityHandler = nil
                 return
             }
+            capture.append(data)
             if let text = String(data: data, encoding: .utf8), !text.isEmpty {
                 print("[GAME]", text)
             }
@@ -359,18 +372,32 @@ final class LaunchService: @unchecked Sendable {
                 handle.readabilityHandler = nil
                 return
             }
+            capture.append(data)
             if let text = String(data: data, encoding: .utf8), !text.isEmpty {
                 print("[GAME:ERR]", text)
             }
         }
 
-        process.terminationHandler = { [weak self] _ in
+        process.terminationHandler = { [weak self] terminated in
             stdout.fileHandleForReading.readabilityHandler = nil
             stderr.fileHandleForReading.readabilityHandler = nil
+            let duration = Date().timeIntervalSince(startedAt)
+            let failure = WineOutputClassifier.classify(
+                exitCode: terminated.terminationStatus,
+                terminationReason: terminated.terminationReason,
+                duration: duration,
+                outputTail: capture.tailText,
+                sawClientCrash: capture.detectedClientCrash
+            )
+            let logURL = capture.logURL
+            capture.close()
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.cancelWineApplicationFocusObservation(id: focusID)
                 self.untrackProcess(process)
+                if let failure {
+                    self.launchDidReportProblem?(failure, logURL)
+                }
                 self.processDidTerminate?()
             }
         }
@@ -380,6 +407,9 @@ final class LaunchService: @unchecked Sendable {
             try process.run()
             trackProcess(process)
         } catch {
+            stdout.fileHandleForReading.readabilityHandler = nil
+            stderr.fileHandleForReading.readabilityHandler = nil
+            capture.close()
             cancelWineApplicationFocusObservation(id: focusID)
             if error is CancellationError {
                 throw error
@@ -609,7 +639,7 @@ final class LaunchService: @unchecked Sendable {
         let custom = BundledWineRuntime.shellEnvironmentAssignments(customVariables)
         let customExport = custom.isEmpty ? "" : "export \(custom); "
         let shellCommand = "\(customExport)export \(winePrefix) \(dyldLibraryPath) \(path); "
-            + "clear; printf 'WoWSilicon Wine terminal\\nBottle: %s\\n\\n' \"$WINEPREFIX\""
+            + "clear; printf '\(AppIdentity.displayName) Wine terminal\\nBottle: %s\\n\\n' \"$WINEPREFIX\""
 
         do {
             try launchTerminalCommand(shellCommand)
@@ -734,11 +764,9 @@ final class LaunchService: @unchecked Sendable {
     }
 
     func checkVersionMismatch(for version: GameVersion) -> (base: String, tweaked: String)? {
-        let trimmedGame = version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedGame.isEmpty else { return nil }
-        
-        let gameURL = URL(fileURLWithPath: trimmedGame, isDirectory: true)
-        let wowURL = gameURL.appendingPathComponent("WoW.exe")
+        guard let gameURL = version.gameDirectoryURL else { return nil }
+        // Compare against the executable vanilla-tweaks starts from (handles exe-path profiles).
+        let wowURL = version.gameExecutableURL ?? gameURL.appendingPathComponent("WoW.exe")
         let tweakedURL = gameURL.appendingPathComponent("WoW_tweaked.exe")
         
         guard fileManager.fileExists(atPath: wowURL.path),
@@ -890,31 +918,35 @@ final class LaunchService: @unchecked Sendable {
 
     // MARK: - Force quit
 
-    static func forceQuitWine() {
+    /// Force-quits only Wine processes attached to `bottle`, leaving unrelated Wine apps
+    /// and bottles untouched. Returns `true` when the bottle is confirmed empty.
+    @discardableResult
+    static func forceQuitWine(bottle: URL = WineRegistrySupport.winePrefixURL()) -> Bool {
         if let wineserverURL = BundledWineRuntime.wineserverExecutableURL() {
             _ = try? ProcessRunner.run(
                 executablePath: wineserverURL.path,
                 arguments: ["-k"],
-                environment: BundledWineRuntime.makeEnvironment(),
+                environment: BundledWineRuntime.makeEnvironment(winePrefixURL: bottle),
                 timeout: 5
             )
-            if WineProcessMonitor.waitForApplicationProcessExit(timeout: 2) == 0 {
-                return
-            }
         }
 
-        let currentProcessID = ProcessInfo.processInfo.processIdentifier
-
-        // A Wine helper can create another child while the session is being torn down.
-        // Rescan briefly so the button also catches that final helper process.
-        for pass in 0..<3 {
-            guard let processIDs = WineProcessMonitor.currentProcessIDs() else { return }
-            for processID in processIDs where processID != currentProcessID {
-                kill(processID, SIGKILL)
+        // Give processes a chance to exit gracefully before sending SIGKILL to stragglers
+        // that are still confirmed attached to this exact bottle server folder.
+        for pass in 0..<8 {
+            guard let remaining = WineProcessMonitor.processIDs(inBottle: bottle) else {
+                return false
             }
-            if pass < 2 {
-                usleep(250_000)
+            if remaining.isEmpty {
+                return true
             }
+            if pass >= 3 {
+                for processID in remaining {
+                    kill(processID, SIGKILL)
+                }
+            }
+            usleep(300_000)
         }
+        return WineProcessMonitor.processIDs(inBottle: bottle)?.isEmpty == true
     }
 }

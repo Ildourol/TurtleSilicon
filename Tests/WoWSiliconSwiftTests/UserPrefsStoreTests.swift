@@ -43,6 +43,22 @@ final class UserPrefsStoreTests: XCTestCase {
         XCTAssertEqual(attributes[.modificationDate] as? Date, originalModificationDate)
     }
 
+    func testCorruptPrefsFileIsBackedUpBeforeReturningDefaults() throws {
+        let supportURL = try makeTemporaryDirectory()
+        let prefsURL = supportURL.appendingPathComponent("\(AppIdentity.supportDirectoryName)/prefs.json")
+        try FileManager.default.createDirectory(at: prefsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "{ broken".write(to: prefsURL, atomically: true, encoding: .utf8)
+
+        let report = UserPrefsStore(supportDirectory: supportURL).loadWithReport()
+
+        XCTAssertEqual(report.prefs, .defaults)
+        XCTAssertFalse(report.persistenceBlocked)
+        let backupURL = try XCTUnwrap(report.corruptBackupURL)
+        XCTAssertTrue(backupURL.lastPathComponent.hasPrefix("prefs.json.corrupt-"))
+        XCTAssertEqual(try String(contentsOf: backupURL, encoding: .utf8), "{ broken")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: prefsURL.path))
+    }
+
     private func makeTemporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("WoWSiliconSwiftTests-\(UUID().uuidString)", isDirectory: true)

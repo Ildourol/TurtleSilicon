@@ -29,6 +29,9 @@ enum PatchServiceError: LocalizedError {
 
 enum PatchService {
     static func applyGamePatch(for version: GameVersion) throws {
+        guard !version.profileKind.isUnknown else {
+            throw PatchServiceError.fileOperationFailed("This profile uses an unsupported type (\(version.profileKind.rawValue)) and cannot be patched.")
+        }
         guard !version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let gameURL = version.gameDirectoryURL else {
             throw PatchServiceError.gamePathMissing
@@ -206,6 +209,9 @@ enum PatchService {
     }
 
     static func removeGamePatch(for version: GameVersion) throws {
+        guard !version.profileKind.isUnknown else {
+            throw PatchServiceError.fileOperationFailed("This profile uses an unsupported type (\(version.profileKind.rawValue)) and cannot be unpatched.")
+        }
         guard !version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let gameURL = version.gameDirectoryURL else {
             throw PatchServiceError.gamePathMissing
@@ -284,6 +290,7 @@ enum PatchService {
         let configURL = gameURL
             .appendingPathComponent("WTF", isDirectory: true)
             .appendingPathComponent("Config.wtf", isDirectory: false)
+            .resolvingSymlinksInPath()
 
         let fm = FileManager.default
         let configExists = fm.fileExists(atPath: configURL.path)

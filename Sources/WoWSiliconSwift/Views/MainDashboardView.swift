@@ -138,7 +138,7 @@ struct MainDashboardView: View {
                 viewModel.handleMigration(migrate: true)
             }
         } message: {
-            Text("A previous TurtleSilicon installation was detected. Would you like to migrate your settings to WoWSilicon?")
+            Text("A previous TurtleSilicon installation was detected. Would you like to migrate your settings to Tortoise WoW?")
         }
         .alert("Copy Existing Wine Bottle?", isPresented: $viewModel.shouldShowWineBottleMigrationPrompt) {
             Button("Start Fresh", role: .cancel) {
@@ -148,7 +148,7 @@ struct MainDashboardView: View {
                 viewModel.handleWineBottleMigration(copyLegacyBottle: true)
             }
         } message: {
-            Text("An existing ~/.wine bottle was found. WoWSilicon can copy it to ~/WoWSilicon. The original bottle will be kept, so other Wine applications can continue using it.")
+            Text("An existing ~/.wine bottle was found. Tortoise WoW can copy it to ~/\(AppIdentity.defaultBottleDirectoryName). The original bottle will be kept, so other Wine applications can continue using it.")
         }
         .alert("Share Anonymous Stats?", isPresented: $viewModel.shouldShowTelemetryConsentPrompt) {
             Button("No Thanks", role: .cancel) {
@@ -158,7 +158,7 @@ struct MainDashboardView: View {
                 viewModel.handleTelemetryConsent(accepted: true)
             }
         } message: {
-            Text("Help us show anonymous WoWSilicon usage stats, like how many people use the launcher, which WoW versions are used, macOS version, renderer, x87 translation, and configured realmlist server. We do not collect your IP address, username, account name, character name, file paths, or hardware identifiers.")
+            Text("Help us show anonymous Tortoise WoW usage stats, like how many people use the launcher, which WoW versions are used, macOS version, renderer, x87 translation, and configured realmlist server. We do not collect your IP address, username, account name, character name, file paths, or hardware identifiers.")
         }
         .alert("Rosetta 2 Required", isPresented: $viewModel.shouldShowRosettaInstallPrompt) {
             Button("Not Now", role: .cancel) {
@@ -168,7 +168,7 @@ struct MainDashboardView: View {
                 viewModel.handleRosettaInstallPrompt(install: true)
             }
         } message: {
-            Text("Rosetta 2 is not installed. WoWSilicon needs it to run Intel components on Apple silicon. Install it before launching a game.")
+            Text("Rosetta 2 is not installed. Tortoise WoW needs it to run Intel components on Apple silicon. Install it before launching a game.")
         }
         .alert("Apply vanilla-tweaks?", isPresented: $vanillaTweaksAlert) {
             Button("Cancel", role: .cancel) {
@@ -178,7 +178,7 @@ struct MainDashboardView: View {
                 viewModel.handleVanillaTweaksConfirmation(apply: true)
             }
         } message: {
-            Text("WoW_tweaked.exe was not found. WoWSilicon can run vanilla-tweaks automatically before launching. Proceed?")
+            Text("WoW_tweaked.exe was not found. Tortoise WoW can run vanilla-tweaks automatically before launching. Proceed?")
         }
         .alert("Build mismatch detected", isPresented: $versionMismatchAlert) {
             Button("Cancel", role: .cancel) {
@@ -208,6 +208,13 @@ struct MainDashboardView: View {
             let count = viewModel.wineProcessCount
             let noun = count == 1 ? "process is" : "processes are"
             Text("\(count) Wine-related \(noun) already running. You can close the existing Wine session first or launch another game instance.")
+        }
+        .onAppear {
+            guard let feedback = viewModel.patchFeedback else { return }
+            patchAlertTitle = feedback.title
+            patchAlertMessage = feedback.message
+            showPatchAlert = true
+            viewModel.clearPatchFeedback()
         }
         .onChange(of: viewModel.patchFeedback) { _, feedback in
             guard let feedback else { return }
@@ -345,7 +352,7 @@ struct HeaderView: View {
                     Button("Cancel", role: .cancel) { }
                     Button("Force Quit", role: .destructive) { onForceQuitWine() }
                 } message: {
-                    Text("This will immediately force quit all detected Wine processes, including any running game or other Wine application. Use it when Wine remains active after the game closes or the game has frozen.")
+                    Text("This will force quit Wine processes belonging to the selected Tortoise WoW bottle. Other Wine applications and bottles will not be touched.")
                 }
 
                 Button {
@@ -714,9 +721,7 @@ private struct AddVersionSheet: View {
     let onCancel: () -> Void
 
     private let baseOptions: [(id: String, label: String)] = [
-        ("vanillasilicon", "VanillaSilicon (1.12.1)"),
-        ("burningsilicon", "BurningSilicon (2.4.3)"),
-        ("wrathsilicon", "WrathSilicon (3.3.5a)"),
+        ("vanillasilicon", "Tortoise WoW (1.12.1)"),
         (VersionManager.genericD3D9TemplateID, "Non-WoW game (32-bit D3D9)")
     ]
 

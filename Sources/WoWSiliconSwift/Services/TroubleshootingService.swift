@@ -101,7 +101,7 @@ enum TroubleshootingService {
 
         let probeURL = gameDirectory.appendingPathComponent(".wowsilicon-access-check-\(UUID().uuidString)")
         do {
-            try Data("WoWSilicon access check".utf8).write(to: probeURL, options: .withoutOverwriting)
+            try Data("\(AppIdentity.displayName) access check".utf8).write(to: probeURL, options: .withoutOverwriting)
             try fileManager.removeItem(at: probeURL)
             checks.append(PermissionAccessCheck(
                 id: "game-folder-write",
@@ -230,7 +230,7 @@ enum TroubleshootingService {
 
         let probeURL = bottleURL.appendingPathComponent(".wowsilicon-access-check-\(UUID().uuidString)")
         do {
-            try Data("WoWSilicon access check".utf8).write(to: probeURL, options: .withoutOverwriting)
+            try Data("\(AppIdentity.displayName) access check".utf8).write(to: probeURL, options: .withoutOverwriting)
             try fileManager.removeItem(at: probeURL)
             checks.append(PermissionAccessCheck(
                 id: "wine-bottle-write",
@@ -320,11 +320,11 @@ enum TroubleshootingService {
         permissionChecks: [PermissionAccessCheck]? = nil,
         wineBottleURL: URL = WineRegistrySupport.winePrefixURL()
     ) -> (full: String, preview: String) {
-        var baseLog = "=== WoWSilicon Debug Log ===\n"
+        var baseLog = "=== \(AppIdentity.displayName) Debug Log ===\n"
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
         baseLog += "Generated: \(formatter.string(from: Date()))\n"
-        baseLog += "WoWSilicon Version: \(appVersion)\n\n"
+        baseLog += "\(AppIdentity.displayName) Version: \(appVersion)\n\n"
 
         baseLog += "=== System Information ===\n"
         baseLog += "OS: macOS\n"
@@ -339,7 +339,7 @@ enum TroubleshootingService {
             baseLog += "macOS Version:\n\(swVers)\n"
         }
 
-        baseLog += "\n=== WoWSilicon Configuration ===\n"
+        baseLog += "\n=== \(AppIdentity.displayName) Configuration ===\n"
         if let version = context.currentVersion {
             baseLog += "Current Game Version: \(version.displayName) (\(version.id))\n"
             baseLog += "Profile Type: \(version.profileKind.rawValue)\n"
@@ -359,7 +359,8 @@ enum TroubleshootingService {
             baseLog += "  Auto Delete WDB: \(settings.autoDeleteWdb)\n"
             baseLog += "  Metal HUD: \(settings.enableMetalHud)\n"
             baseLog += "  Show Terminal Normally: \(settings.showTerminalNormally)\n"
-            baseLog += "  Environment Variables: \(settings.environmentVariables)\n"
+            let variables = BundledWineRuntime.parseEnvironmentVariables(settings.environmentVariables).keys.sorted()
+            baseLog += "  Environment Variables: \(variables.isEmpty ? "none" : variables.joined(separator: ", ") + " (values hidden)")\n"
             let gs = settings.graphicsSettings
             baseLog += "  Graphics Backend: \(gs.backend.displayName)\n"
             if version.supportsCustomGraphicsSettings {
@@ -462,7 +463,7 @@ enum TroubleshootingService {
             baseLog += FileManager.default.fileExists(atPath: tweaked.path) ? "WoW_tweaked.exe: ✓ Found\n" : "WoW_tweaked.exe: Not found\n"
             let config = gameURL.appendingPathComponent("WTF", isDirectory: true).appendingPathComponent("Config.wtf")
             if let content = try? String(contentsOf: config) {
-                baseLog += "Config.wtf (WTF):\n\(content)\n"
+                baseLog += "Config.wtf (WTF):\n\(hidingAccountNames(in: content))\n"
             }
             
             fullLog += baseLog
@@ -523,6 +524,15 @@ enum TroubleshootingService {
         }
 
         return (full: fullLog, preview: previewLog)
+    }
+
+    /// Redacts saved account names (covers `accountName`, `accountList`, and similar `SET account*` keys).
+    static func hidingAccountNames(in config: String) -> String {
+        config.replacingOccurrences(
+            of: #"(?im)^([ \t]*SET[ \t]+account\w*)[ \t]+[^\r\n]*"#,
+            with: "$1 \"[REDACTED]\"",
+            options: .regularExpression
+        )
     }
 
     private static func run(_ components: [String]) -> String? {

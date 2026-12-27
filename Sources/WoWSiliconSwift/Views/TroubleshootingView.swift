@@ -61,7 +61,7 @@ struct TroubleshootingView: View {
     private var permissionsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Permissions & Access").font(.headline)
-            Text("These checks verify effective file access. macOS does not let WoWSilicon read the Privacy & Security switches directly.")
+            Text("These checks verify effective file access. macOS does not let Tortoise WoW read the Privacy & Security switches directly.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -126,7 +126,7 @@ struct TroubleshootingView: View {
             Button("Delete vanilla-tweaks", action: viewModel.deleteVanillaTweaks)
                 .buttonStyle(.bordered)
             Button(role: .destructive, action: viewModel.resetApplicationSupport) {
-                Text("Reset WoWSilicon (delete config)")
+                Text("Reset Tortoise WoW (delete config)")
             }
             .buttonStyle(.borderedProminent)
         }
@@ -137,9 +137,10 @@ struct TroubleshootingView: View {
             Text("Debug Log").font(.headline)
             
             HStack {
-                Text("Copy this information for the dev in Discord.")
+                Text("Review this text before sharing it. It includes folder paths, file names, your realm, and settings. Account names in Config.wtf and custom environment variable values are hidden.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Copy to Clipboard", action: viewModel.copyDebugLog)
                     .buttonStyle(.bordered)

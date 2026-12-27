@@ -56,7 +56,7 @@ enum ModServiceError: LocalizedError {
         case .invalidModFile(let path):
             return "Only DLL files can be installed as mods: \(path)"
         case .protectedMod(let name):
-            return "\(name) is managed by WoWSilicon and cannot be replaced from the Mod Manager."
+            return "\(name) is managed by \(AppIdentity.displayName) and cannot be replaced from the Mod Manager."
         case .copyFailed(let reason):
             return reason
         case .writeFailed(let reason):
@@ -74,7 +74,7 @@ enum ModService {
     }
 
     static func scanMods(version: GameVersion, supportsDLL: Bool) throws -> [ModInfo] {
-        guard supportsDLL else { throw ModServiceError.modsNotSupported }
+        guard supportsDLL, !version.profileKind.isUnknown else { throw ModServiceError.modsNotSupported }
         guard !version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let gameURL = version.gameDirectoryURL else {
             throw ModServiceError.gamePathMissing
@@ -95,7 +95,7 @@ enum ModService {
 
             let name = entry.lastPathComponent
             let required = requiredMods.contains(name.lowercased())
-            let enabled = enabledMods.contains("mods/" + name)
+            let enabled = enabledMods.contains(normalizedDllEntry("mods/" + name))
             let description = descriptionForMod(name)
             let mod = ModInfo(
                 id: entry.path,
@@ -114,7 +114,7 @@ enum ModService {
     }
 
     static func installMod(from sourceURL: URL, version: GameVersion, supportsDLL: Bool) throws -> ModInfo {
-        guard supportsDLL else { throw ModServiceError.modsNotSupported }
+        guard supportsDLL, !version.profileKind.isUnknown else { throw ModServiceError.modsNotSupported }
         guard !version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let gameURL = version.gameDirectoryURL else {
             throw ModServiceError.gamePathMissing
@@ -145,8 +145,8 @@ enum ModService {
         }
 
         var enabledMods = enabledModSet(gamePath: version.gamePath, requiredMods: requiredMods)
-        enabledMods.insert("mods/" + name)
-        try writeDllsFile(enabledMods: enabledMods, gamePath: version.gamePath)
+        enabledMods.insert(normalizedDllEntry("mods/" + name))
+        try writeDllsFile(enabledMods: enabledMods, displayEntries: ["mods/" + name], gamePath: version.gamePath)
 
         let mods = try scanMods(version: version, supportsDLL: supportsDLL)
         if let installed = mods.first(where: { $0.name == name }) {
@@ -158,6 +158,7 @@ enum ModService {
 
     static func setMod(_ mod: ModInfo, enabled: Bool, version: GameVersion) throws -> ModInfo {
         guard !mod.required else { return mod }
+        guard !version.profileKind.isUnknown else { throw ModServiceError.modsNotSupported }
         guard !version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ModServiceError.gamePathMissing
         }
@@ -166,12 +167,12 @@ enum ModService {
         var enabledMods = enabledModSet(gamePath: version.gamePath, requiredMods: requiredMods)
 
         if enabled {
-            enabledMods.insert("mods/" + mod.name)
+            enabledMods.insert(normalizedDllEntry("mods/" + mod.name))
         } else {
-            enabledMods.remove("mods/" + mod.name)
+            enabledMods.remove(normalizedDllEntry("mods/" + mod.name))
         }
 
-        try writeDllsFile(enabledMods: enabledMods, gamePath: version.gamePath)
+        try writeDllsFile(enabledMods: enabledMods, displayEntries: ["mods/" + mod.name], gamePath: version.gamePath)
 
         return ModInfo(
             id: mod.id,
@@ -187,6 +188,7 @@ enum ModService {
 
     static func delete(mod: ModInfo, version: GameVersion) throws {
         guard !mod.required else { return }
+        guard !version.profileKind.isUnknown else { throw ModServiceError.modsNotSupported }
         do {
             try FileManager.default.removeItem(atPath: mod.path)
         } catch {
@@ -195,8 +197,8 @@ enum ModService {
 
         let requiredMods = getRequiredMods(for: version)
         var enabledMods = enabledModSet(gamePath: version.gamePath, requiredMods: requiredMods)
-        enabledMods.remove("mods/" + mod.name)
-        try writeDllsFile(enabledMods: enabledMods, gamePath: version.gamePath)
+        enabledMods.remove(normalizedDllEntry("mods/" + mod.name))
+        try writeDllsFile(enabledMods: enabledMods, displayEntries: [], gamePath: version.gamePath)
     }
 
     // MARK: - Helpers
@@ -211,25 +213,85 @@ enum ModService {
         return url.pathExtension.lowercased() == "exe" ? url.deletingLastPathComponent() : url
     }
 
+    private static func normalizedDllEntry(_ raw: String) -> String {
+        let withoutInlineComment = raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? raw
+        return withoutInlineComment
+            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: "\\", with: "/")
+            .lowercased()
+    }
+
+    private static func readDllsFile(at dllsURL: URL) -> (content: String, encoding: String.Encoding)? {
+        guard let data = try? Data(contentsOf: dllsURL) else { return nil }
+        if let utf8 = String(data: data, encoding: .utf8) {
+            return (utf8, .utf8)
+        }
+        guard let latin1 = String(data: data, encoding: .isoLatin1) else { return nil }
+        return (latin1, .isoLatin1)
+    }
+
     private static func enabledModSet(gamePath: String, requiredMods: Set<String>) -> Set<String> {
         let dllsURL = gameDirectoryURL(from: gamePath).appendingPathComponent("dlls.txt")
-        guard let content = try? String(contentsOf: dllsURL) else {
-            return Set(requiredMods.map { "mods/" + $0 })
+        var set = Set(requiredMods.map { normalizedDllEntry("mods/" + $0) })
+        guard let (content, _) = readDllsFile(at: dllsURL) else {
+            return set
         }
-        var set = Set(requiredMods.map { "mods/" + $0 })
-        for line in content.split(whereSeparator: { $0.isNewline }) {
-            let entry = line.trimmingCharacters(in: .whitespaces)
-            guard !entry.isEmpty else { continue }
-            set.insert(entry)
+        for line in content.components(separatedBy: "\n") {
+            let trimmed = (line.hasSuffix("\r") ? String(line.dropLast()) : line)
+                .trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
+            let key = normalizedDllEntry(trimmed)
+            if !key.isEmpty {
+                set.insert(key)
+            }
         }
         return set
     }
 
-    private static func writeDllsFile(enabledMods: Set<String>, gamePath: String) throws {
+    /// Updates `dlls.txt` while preserving existing `#` comment lines, inline comments,
+    /// blank lines, original line endings (CRLF/LF), text encoding, and DLL load order.
+    private static func writeDllsFile(enabledMods: Set<String>, displayEntries: [String], gamePath: String) throws {
         let dllsURL = gameDirectoryURL(from: gamePath).appendingPathComponent("dlls.txt")
-        let lines = enabledMods.sorted()
+        let loaded = readDllsFile(at: dllsURL)
+        let existingContent = loaded?.content ?? ""
+        let encoding = loaded?.encoding ?? .utf8
+        let eol = existingContent.contains("\r\n") ? "\r\n" : "\n"
+        var remaining = enabledMods
+        var displayByKey: [String: String] = [:]
+        for entry in displayEntries {
+            displayByKey[normalizedDllEntry(entry)] = entry
+        }
+        var outputLines: [String] = []
+        let rawLines = existingContent.components(separatedBy: "\n")
+        let hadTrailingNewline = existingContent.hasSuffix("\n")
+        let iterLines = hadTrailingNewline && rawLines.last == "" ? Array(rawLines.dropLast()) : rawLines
+
+        for rawLine in iterLines {
+            let hasCR = rawLine.hasSuffix("\r")
+            let body = hasCR ? String(rawLine.dropLast()) : rawLine
+            let trimmed = body.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty || trimmed.hasPrefix("#") {
+                outputLines.append(rawLine)
+                continue
+            }
+            let key = normalizedDllEntry(body)
+            if remaining.remove(key) != nil {
+                outputLines.append(rawLine)
+            }
+        }
+
+        let crSuffix = eol == "\r\n" ? "\r" : ""
+        for key in remaining.sorted() {
+            let text = displayByKey[key] ?? key
+            outputLines.append(text + crSuffix)
+        }
+
+        let content = outputLines.isEmpty ? "" : outputLines.joined(separator: "\n") + "\n"
+        guard let outputData = content.data(using: encoding) else {
+            throw ModServiceError.writeFailed("dlls.txt could not be encoded in its original text encoding.")
+        }
         do {
-            try lines.joined(separator: "\n").appending("\n").write(to: dllsURL, atomically: true, encoding: .utf8)
+            try outputData.write(to: dllsURL, options: .atomic)
         } catch {
             throw ModServiceError.writeFailed(error.localizedDescription)
         }
@@ -243,8 +305,6 @@ enum ModService {
             return "Required Wine shim that enables WoW to run under Rosetta on Apple Silicon."
         case "d3d9.dll":
             return "Direct3D 9 wrapper providing compatibility and performance improvements."
-        case "libdllldr.dll":
-            return "Enables Mod support for WOTLK 3.3.5a."
         default:
             return "No description available."
         }

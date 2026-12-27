@@ -5,8 +5,8 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class MainDashboardViewModel: ObservableObject {
-    @Published private(set) var versionDisplayName: String = "WoWSilicon"
-    @Published private(set) var subtitleText: String = "Launch World Of Warcraft from 2006-2010 on Apple Silicon Macs"
+    @Published private(set) var versionDisplayName: String = AppIdentity.displayName
+    @Published private(set) var subtitleText: String = "Launch Turtle WoW 1.12.1 on Apple Silicon Macs"
 
     @Published private(set) var gamePathStatus = StatusValue(text: "Not set", level: .error)
 
@@ -61,6 +61,8 @@ final class MainDashboardViewModel: ObservableObject {
     let wineMigration = WineMigrationViewModel()
     private var versionManager: VersionManager
     private var userPrefs: UserPrefs
+    private var versionsPersistenceBlocked = false
+    private var prefsPersistenceBlocked = false
     private var pendingVanillaTweaksLaunch = false
     private var launchTask: Task<Void, Never>?
     private var optionsSessionInitialVanillaTweaksParameters: String?
@@ -85,12 +87,30 @@ final class MainDashboardViewModel: ObservableObject {
 
         let result = versionStore.loadVersionManager()
         versionManager = result.manager
+        versionsPersistenceBlocked = result.persistenceBlocked
 
         if !result.warnings.isEmpty {
             result.warnings.forEach { debugPrint("VersionStore warning: \($0)") }
         }
 
-        userPrefs = prefsStore.load()
+        let prefsResult = prefsStore.loadWithReport()
+        userPrefs = prefsResult.prefs
+        prefsPersistenceBlocked = prefsResult.persistenceBlocked
+        var startupWarnings: [String] = []
+        if let backup = result.corruptBackupURL {
+            startupWarnings.append("Unreadable versions.json was saved as \(backup.lastPathComponent) before loading defaults.")
+        } else if result.persistenceBlocked {
+            startupWarnings.append("Unreadable versions.json could not be backed up; saving profile changes is paused so it will not be overwritten.")
+        }
+        if let backup = prefsResult.corruptBackupURL {
+            startupWarnings.append("Unreadable prefs.json was saved as \(backup.lastPathComponent) before loading defaults.")
+        } else if prefsResult.persistenceBlocked {
+            startupWarnings.append("Unreadable prefs.json could not be backed up; saving preferences is paused so it will not be overwritten.")
+        }
+        if !startupWarnings.isEmpty {
+            let notice = startupWarnings.joined(separator: "\n")
+            patchFeedback = PatchFeedback(title: "Settings Backup Notice", message: notice, isError: false)
+        }
         let telemetryPrefsChanged = normalizeTelemetryPrefs()
         wineBottlePath = WineBottleService.currentBottleURL(prefs: userPrefs).path
         let wineBottlePrefsChanged = updateWineBottleMigrationPromptState()
@@ -292,12 +312,20 @@ final class MainDashboardViewModel: ObservableObject {
         guard !isForceQuittingWine else { return }
         isForceQuittingWine = true
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            LaunchService.forceQuitWine()
-            let remainingProcessCount = WineProcessMonitor.waitForApplicationProcessExit()
+            let bottle = WineRegistrySupport.winePrefixURL()
+            let stoppedCleanly = LaunchService.forceQuitWine(bottle: bottle)
+            let remainingProcessCount = WineProcessMonitor.processIDs(inBottle: bottle)?.count
             DispatchQueue.main.async {
                 self?.isForceQuittingWine = false
                 if let remainingProcessCount {
                     self?.wineProcessCount = remainingProcessCount
+                }
+                if !stoppedCleanly {
+                    self?.patchFeedback = PatchFeedback(
+                        title: "Force Quit Incomplete",
+                        message: "Some Wine processes in \(bottle.path) could not be confirmed stopped. Other Wine applications were not touched.",
+                        isError: true
+                    )
                 }
                 self?.refreshSnapshot()
                 if let version {
@@ -309,8 +337,9 @@ final class MainDashboardViewModel: ObservableObject {
 
     func monitorWineProcesses() async {
         while !Task.isCancelled {
+            let bottle = WineRegistrySupport.winePrefixURL()
             let processCount = await Task.detached(priority: .utility) {
-                WineProcessMonitor.currentApplicationProcessCount()
+                WineProcessMonitor.applicationProcessCount(inBottle: bottle)
             }.value
 
             if !isForceQuittingWine, !isAudioOutputBusy, let processCount {
@@ -450,7 +479,23 @@ final class MainDashboardViewModel: ObservableObject {
         // Reload and persist regardless — either migrated data or defaults
         let result = versionStore.loadVersionManager()
         versionManager = result.manager
-        userPrefs = prefsStore.load()
+        versionsPersistenceBlocked = result.persistenceBlocked
+        let prefsResult = prefsStore.loadWithReport()
+        userPrefs = prefsResult.prefs
+        prefsPersistenceBlocked = prefsResult.persistenceBlocked
+        if let backup = result.corruptBackupURL {
+            patchFeedback = PatchFeedback(
+                title: "Settings Backup Notice",
+                message: "Unreadable versions.json was saved as \(backup.lastPathComponent) before loading defaults.",
+                isError: false
+            )
+        } else if result.persistenceBlocked || prefsResult.persistenceBlocked {
+            patchFeedback = PatchFeedback(
+                title: "Settings Backup Notice",
+                message: "An unreadable settings file could not be backed up; saving changes is paused so it will not be overwritten.",
+                isError: true
+            )
+        }
         normalizeTelemetryPrefs()
         wineBottlePath = WineBottleService.currentBottleURL(prefs: userPrefs).path
         TelemetryService.shared.setClientTelemetryEnabled(userPrefs.telemetryEnabled)
@@ -733,6 +778,14 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     private func installLaunchTerminationHandler() {
+        launchService.launchDidReportProblem = { [weak self] failure, logURL in
+            guard let self else { return }
+            self.patchFeedback = PatchFeedback(
+                title: "Game Problem",
+                message: failure.userMessage(logPath: logURL?.path),
+                isError: true
+            )
+        }
         launchService.processDidTerminate = { [weak self] in
             guard let self else { return }
             self.refreshSnapshot()
@@ -1483,8 +1536,8 @@ final class MainDashboardViewModel: ObservableObject {
 
     private func refreshSnapshot() {
         guard var currentVersion = versionManager.currentVersion else {
-            versionDisplayName = "WoWSilicon"
-            subtitleText = "Launch World Of Warcraft from 2006-2010 on Apple Silicon Macs"
+            versionDisplayName = AppIdentity.displayName
+            subtitleText = "Launch Turtle WoW 1.12.1 on Apple Silicon Macs"
             supportsAddons = false
             supportsMods = false
             self.currentVersion = nil
@@ -1507,7 +1560,7 @@ final class MainDashboardViewModel: ObservableObject {
 
         versionDisplayName = currentVersion.displayName
         subtitleText = currentVersion.isWorldOfWarcraft
-            ? "Launch World Of Warcraft from 2006-2010 on Apple Silicon Macs"
+            ? "Launch Turtle WoW 1.12.1 on Apple Silicon Macs"
             : "Launch a 32-bit Direct3D 9 game on Apple Silicon"
         self.currentVersion = currentVersion
         supportsAddons = currentVersion.supportsAddons
@@ -1663,6 +1716,10 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     private func persistVersionManager() {
+        guard !versionsPersistenceBlocked else {
+            debugPrint("Skipping versions.json save because an unreadable file could not be backed up.")
+            return
+        }
         do {
             try versionStore.save(manager: versionManager)
         } catch {
@@ -1671,6 +1728,10 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     private func persistUserPrefs() {
+        guard !prefsPersistenceBlocked else {
+            debugPrint("Skipping prefs.json save because an unreadable file could not be backed up.")
+            return
+        }
         prefsStore.save(userPrefs)
     }
 
@@ -1727,13 +1788,13 @@ final class MainDashboardViewModel: ObservableObject {
         switch outcome {
         case .succeeded(let migrated):
             if migrated {
-                debugPrint("Copied the Wine user profile into the configured WoWSilicon bottle; ~/Wine was kept as a backup.")
+                debugPrint("Copied the Wine user profile into the configured \(AppIdentity.displayName) bottle; ~/Wine was kept as a backup.")
             }
         case .failed(let message):
             debugPrint("Wine user profile migration failed: \(message)")
             patchFeedback = PatchFeedback(
                 title: "Wine Profile Migration Failed",
-                message: "WoWSilicon could not copy the Windows user profile into the selected bottle. Your existing ~/Wine folder was not removed. You can retry from Options. \(message)",
+                message: "\(AppIdentity.displayName) could not copy the Windows user profile into the selected bottle. Your existing ~/Wine folder was not removed. You can retry from Options. \(message)",
                 isError: true
             )
         }

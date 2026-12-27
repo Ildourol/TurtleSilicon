@@ -1,0 +1,183 @@
+name: macOS CI (Build, Test & Unsigned DMG)
+
+# Non-publishing CI workflow for Tortoise WoW (Ildourol/TurtleSilicon).
+# - Compiles and runs `swift test` on GitHub Actions macOS runners.
+# - On manual dispatch with `build_unsigned_dmg=true`, builds an ad-hoc signed,
+#   unnotarized test DMG and uploads it as a workflow artifact for M4 MacBook Air
+#   end testing.
+# - Never pushes tags, never creates GitHub Releases, never updates Sparkle
+#   appcasts, and never touches upstream WoWSilicon/wowsilicon.github.io.
+
+on:
+  push:
+    branches:
+      - main
+      - 'stage*/**'
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
+      - 'stage*/**'
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "GitHub macOS runner label"
+        required: false
+        default: "macos-15"
+        type: choice
+        options:
+          - macos-15
+          - macos-26
+          - macos-15-intel
+      build_unsigned_dmg:
+        description: "Restore pinned r17 Wine runtime and upload unsigned test DMG artifact"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-and-static:
+    name: Docs & Isolation Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate migration handbook
+        run: python3 scripts/check-migration-docs.py
+
+      - name: Verify Info.plist identity and disabled Sparkle
+        run: |
+          python3 - <<'PY'
+          import pathlib, plistlib
+          plist = plistlib.loads(pathlib.Path("Packaging/Info.plist").read_bytes())
+          assert plist["CFBundleDisplayName"] == "Tortoise WoW", plist["CFBundleDisplayName"]
+          assert plist["CFBundleName"] == "Tortoise WoW", plist["CFBundleName"]
+          assert plist["CFBundleIdentifier"] == "com.tortoisesilicon.mod", plist["CFBundleIdentifier"]
+          assert plist["SUEnableAutomaticChecks"] is False, plist["SUEnableAutomaticChecks"]
+          assert plist["SUFeedURL"] == "", plist["SUFeedURL"]
+          assert plist["SUPublicEDKey"] == "", plist["SUPublicEDKey"]
+          print("Info.plist isolation OK:", plist["CFBundleDisplayName"], plist["CFBundleIdentifier"])
+          PY
+
+      - name: Block active upstream updater/telemetry endpoints
+        run: |
+          if grep -RInE 'wowsilicon\.github\.io|telemetry\.wowsilicon\.workers\.dev' Sources/ Packaging/ Project.swift; then
+            echo "::error::Found active upstream WoWSilicon endpoint in source or packaging."
+            exit 1
+          fi
+          echo "No active upstream endpoints found."
+
+      - name: Block re-introduced 2.4.3 / 3.3.5a options in Sources
+        run: |
+          # Allow only explicit legacy key cleanup in GameVersion.ensureDefaults().
+          if grep -RInE 'BurningSilicon|WrathSilicon|2\.4\.3|3\.3\.5' Sources/; then
+            echo "::error::Found removed 2.4.3 / 3.3.5a references in Sources/."
+            exit 1
+          fi
+          echo "1.12.1-only source check OK."
+
+  swift-build-and-test:
+    name: Swift Build & Test (${{ inputs.runner || 'macos-15' }})
+    needs: docs-and-static
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          uname -m
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Cache SwiftPM build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build/repositories
+            .build/checkouts
+            .build/artifacts
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build package
+        run: swift build
+
+      - name: Run unit tests
+        run: swift test
+
+  unsigned-test-dmg:
+    name: Build Unsigned Test DMG (No Publish)
+    needs: swift-build-and-test
+    if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Ensure mingw-w64 cross-compiler for Wine audio helper
+        run: |
+          if ! command -v i686-w64-mingw32-gcc >/dev/null 2>&1; then
+            brew install mingw-w64
+          fi
+          i686-w64-mingw32-gcc --version | head -n 1
+
+      - name: Restore pinned r17 Wine runtime (SHA-256 verified)
+        run: |
+          tools/wine-runtime/restore.sh --repository WoWSilicon/WoWSilicon --runtime "$PWD/.wine-runtime"
+
+      - name: Build ad-hoc signed test DMG (unnotarized)
+        env:
+          CODESIGN_IDENTITY: "-"
+        run: |
+          make dmg
+
+      - name: Verify DMG contents, identity, and SHA-256
+        run: |
+          set -euo pipefail
+          dmg_path="$(ls -1 .build/release-archives/*.dmg | head -n 1)"
+          test -f "$dmg_path"
+          shasum -a 256 "$dmg_path" | tee "$dmg_path.sha256"
+
+          mount_dir="$(mktemp -d "${TMPDIR:-/tmp}/tortoise-dmg-check.XXXXXX")"
+          trap 'hdiutil detach "$mount_dir" -quiet || true; rm -rf "$mount_dir"' EXIT
+          hdiutil attach "$dmg_path" -mountpoint "$mount_dir" -nobrowse -readonly -quiet
+
+          app_path="$(find "$mount_dir" -maxdepth 1 -name '*.app' | head -n 1)"
+          test -d "$app_path"
+          plist="$app_path/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$plist" | grep -Fx 'Tortoise WoW'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" | grep -Fx 'com.tortoisesilicon.mod'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :SUEnableAutomaticChecks' "$plist")" = "false"
+          test -z "$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$plist")"
+          test -d "$app_path/Contents/Resources/Wine"
+          test -f "$app_path/Contents/Resources/Audio/wowsilicon-audio.exe"
+          echo "DMG verification passed: $(basename "$dmg_path")"
+
+      - name: Upload unsigned test DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TortoiseWoW-unsigned-test-dmg-${{ inputs.runner || 'macos-15' }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            .build/release-archives/*.dmg
+            .build/release-archives/*.dmg.sha256

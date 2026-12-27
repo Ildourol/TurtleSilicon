@@ -416,9 +416,44 @@ enum OptimizationLevel: String, Codable, Sendable {
     case high
 }
 
-enum GameProfileKind: String, Codable, Sendable {
-    case worldOfWarcraft = "world_of_warcraft"
-    case genericD3D9 = "generic_d3d9"
+/// Profile family. Decoding is tolerant: a raw value this build does not know is kept in
+/// `.unknown` and written back unchanged, so a file saved by another build never loses a profile.
+enum GameProfileKind: Codable, Sendable, Equatable, Hashable {
+    case worldOfWarcraft
+    case genericD3D9
+    /// A kind written by another build. The profile is kept intact but cannot be launched.
+    case unknown(String)
+
+    init(rawValue: String) {
+        switch rawValue {
+        case "world_of_warcraft": self = .worldOfWarcraft
+        case "generic_d3d9": self = .genericD3D9
+        default: self = .unknown(rawValue)
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .worldOfWarcraft: return "world_of_warcraft"
+        case .genericD3D9: return "generic_d3d9"
+        case .unknown(let value): return value
+        }
+    }
+
+    var isUnknown: Bool {
+        if case .unknown = self { return true }
+        return false
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self.init(rawValue: try container.decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
 }
 
 struct GameVersion: Codable, Identifiable, Equatable, Sendable {
@@ -445,7 +480,6 @@ struct GameVersion: Codable, Identifiable, Equatable, Sendable {
     var libSiliconPatchSubdirectory: String? {
         switch wowVersion {
         case "1.12.1": return "Patching/libSiliconPatch/vanilla"
-        case "3.3.5a": return "Patching/libSiliconPatch/wotlk"
         default: return nil
         }
     }
@@ -584,6 +618,10 @@ struct GameVersion: Codable, Identifiable, Equatable, Sendable {
         usesRosettaPatching = defaults.usesRosettaPatching
         optimizationLevel = defaults.optimizationLevel
 
+        if id == "vanillasilicon", displayName == "VanillaSilicon (1.12.1)" {
+            displayName = defaults.displayName
+        }
+
         if !supportsVanillaTweaks {
             settings.enableVanillaTweaks = false
         }
@@ -597,40 +635,16 @@ struct VersionManager: Codable, Sendable {
     static let defaultCurrentVersionID = "vanillasilicon"
     static let genericD3D9TemplateID = "genericd3d9"
     static let defaultOrder = [
-        "vanillasilicon",
-        "burningsilicon",
-        "wrathsilicon"
+        "vanillasilicon"
     ]
 
     static let defaultVersions: [String: GameVersion] = [
         "vanillasilicon": GameVersion(
             id: "vanillasilicon",
-            displayName: "VanillaSilicon (1.12.1)",
+            displayName: "Tortoise WoW (1.12.1)",
             wowVersion: "1.12.1",
             executableName: "WoW.exe",
             supportsVanillaTweaks: true,
-            supportsDLLLoading: true,
-            usesRosettaPatching: true,
-            optimizationLevel: .high,
-            settings: VersionSettings(autoDeleteWdb: true, enableLibSiliconPatch: true)
-        ),
-        "burningsilicon": GameVersion(
-            id: "burningsilicon",
-            displayName: "BurningSilicon (2.4.3)",
-            wowVersion: "2.4.3",
-            executableName: "WoW.exe",
-            supportsVanillaTweaks: false,
-            supportsDLLLoading: true,
-            usesRosettaPatching: true,
-            optimizationLevel: .mid,
-            settings: VersionSettings(autoDeleteWdb: true)
-        ),
-        "wrathsilicon": GameVersion(
-            id: "wrathsilicon",
-            displayName: "WrathSilicon (3.3.5a)",
-            wowVersion: "3.3.5a",
-            executableName: "WoW.exe",
-            supportsVanillaTweaks: false,
             supportsDLLLoading: true,
             usesRosettaPatching: true,
             optimizationLevel: .high,
@@ -680,6 +694,13 @@ struct VersionManager: Codable, Sendable {
 
         versions.removeValue(forKey: "epochsilicon")
         versions.removeValue(forKey: "turtlesilicon")
+        // Only drop removed legacy defaults when the user never configured a game path.
+        for legacyID in ["burningsilicon", "wrathsilicon"] {
+            if let existing = versions[legacyID],
+               existing.gamePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                versions.removeValue(forKey: legacyID)
+            }
+        }
 
         if versions[currentVersionID] == nil {
             currentVersionID = VersionManager.defaultCurrentVersionID

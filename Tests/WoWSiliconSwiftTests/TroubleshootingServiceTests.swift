@@ -49,7 +49,7 @@ final class TroubleshootingServiceTests: XCTestCase {
     }
 
     func testDebugLogReportsSelectedX87Translation() throws {
-        var version = try XCTUnwrap(VersionManager.defaultVersions["wrathsilicon"])
+        var version = try XCTUnwrap(VersionManager.defaultVersions["vanillasilicon"])
         version.settings.x87Backend = .x87Sidecar
 
         let result = TroubleshootingService.generateDebugLog(
@@ -84,7 +84,7 @@ final class TroubleshootingServiceTests: XCTestCase {
         try Data("SET gxApi metal".utf8).write(to: wtfDirectory.appendingPathComponent("Config.wtf"))
         try Data("Example crash".utf8).write(to: errorsDirectory.appendingPathComponent("Error.txt"))
 
-        var version = try XCTUnwrap(VersionManager.defaultVersions["wrathsilicon"])
+        var version = try XCTUnwrap(VersionManager.defaultVersions["vanillasilicon"])
         version.gamePath = wowURL.path
         version.executableName = wowURL.lastPathComponent
 
@@ -107,6 +107,38 @@ final class TroubleshootingServiceTests: XCTestCase {
         XCTAssertTrue(result.full.contains("Example crash"))
         XCTAssertFalse(result.full.contains("Failed to list game directory"))
         XCTAssertFalse(result.full.contains("Could not read Errors directory"))
+    }
+
+    func testDebugLogHidesAccountNamesAndEnvironmentValues() throws {
+        let gameDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TortoiseDebugLogTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: gameDirectory) }
+        let wtf = gameDirectory.appendingPathComponent("WTF", isDirectory: true)
+        try FileManager.default.createDirectory(at: wtf, withIntermediateDirectories: true)
+        try Data("SET locale \"enUS\"\r\nSET accountName \"SECRETUSER\"\r\nset accountList \"!SECRETUSER|\"\r\nSET realmName \"Example\"\r\n".utf8)
+            .write(to: wtf.appendingPathComponent("Config.wtf"))
+        let wowURL = gameDirectory.appendingPathComponent("WoW.exe")
+        try Data().write(to: wowURL)
+        var version = try XCTUnwrap(VersionManager.defaultVersions["vanillasilicon"])
+        version.gamePath = wowURL.path
+        version.settings.environmentVariables = "API_TOKEN=hunter2;OTHER=value2"
+
+        let result = TroubleshootingService.generateDebugLog(
+            context: TroubleshootingContext(gamePath: wowURL.path, currentVersion: version, isGamePatched: false),
+            hideMacUserName: false,
+            includeLatestErrorLog: false,
+            permissionChecks: [],
+            wineBottleURL: gameDirectory.appendingPathComponent("test-bottle", isDirectory: true)
+        )
+
+        for log in [result.full, result.preview] {
+            for secret in ["SECRETUSER", "hunter2", "value2"] {
+                XCTAssertFalse(log.contains(secret), secret)
+            }
+            XCTAssertTrue(log.contains("SET accountName \"[REDACTED]\"\r\n"))
+            XCTAssertTrue(log.contains("SET realmName \"Example\""))
+            XCTAssertTrue(log.contains("API_TOKEN, OTHER (values hidden)"))
+        }
     }
 
     func testDeleteDefaultWineBottleOnlyDeletesWineDirectory() throws {
