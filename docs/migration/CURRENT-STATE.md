@@ -1,19 +1,27 @@
 # Current State — Tortoise Silicon Mod
 
-**Updated:** 2026-12-27 (Stage 1 Batch 1: Tortoise WoW UI rename, 1.12.1-only scope, and P0 fork features implemented locally on `stage1/isolation`)
+**Updated:** 2026-12-27 (`tortoise` default branch: Preview 3.3.0 ARM64/FEX runtime support + `TS-09` + `TS-10` + privacy-safe shortcut logs)
 **Destination:** `<fork-root>` (`https://github.com/Ildourol/TurtleSilicon`)
 **Branches:**
-- `main` @ `2d383ff` (**historic baseline** — untouched; matches upstream `WoWSilicon/WoWSilicon` `main` **and** `Preview3.3.0` tag!)
-- `tortoise` (**new default branch**, branched from `stage1/isolation` @ `b640724` carrying all Tortoise WoW Stage 1–2 commits)
-- `docs/migration-foundation` @ `fe37daa` (Stage 0 foundation)
-- `stage1/isolation` @ `b640724` (previous working branch)
-**Status:** **`tortoise` default branch active** — all Stage 1/Batch 1/TS-04–TS-08 commits sit directly on `2d383ff` (exact `Preview3.3.0` tag commit).
+- `tortoise` (**default branch**, carries all Tortoise WoW Stage 1–3 commits on top of `2d383ff`)
+- `main` @ `2d383ff` (**historic baseline** — untouched; matches upstream `WoWSilicon/WoWSilicon` `main` and `Preview3.3.0` tag)
+**Status:** **Phase A & B core complete on `tortoise`** — first `macos-26` CI run (`#52149858007`) compiled with zero Swift 6 errors and passed `181/182` tests (the 1 CRLF test fixed in `286fabd`).
 
-## Verified `Preview3.3.0` Release Reality (Checked via GitHub API)
+## Verified Local Upstream Reference (`upstream/`, gitignored)
 
-- Tag `Preview3.3.0` in `WoWSilicon/WoWSilicon` points to **`2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e`** — the **exact same commit** as `main` (zero separate 3.3.0 Swift source code exists on GitHub).
-- Release asset: `WoWSilicon_3.3.0_Preview.zip` (`199,199,827` bytes, SHA-256 `b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a`). Prebuilt macOS **26.5+** binary containing ARM64 Wine + FEX + `mtld3d 0.13.0` + DXVK `3.1.1`/KosmicKrisp — **no Swift source code or LGPL source bundle included**.
-- Therefore, **no revamp/re-port of Swift source is needed** — our `tortoise` branch is already built on top of `Preview3.3.0`'s exact Git tag (`2d383ff`). Using the `Preview3.3.0` **binary runtime** inside `Tortoise WoW` requires an explicit opt-in choice (see owner decision pending: keep reproducible `r17` default vs. add opt-in `preview-3.3.0-fex` personal test DMG mode in `ci-macos.yml`, macOS 26.5+ only, `VanillaHelpers.dll` disabled by default).
+- `upstream/WoWSilicon_3.3.0_Preview.app`: ARM64 Wine `11.13` (`runtimeRevision: 18`, commit `37540b5d94ac1c86e2599ef55d7f3a15e3237ce8`, patches `0001`–`0018`, `macOSMinimumVersion: 26.5`), FEX `e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6`, `mtld3d v0.13.0`, DXVK `3.1.1` / KosmicKrisp `26.2.99`, full `share/wowsilicon/licenses/`.
+- `upstream/WoWSilicon-Preview3.3.0/`: verified **159/159 files byte-for-byte identical** (LF-normalized) to `main` (`2d383ff`).
+- `upstream/WoWSilicon-Preview3.3.0.tar`: `22,056,960` B, SHA-256 `bf635f1fb6c76e95589899f05bb398b7f512ce11255559b9ed7d6f1abfda79d9`.
+
+## Completed Commits on `tortoise`
+
+- **Identity, isolation & UI (`Tortoise WoW`, `1.12.1`-only, builds `7272` & `7979`):** `AppIdentity`, `Info.plist`, Sparkle disabled, telemetry nil, `MigrationService` no-op, `TortoiseSiliconMod/` isolation, `2.4.3`/`3.3.5a` removed, `TurtleClientFingerprint.swift`.
+- **Fork ports (`izo-WoWSilicon-silo`, `m4chin3-WoWSilicon`, `tortoise-mac`):** `CorruptFileBackup`, `GameProfileKind.unknown`, `ConfigService` UTF-8/ISO-Latin-1/CRLF/symlink safety, `ModService` comment/order/CRLF/case-insensitive safety, bottle-scoped `forceQuitWine(bottle:)`, `WineOutputClassifier`, `LogRedactor`, `TS-04` runtime provenance (supports both `r17` Rosetta and `r18` ARM64/FEX), `TS-05` audio-busy timeout & protected env keys, `TS-09` `LoaderDiagnostics` (BOM/unsafe/duplicates/`VanillaFixes`/`VanillaHelpers.dll` FEX blocker), `TS-10` read-only `RealmAuditService`, privacy-safe shortcut log filenames (`m4chin3` `a2659f6`).
+- **CI:** non-publishing `.github/workflows/ci-macos.yml` on `macos-26` with `workflow_dispatch` `runtime_channel`: **`preview-3.3.0-fex`** (default, SHA-256 pinned `b9d7c960...`, `LSMinimumSystemVersion: 26.5`) or **`r17-rosetta`** (macOS 14+).
+
+## Next Step
+
+Verify `tortoise` CI passes green on `macos-26`, then trigger `workflow_dispatch` on `tortoise` (`build_unsigned_dmg=true`, `runtime_channel=preview-3.3.0-fex` or `r17-rosetta`) to produce your unsigned test DMG for M4 MacBook Air end testing.
 
 ## Inspected References
 

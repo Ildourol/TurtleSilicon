@@ -412,6 +412,9 @@ enum TroubleshootingService {
             baseLog += "Wine executable: \(BundledWineRuntime.wineExecutableURL() == nil ? "Missing" : "Found")\n"
             let provenance = BundledWineRuntime.validateProvenance(rootURL: runtimeURL)
             baseLog += "Runtime provenance: \(provenance.isValid ? "Valid" : "Issues: " + provenance.issues.joined(separator: "; "))\n"
+            if provenance.isARM64FEX {
+                baseLog += "Runtime engine: ARM64 FEX (min macOS \(provenance.minimumMacOSVersion ?? "unknown"), FEX \(provenance.fexCommit ?? "unknown"))\n"
+            }
 
             let lockURL = runtimeURL
                 .appendingPathComponent("share", isDirectory: true)
@@ -460,6 +463,21 @@ enum TroubleshootingService {
                 baseLog += "Failed to list game directory: \(error.localizedDescription)\n\n"
             }
 
+            let loaderReport = LoaderDiagnostics.inspect(
+                gameURL: gameURL,
+                isARM64FEX: BundledWineRuntime.rootURL().map { BundledWineRuntime.validateProvenance(rootURL: $0).isARM64FEX } ?? false
+            )
+            if !loaderReport.warnings.isEmpty {
+                baseLog += "Loader warnings:\n"
+                for warning in loaderReport.warnings {
+                    baseLog += "  - \(warning)\n"
+                }
+            }
+            if loaderReport.hasVanillaFixesExe || loaderReport.hasVfPatcherDLL {
+                baseLog += "VanillaFixes: exe=\(loaderReport.hasVanillaFixesExe) patcher=\(loaderReport.hasVfPatcherDLL)\n"
+            }
+            let realmReport = RealmAuditService.audit(gameURL: gameURL)
+            baseLog += "Realm audit: \(realmReport.hasConflict ? "CONFLICT" : "OK") (\(realmReport.status))\n"
             let dllsURL = gameURL.appendingPathComponent("dlls.txt")
             if let content = try? String(contentsOf: dllsURL) {
                 baseLog += "dlls.txt content:\n\(content)\n"
