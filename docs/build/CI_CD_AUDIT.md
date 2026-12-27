@@ -1,7 +1,7 @@
 # CI/CD Audit — Tortoise WoW (`feat/ci-pipeline`)
 
-**Base commit audited:** `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371` (`tortoise` / `feat/ci-pipeline`)  
-**Scope:** Non-publishing GitHub Actions CI workflow (`.github/workflows/ci-macos.yml`), runner compatibility gating, caching strategy, runtime provenance, and artifact packaging contracts.  
+**Base commit audited:** `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371` (`tortoise` / `feat/ci-pipeline`)
+**Scope:** Non-publishing GitHub Actions CI workflow (`.github/workflows/ci-macos.yml`), runner compatibility gating, caching strategy, runtime provenance, and artifact packaging contracts.
 **Unchanged boundary:** `.github/workflows/release.yml` remains disabled (`on: workflow_dispatch`, immediate `exit 1`, `permissions: contents: read`; never pushes tags, never creates releases, never touches upstream `WoWSilicon/wowsilicon.github.io`).
 
 ---
@@ -51,7 +51,7 @@
 | Clean DLL staging | DLLs are staged to `.build/runtime-dlls` and consumed by `scripts/ci/package-dmg.sh` without modifying `Sources/`. | `.github/workflows/ci-macos.yml` |
 | `mingw-w64` install | Skipped if preinstalled; uses `HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1` with one fallback retry without auto-update suppression if metadata is missing. | `.github/workflows/ci-macos.yml` |
 | Structured reporting | `write-build-report.py` generates `build-report.md` (appended to `$GITHUB_STEP_SUMMARY`) and `build-report.json`, separating queue wait from execution stages and marking unmeasured metrics explicitly. | `scripts/ci/write-build-report.py`, `.github/workflows/ci-macos.yml` |
-| Artifact upload | `compression-level: 0`, `retention-days: 14`, `if-no-files-found: error`; uploads only `*.dmg`, `*.dmg.sha256`, `build-manifest.json`, `build-report.json`, and `build-report.md`. | `.github/workflows/ci-macos.yml` |
+| Artifact upload | Default compression, `retention-days: 14`, `if-no-files-found: error`; uploads only `*.dmg`, `*.dmg.sha256`, `build-manifest.json`, `build-report.json`, and `build-report.md`. | `.github/workflows/ci-macos.yml` |
 | Third-party actions | Zero new third-party actions; uses only official `actions/checkout@v4`, `actions/setup-python@v5`, `actions/cache/{restore,save}@v4`, and `actions/upload-artifact@v4`. | `.github/workflows/ci-macos.yml` |
 | Modular Linux checks | `docs-and-static` invokes `scripts/check-migration-docs.py`, `scripts/ci/check-linux-static.py`, and `python3 -m unittest discover -s scripts/ci/tests -v`. | `.github/workflows/ci-macos.yml` |
 

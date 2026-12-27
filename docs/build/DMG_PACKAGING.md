@@ -49,7 +49,7 @@ Path traversal (`..`), absolute paths, backslashes, symlinks, non-regular files,
 ## Compression & Artifact Upload Rationale
 
 - **DMG image format (`UDZO`):** `hdiutil create -fs HFS+ -format UDZO` already applies zlib compression to the disk image blocks.
-- **GitHub Actions `upload-artifact`:** Use `compression-level: 0` when uploading `.dmg` artifacts. Double-compressing an already-compressed `UDZO` DMG inside a zip archive yields negligible size savings while adding significant CPU time and wall-clock latency on macOS runners.
+- Use default artifact compression pending an upload benchmark on the same verified UDZO image.
 
 ## Usage
 

@@ -1,9 +1,9 @@
 # CI/CD Rollback Guide — `feat/ci-pipeline`
 
-**Repository:** `Ildourol/TurtleSilicon` (Tortoise Silicon Mod / Tortoise WoW)  
-**Target branch:** `feat/ci-pipeline`  
-**Clean base commit:** `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371` (`tortoise`)  
-**Protected branches:** `main` (`2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e`), `tortoise` (`93adaeeadd7ad1c9f46fc51c773a5b6d9033f371`)  
+**Repository:** `Ildourol/TurtleSilicon` (Tortoise Silicon Mod / Tortoise WoW)
+**Target branch:** `feat/ci-pipeline`
+**Clean base commit:** `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371` (`tortoise`)
+**Protected branches:** `main` (`2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e`), `tortoise` (`93adaeeadd7ad1c9f46fc51c773a5b6d9033f371`)
 **Last updated:** 2026-12-27
 
 > [!IMPORTANT]

@@ -41,7 +41,7 @@ Run `52169989808` is the most complete measured `macos-26` execution prior to `f
 | Stronger SwiftPM cache key + split restore/save | Caches `.build/repositories`, `.build/checkouts`, and `.build/artifacts` keyed on OS, arch, Xcode, Swift, `Package.swift`, and `Package.resolved`. Saves even if a later test/DMG verify step fails (gated on `swift build` success). |
 | Verified original runtime archive cache (`.cache/wine-runtime`) | Avoids repeated downloads of the `199.2 MB` (`190.0 MiB`) Preview ZIP / `63.7 MB` (`60.8 MiB`) r17 tarball while keeping SHA-256 validation on every run. Caches only the compact original archive, never the `569.8 MB` (`543.4 MiB`) extracted `Wine/` tree. |
 | `HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1` for `mingw-w64` | Avoids spending most of the 58s install step refreshing Homebrew metadata; keeps one fallback retry if formula metadata is absent. |
-| `actions/upload-artifact@v4` with `compression-level: 0` | Avoids wasting CPU attempting to gzip an already UDZO-compressed `.dmg`. |
+| Artifact upload | Keep default compression until a controlled comparison of level 0 and default on identical DMG bytes measures duration and size. |
 | Separate concurrency groups | Stops dev pushes from cancelling active `package` or `compat` jobs (and vice versa). |
 
 ---

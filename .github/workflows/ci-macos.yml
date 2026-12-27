@@ -191,8 +191,6 @@ jobs:
             .build/checkouts
             .build/artifacts
           key: spm-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.toolchain.outputs.xcode_key }}-swift-${{ steps.toolchain.outputs.swift_key }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
-          restore-keys: |
-            spm-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.toolchain.outputs.xcode_key }}-swift-${{ steps.toolchain.outputs.swift_key }}-
 
       - name: Build package (swift build)
         id: swift-build
@@ -467,12 +465,24 @@ jobs:
             --swift-version "$SWIFT_VERSION"
           cat "$CI_ARCHIVE_DIR/build-report.md" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Require complete verified artifact set
+        if: steps.params.outputs.build_dmg == 'true' && steps.package-dmg.outcome == 'success'
+        run: |
+          set -euo pipefail
+          cd "$CI_ARCHIVE_DIR"
+          images=(*.dmg)
+          test "${#images[@]}" -eq 1
+          test -s "${images[0]}"
+          shasum -a 256 -c "${images[0]}.sha256"
+          for report in build-manifest.json build-report.json build-report.md; do
+            test -s "$report"
+          done
+
       - name: Upload unsigned test DMG artifact
         if: steps.params.outputs.build_dmg == 'true' && steps.package-dmg.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: TortoiseWoW-unsigned-test-dmg-${{ steps.params.outputs.runtime_channel }}-${{ steps.params.outputs.runner_label }}
-          compression-level: 0
           retention-days: 14
           if-no-files-found: error
           path: |

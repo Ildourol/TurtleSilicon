@@ -1,7 +1,7 @@
 # CI/CD Regression Report
 
-**Repository:** `Ildourol/TurtleSilicon` (Tortoise Silicon Mod / Tortoise WoW)  
-**Branch / Base SHA:** `feat/ci-pipeline` from `tortoise` @ `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371`  
+**Repository:** `Ildourol/TurtleSilicon` (Tortoise Silicon Mod / Tortoise WoW)
+**Branch / Base SHA:** `feat/ci-pipeline` from `tortoise` @ `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371`
 **Last updated:** 2026-12-27
 
 > [!NOTE]

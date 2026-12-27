@@ -1,8 +1,8 @@
 # CI/CD Build Baseline Report
 
-**Repository:** `Ildourol/TurtleSilicon` (Tortoise Silicon Mod / Tortoise WoW)  
-**Baseline anchor:** `tortoise` @ `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371`  
-**Observation source:** GitHub Actions metadata observed via `gh` API  
+**Repository:** `Ildourol/TurtleSilicon` (Tortoise Silicon Mod / Tortoise WoW)
+**Baseline anchor:** `tortoise` @ `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371`
+**Observation source:** GitHub Actions metadata observed via `gh` API
 **Last updated:** 2026-12-27
 
 > [!NOTE]
