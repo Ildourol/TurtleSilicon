@@ -1,34 +1,53 @@
 APP_NAME := WoWSilicon
 BINARY_NAME := WoWSilicon
 BUILD_DIR := $(CURDIR)/.build
-VERSION ?= $(shell /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)
-BUILD_NUMBER ?= $(shell /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Packaging/Info.plist)
+PLIST_BUDDY := /usr/libexec/PlistBuddy
+XCRUN := /usr/bin/xcrun
+
+# Deferred (= / ?=) so `make -n` and non-macOS inspections do not invoke
+# PlistBuddy or xcrun unnecessarily when unused.
+VERSION ?= $(if $(wildcard $(PLIST_BUDDY)),$(shell "$(PLIST_BUDDY)" -c 'Print :CFBundleShortVersionString' Packaging/Info.plist),)
+BUILD_NUMBER ?= $(if $(wildcard $(PLIST_BUDDY)),$(shell "$(PLIST_BUDDY)" -c 'Print :CFBundleVersion' Packaging/Info.plist),)
 DEBUG_BIN := $(BUILD_DIR)/arm64-apple-macosx/debug/$(BINARY_NAME)
 APP_BUNDLE := $(BUILD_DIR)/$(APP_NAME).app
+
+# Fork release automation and Sparkle appcast publishing are intentionally
+# disabled on Ildourol/TurtleSilicon (TS-02 / ADR-005). Variables and targets
+# below preserve the inherited Makefile contract without enabling publishing.
 SPARKLE_ACCOUNT ?= com.wowsilicon.updates
 SPARKLE_GENERATE_APPCAST := $(BUILD_DIR)/artifacts/sparkle/Sparkle/bin/generate_appcast
 DOWNLOAD_URL_PREFIX ?= https://github.com/WoWSilicon/WoWSilicon/releases/download/v$(VERSION)/
 CODESIGN_IDENTITY ?= -
 ARCHIVE_DIR := $(BUILD_DIR)/release-archives
 DMG_STAGING_DIR := $(BUILD_DIR)/dmg-staging
-DMG_PATH := $(ARCHIVE_DIR)/$(APP_NAME)-$(VERSION).dmg
+DMG_PATH = $(ARCHIVE_DIR)/$(APP_NAME)-$(VERSION).dmg
 APPCAST_DIR := $(BUILD_DIR)/appcast
 APPCAST_PATH := $(APPCAST_DIR)/appcast.xml
 ICON_SRC := Sources/WoWSiliconSwift/Resources/Icons/turtlesilicon_icon.png
 ICONSET := $(BUILD_DIR)/turtle.iconset
 APP_ICON := $(BUILD_DIR)/turtle.icns
 ICON_SCRIPT := $(BUILD_DIR)/make_icns.py
+
 SWIFT_ENV := SWIFT_MODULECACHE_PATH="$(BUILD_DIR)/swift-module-cache" CLANG_MODULE_CACHE_PATH="$(BUILD_DIR)/clang-module-cache"
-MACOS_SDK_PATH := $(shell xcrun --sdk macosx --show-sdk-path)
-MACOS_SDK_VERSION := $(shell xcrun --sdk macosx --show-sdk-version)
-SWIFT_BUILD := $(SWIFT_ENV) swift build --arch arm64 --sdk "$(MACOS_SDK_PATH)" -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$(MACOS_SDK_VERSION)" --disable-sandbox --build-path "$(BUILD_DIR)" --cache-path "$(BUILD_DIR)/spm-cache" --manifest-cache none
+MACOS_SDK_PATH = $(if $(wildcard $(XCRUN)),$(shell "$(XCRUN)" --sdk macosx --show-sdk-path),)
+MACOS_SDK_VERSION = $(if $(wildcard $(XCRUN)),$(shell "$(XCRUN)" --sdk macosx --show-sdk-version),)
+# Shared flags keep `build`, `debug`, `bundle`, and `bin-path-release` aligned
+# on target arch (arm64), deployment target (14.0 for base/r17), and build dir.
+SWIFT_COMMON_FLAGS = --arch arm64 --disable-sandbox --build-path "$(BUILD_DIR)" --cache-path "$(BUILD_DIR)/spm-cache" --manifest-cache none
+SWIFT_PLATFORM_FLAGS = --sdk "$(MACOS_SDK_PATH)" -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$(MACOS_SDK_VERSION)"
+SWIFT_BUILD = $(SWIFT_ENV) swift build $(SWIFT_COMMON_FLAGS) $(SWIFT_PLATFORM_FLAGS)
+
 WINE_RUNTIME_DIR ?= $(CURDIR)/.wine-runtime
+RUNTIME_CHANNEL ?= r17-rosetta
+VERIFY_BUNDLE_SCRIPT ?= scripts/ci/verify-bundle-dlls.py
+VERIFY_PYTHON ?= python3
 AUDIO_HELPER_SRC := tools/wine-audio-helper/wowsilicon-audio.c
 AUDIO_HELPER_DIR := $(BUILD_DIR)/audio-helper
 AUDIO_HELPER := $(AUDIO_HELPER_DIR)/wowsilicon-audio.exe
 AUDIO_HELPER_CC ?= i686-w64-mingw32-gcc
+AUDIO_HELPER_CFLAGS ?= -std=c11 -Os -s -municode
 
-.PHONY: all build debug run bundle dmg appcast clean app_icon audio_helper validate_wine_runtime package_wine_runtime update-mtld3d update-x87sidecar
+.PHONY: all build debug test xcode run build-info bin-path-release verify_bundle bundle dmg appcast clean app_icon audio_helper validate_wine_runtime package_wine_runtime update-mtld3d update-x87sidecar
 
 all: bundle
 
@@ -39,6 +58,41 @@ build:
 debug:
 	@echo "Building debug binary..."
 	$(SWIFT_BUILD) -c debug
+
+# Unit tests run in SwiftPM's debug configuration under BUILD_DIR, kept separate
+# from release artifacts built by `make build` (`-c release`). Do not disable
+# or skip tests in this target.
+test:
+	@echo "Running Swift unit tests (debug configuration)..."
+	$(SWIFT_ENV) swift test --build-path "$(BUILD_DIR)" --cache-path "$(BUILD_DIR)/spm-cache" --manifest-cache none
+
+bin-path-release:
+	@$(SWIFT_BUILD) -c release --show-bin-path
+
+build-info:
+	@echo "APP_NAME=$(APP_NAME)"
+	@echo "BINARY_NAME=$(BINARY_NAME)"
+	@echo "BUILD_DIR=$(BUILD_DIR)"
+	@echo "SWIFT_ARCH=arm64"
+	@echo "MACOS_DEPLOYMENT_TARGET=14.0"
+	@echo "RUNTIME_CHANNEL=$(RUNTIME_CHANNEL)"
+	@echo "CODESIGN_IDENTITY=$(CODESIGN_IDENTITY)"
+	@echo "AUDIO_HELPER_CC=$(AUDIO_HELPER_CC)"
+	@echo "AUDIO_HELPER_CFLAGS=$(AUDIO_HELPER_CFLAGS)"
+	@if [ -x "$(PLIST_BUDDY)" ]; then \
+		echo "VERSION=$(VERSION)"; \
+		echo "BUILD_NUMBER=$(BUILD_NUMBER)"; \
+	else \
+		echo "VERSION=unavailable (PlistBuddy not present)"; \
+		echo "BUILD_NUMBER=unavailable (PlistBuddy not present)"; \
+	fi
+	@if [ -x "$(XCRUN)" ]; then \
+		echo "MACOS_SDK_PATH=$(MACOS_SDK_PATH)"; \
+		echo "MACOS_SDK_VERSION=$(MACOS_SDK_VERSION)"; \
+	else \
+		echo "MACOS_SDK_PATH=unavailable (xcrun not present)"; \
+		echo "MACOS_SDK_VERSION=unavailable (xcrun not present)"; \
+	fi
 
 xcode:
 	@echo "Opening Xcode project..."
@@ -66,7 +120,20 @@ audio_helper: $(AUDIO_HELPER)
 $(AUDIO_HELPER): $(AUDIO_HELPER_SRC)
 	@echo "Building Wine audio helper..."
 	@mkdir -p "$(AUDIO_HELPER_DIR)"
-	@$(AUDIO_HELPER_CC) -std=c11 -Os -s -municode "$<" -o "$@" -lole32 -luuid -ldsound -ldxguid -lwinmm
+	@$(AUDIO_HELPER_CC) $(AUDIO_HELPER_CFLAGS) "$<" -o "$@" -lole32 -luuid -ldsound -ldxguid -lwinmm
+
+# Optional Preview-channel bundle verification hook. Leaves base r17
+# `make bundle` and `make dmg` behavior unchanged.
+PREVIEW_LOCK ?= Packaging/WineRuntime/preview-runtime-lock.json
+RESOURCE_BUNDLE_NAME := WoWSilicon-swift_WoWSiliconSwift.bundle
+verify_bundle:
+	@if [ "$(RUNTIME_CHANNEL)" = "preview-3.3.0-fex" ]; then \
+		test -f "$(VERIFY_BUNDLE_SCRIPT)" || { echo "Missing $(VERIFY_BUNDLE_SCRIPT)" >&2; exit 1; }; \
+		bundle_path="$${BUNDLE_PATH:-$(APP_BUNDLE)/Contents/Resources/$(RESOURCE_BUNDLE_NAME)}"; \
+		$(VERIFY_PYTHON) "$(VERIFY_BUNDLE_SCRIPT)" --mode "$${VERIFY_MODE:-post-sign}" --channel "$(RUNTIME_CHANNEL)" --lock "$(PREVIEW_LOCK)" --bundle "$$bundle_path" $(VERIFY_BUNDLE_ARGS); \
+	else \
+		echo "Skipping Preview DLL verification for RUNTIME_CHANNEL=$(RUNTIME_CHANNEL) (base r17 uses validate_wine_runtime)."; \
+	fi
 
 bundle: build validate_wine_runtime audio_helper
 	@$(MAKE) app_icon
@@ -118,6 +185,10 @@ dmg: bundle
 	@hdiutil create -volname "$(APP_NAME)" -fs HFS+ -format UDZO -srcfolder "$(DMG_STAGING_DIR)" "$(DMG_PATH)" >/dev/null
 	@echo "DMG created at $(DMG_PATH)"
 
+# NOTE (ADR-005 / TS-02): Fork release automation and upstream Sparkle appcast
+# publishing are disabled on Ildourol/TurtleSilicon. Do not run this target to
+# publish to WoWSilicon/wowsilicon.github.io; kept only to preserve the
+# inherited Makefile contract until fork-owned signing/keys/feed are approved.
 appcast: dmg
 	@echo "Generating Sparkle appcast..."
 	@test -x "$(SPARKLE_GENERATE_APPCAST)" || (echo "Sparkle generate_appcast not found. Run swift build first." >&2; exit 1)
@@ -172,7 +243,7 @@ $(APP_ICON): $(ICON_SRC)
 	@sips -z 512 512 "$<" --out "$(ICONSET)/icon_256x256@2x.png" >/dev/null
 	@sips -z 512 512 "$<" --out "$(ICONSET)/icon_512x512.png" >/dev/null
 	@sips -z 1024 1024 "$<" --out "$(ICONSET)/icon_512x512@2x.png" >/dev/null
-	@printf '{\n  "images" : [\n    { "idiom" : "mac", "size" : "16x16", "filename" : "icon_16x16.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "16x16", "filename" : "icon_16x16@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "32x32", "filename" : "icon_32x32.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "32x32", "filename" : "icon_32x32@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "64x64", "filename" : "icon_64x64.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "64x64", "filename" : "icon_64x64@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "128x128", "filename" : "icon_128x128.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "128x128", "filename" : "icon_128x128@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "256x256", "filename" : "icon_256x256.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "256x256", "filename" : "icon_256x256@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "512x512", "filename" : "icon_512x512.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "512x512", "filename" : "icon_512x512@2x.png", "scale" : "2x" }\n  ],\n  "info" : { "version" : 1, "author" : "xcode" }\n}\n' > "$(ICONSET)/Contents.json"
+	@printf '{\n  "images" : [\n    { "idiom" : "mac", "size" : "16x16", "filename" : "icon_16x16.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "16x16", "filename" : "icon_16x16@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "32x32", "filename" : "icon_32x32.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "32x32", "filename" : "icon_32x32@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "64x64", "filename" : "icon_64x64.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "64x64", "filename" : "icon_64x64@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "128x128", "filename" : "icon_128x128.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "128x128@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "256x256", "filename" : "icon_256x256.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "256x256@2x.png", "scale" : "2x" },\n    { "idiom" : "mac", "size" : "512x512", "filename" : "icon_512x512.png", "scale" : "1x" },\n    { "idiom" : "mac", "size" : "512x512@2x.png", "scale" : "2x" }\n  ],\n  "info" : { "version" : 1, "author" : "xcode" }\n}\n' > "$(ICONSET)/Contents.json"
 	@printf '%s\n' \
 	'import struct' \
 	'from pathlib import Path' \
