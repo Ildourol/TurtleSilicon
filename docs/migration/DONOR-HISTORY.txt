@@ -1,0 +1,27 @@
+74877eb Recognize tweaked 7272 by exact SHA-256 and size and verify VanillaFixes 1.5.3 identity
+9cf2c22 Surface VanillaFixes startup failures and add one-time direct launch recovery
+42559c4 Track local mod sessions and verify VanillaFixes 1.5.3 launch plans on macOS
+f1c2787 Flag VanillaFixes comment and encoding mismatches and test eight-mod load order
+e1fbc96 Inspect local DLL releases and guard opt-in FEX launches with reversible list controls
+f7d36a0 Compare directory identity for copy safety and confirm baseline replacement on Play
+de01091 Release 0.4.1 with safer client copies, confirmed server repairs, DLL preflight and stable update checks
+7295db5 Prepare v0.4.0 with graphics presets, actionable warnings, frame budgets and lower inspection overhead
+2001768 Tune display defaults by Apple GPU, add DXVK and mouse controls and bound diagnostic reads
+93a86f5 Preserve UTF-8 markers explicitly and check file bytes across macOS versions
+51d7bd7 Keep credentials and query strings out of status validation errors and test the precise rejection
+10709c7 Protect game files during patch recovery, ZIP import, DXVK setup and server changes for v0.3.0
+7efb145 Fix server editor compilation, serialize launcher state changes and cross-compile on Intel Macs
+f0f5eb9 Fix security, runtime, community, UI state, and test audit issues
+c882652 Sync docs, agent guides, ModsView fixes, and offline tests for 0.3.0
+eff9980 Fit client actions on smaller Mac displays and label unknown executables accurately
+0a45814 Document the community preview, publisher sources and compatibility boundaries
+b113aba Validate addon trees synchronously and support opt-in realm status and news
+96a8178 Adapt OctoMac dashboard and add verified addon, mod and tweak workflows
+76e9705 Use Metal memory limits, keep FEX dry runs read-only and retire stale diagnostics
+30b896a Verify and repair FEX, protect downloads and preserve client caches in 0.2.1
+dc0df26 Launch with FEX and support optional pinned DXVK over KosmicKrisp
+ef188a0 Default to the working macOS runner and verify both 0.1.1 packages after extraction
+8f0ce45 Fix Windows client line parsing, CLI none options and ZIP error handling
+f5ffc29 Separate SwiftPM executables and verify Apple Silicon release artifacts
+5977873 Separate SwiftPM executables and verify Apple Silicon release artifacts
+01e058a Fix NSSavePanel.nameFieldStringValue & cancel superseded CI runs

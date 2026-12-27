@@ -116,6 +116,14 @@ WoWSilicon builds on the work of these open-source projects:
 - [x87sidecar](https://github.com/athei/x87sidecar) — isolated, cooperative x87 acceleration
 - [MTLd3D](https://github.com/athei/mtld3d) — Direct3D 9 translation through Metal
 
+## Tortoise Silicon Mod (Fork Notice)
+
+This repository (`Ildourol/TurtleSilicon`) is a fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon) developing **Tortoise Silicon Mod** while preserving upstream WoWSilicon ancestry, SwiftUI architecture, and attribution below.
+
+- Engineering handbook: [docs/migration/README.md](docs/migration/README.md)
+- Agent & contributor rules: [AGENTS.md](AGENTS.md)
+- Current stage and next task: [docs/migration/CURRENT-STATE.md](docs/migration/CURRENT-STATE.md)
+
 ## Disclaimer
 
 WoWSilicon is not affiliated with or endorsed by Blizzard Entertainment.
