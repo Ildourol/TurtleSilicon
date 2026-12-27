@@ -1,16 +1,18 @@
-# Current State â€” Tortoise Silicon Mod
+# Current State - Tortoise Silicon Mod
 
-**Updated:** 2026-12-27 (`feat/ci-pipeline` branched from `tortoise` @ `93adaee`; CI/CD, Wine runtime caching, staged DMG verification, Linux checks, and build docs complete locally — pending macOS CI validation)
-**Destination:** `<fork-root>` (`https://github.com/Ildourol/TurtleSilicon`)
-**Branches:**
-- `feat/ci-pipeline` carries pipeline changes and release records. The DMG was built from `tortoise` before those changes.
-- `tortoise` (**default branch**, untouched @ `93adaeeadd7ad1c9f46fc51c773a5b6d9033f371`)
-- `main` @ `2d383ff` (**historic baseline** — untouched; matches upstream `WoWSilicon/WoWSilicon` `main` and `Preview3.3.0` tag)
+**Updated:** 2026-12-27. Default branch: tortoise. Historic main remains at 2d383ff.
+
+## TS-09 companion follow-up
+
+Base 93adaeeadd7ad1c9f46fc51c773a5b6d9033f371 passed 196 tests and mounted verification in run 52176350147. Commit ad7e306 adds read-only companion fingerprints and preserves root DLL placement. It is not in the DMG. VanillaHelpers v1.1.2 remains blocked under FEX. Camera and UnitXP interaction is untested. Windows verified three hashes and two i386 headers. No client or DLL execution.
+
+Pipeline and release records through 1b5f7b5 are integrated alongside the companion changes. Neither update is included in Preview 1.
+
 **Status:** [Preview 1](../releases/0.1.0-pre.1.md) built successfully in run 52176350147 at 93adaee. Downloaded DMG hash matches CI. Draft assets are for testing pending Wine r18 source and notice review. Next prompt: Verify the Preview runtime source and notices before public distribution, and keep the optimized macOS build on demand.
 
-## CI/CD Pipeline Optimization (`feat/ci-pipeline`, Local Only)
+## CI/CD Pipeline Optimization (integrated)
 
-- **Workflow & runner gating:** `.github/workflows/ci-macos.yml` keeps Linux `docs-and-static` automatic on push/PR (with `labeled` PR event type added), gates macOS builds/DMGs to `workflow_dispatch` or PR label `run-macos-ci`, separates concurrency groups (`ci-package-*`, `ci-compat-*` non-cancelling; `ci-dev-*` cancelling), adds pre-flight `scripts/ci/check-runner-compat.sh`, uses `HOMEBREW_NO_AUTO_UPDATE=1` for `mingw-w64`, splits SwiftPM cache restore/save (keyed on OS/arch/Xcode/Swift/`Package.swift`/`Package.resolved`), uses `compression-level: 0` for UDZO DMG uploads, and emits job summaries via `scripts/ci/write-build-report.py`. `.github/workflows/release.yml` remains disabled.
+- **Workflow & runner gating:** `.github/workflows/ci-macos.yml` keeps Linux `docs-and-static` automatic on push/PR (with `labeled` PR event type added), gates macOS builds/DMGs to `workflow_dispatch` or PR label `run-macos-ci`, separates concurrency groups (`ci-package-*`, `ci-compat-*` non-cancelling; `ci-dev-*` cancelling), adds pre-flight `scripts/ci/check-runner-compat.sh`, uses `HOMEBREW_NO_AUTO_UPDATE=1` for `mingw-w64`, splits SwiftPM cache restore/save (keyed on OS/arch/Xcode/Swift/`Package.swift`/`Package.resolved`), retains default upload compression pending benchmarking, and emits job summaries via `scripts/ci/write-build-report.py`. `.github/workflows/release.yml` remains disabled.
 - **Verified archive-first runtime caching:** Added `Packaging/WineRuntime/preview-runtime-lock.json` (`199,199,827` B ZIP vs `569,826,716` B extracted `Wine/`), `scripts/ci/runtime-cache-key.py`, `scripts/ci/restore-runtime.sh` (verifies archive size/SHA-256, `arm64-runtime-lock.json` SHA-256, symlink containment, regular/symlink target hashes, licenses, and 3 pinned DLLs staged outside `Sources/`), and hardened `tools/wine-runtime/restore.sh` with sibling staging, free-space check, and dangling-symlink guard.
 - **12-stage DMG packaging & DLL integrity:** Added `scripts/ci/verify-bundle-dlls.py` (supports both flat `<bundle>/Patching/` and nested `<bundle>/Contents/Resources/Patching/`, fails closed on dual/missing/empty/corrupt/symlink DLLs) and `scripts/ci/package-dmg.sh` (pre-sign, post-sign, and mounted read-only DMG verification + `build-manifest.json` + timing JSON).
 - **Makefile, Linux checks & tests:** Deferred macro evaluation and added `test`, `bin-path-release`, `build-info`, `verify_bundle` in `Makefile`; added `scripts/ci/check-linux-static.py` and `scripts/ci/tests/test_ci_pipeline.py` (20 synthetic tests).
@@ -100,4 +102,4 @@ Windows checks for this slice include `python scripts/check-migration-docs.py`, 
 
 **Copy-paste T3 prompt to continue**
 
-> Review `feat/ci-pipeline` commits and approve whether to push the branch to `origin` and run ONE on-demand `workflow_dispatch` on `macos-26` (`mode: package`, `build_unsigned_dmg: true`, `runtime_channel: preview-3.3.0-fex`) to measure cold-cache timing, verify `lib/wine/aarch64-unix/libvulkan.1.dylib` inside the real Preview ZIP on macOS, confirm all 196+ Swift tests and mounted-DMG DLL checks pass, and produce an unsigned test DMG for M4 MacBook Air end testing. Keep `main`, `tortoise`, and `.github/workflows/release.yml` untouched.
+> After approval, validate tortoise with one macos-26 package dispatch using preview-3.3.0-fex. Check the companion fixture tests, runtime integrity, mounted DMG and timing report. Keep VanillaHelpers disabled pending isolated compatibility testing.

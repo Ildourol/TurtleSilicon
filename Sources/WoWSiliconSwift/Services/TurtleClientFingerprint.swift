@@ -70,7 +70,7 @@ enum TurtleClientFingerprint {
         return match(byteSize: fileSize, sha256: digest)
     }
 
-    private static func sha256Hex(of url: URL) -> String? {
+    static func sha256Hex(of url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else {
             return nil
         }

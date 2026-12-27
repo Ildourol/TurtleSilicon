@@ -368,6 +368,8 @@ enum PatchService {
             "libdllldr.dll",
             "libsiliconpatch.dll",
             "winerosetta.dll",
+            "vanillahelpers.dll",
+            "tortoisecamera.dll",
         ]
 
         let rootItems: [URL]
