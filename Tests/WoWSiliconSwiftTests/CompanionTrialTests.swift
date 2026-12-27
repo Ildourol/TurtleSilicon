@@ -51,4 +51,44 @@ final class CompanionTrialTests: XCTestCase {
         let backup = try CompanionTrial.location(root, storage: root)
         XCTAssertFalse(fm.fileExists(atPath: backup.path))
     }
+
+    func testNineDLLOrderIsStableAndKeepsOtherEntries() throws {
+        let header = Data([35, 32, 233, 13, 10])
+        let original = header + Data("TortoiseCamera.dll # camera\r\nmods/other.dll\r\nNAMPOWER.DLL # first".utf8)
+        let result = try CompanionTrial.planned(original, fullSet: true)
+        let expected = ["NAMPOWER.DLL # first", "mods/other.dll", "SuperWoWhook.dll",
+                        "UnitXP_SP3.dll", "VanillaHelpers.dll", "comfyatmos.dll",
+                        "transmogfix.dll", "twow-voice-bridge.dll", "ClassicAPI.dll",
+                        "TortoiseCamera.dll # camera", ""]
+        XCTAssertEqual(result, header + Data(expected.joined(separator: "\r\n").utf8))
+        XCTAssertEqual(try CompanionTrial.planned(result, fullSet: true), result)
+    }
+
+    func testNineDLLPlanPreservesCompleteListWithoutFinalNewline() throws {
+        let original = Data(CompanionTrial.required.joined(separator: "\n").utf8)
+        XCTAssertEqual(try CompanionTrial.planned(original, fullSet: true), original)
+        XCTAssertEqual(try CompanionTrial.planned(Data(), fullSet: true), original + Data([10]))
+    }
+
+    func testNineDLLPlanRejectsAmbiguousPathsAndDuplicates() {
+        for line in ["mods/UnitXP_SP3.dll", "nampower.dll\nNAMPOWER.dll", "a.dll\rb.dll"] {
+            XCTAssertThrowsError(try CompanionTrial.planned(Data(line.utf8), fullSet: true))
+        }
+    }
+
+    func testNineDLLRestoreFromReorderedSnapshot() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let backup = try CompanionTrial.location(root, storage: root)
+        try fm.createDirectory(at: backup.deletingLastPathComponent(), withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let url = root.appendingPathComponent("dlls.txt")
+        let before = Data("ClassicAPI.dll\nnampower.dll".utf8)
+        let after = try CompanionTrial.planned(before, fullSet: true)
+        let saved = CompanionTrial.Snapshot(before: before, prepared: after, fullSet: true)
+        try JSONEncoder().encode(saved).write(to: backup)
+        try after.write(to: url)
+        try CompanionTrial.apply(root, restore: true, storage: root)
+        XCTAssertEqual(try Data(contentsOf: url), before)
+    }
 }

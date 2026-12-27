@@ -47,8 +47,12 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
 
     @Published private(set) var trialActive = false
 
-    func changeTrial() {
-        guard supportsDLL, !version.profileKind.isUnknown, !isPerformingAction,
+    var supportsNineDLLs: Bool {
+        supportsDLL && version.isWorldOfWarcraft && version.wowVersion == "1.12.1"
+    }
+
+    func changeTrial(fullSet: Bool = false) {
+        guard supportsDLL, !fullSet || supportsNineDLLs, !version.profileKind.isUnknown, !isPerformingAction,
               let root = version.gameDirectoryURL else { return }
         let restore = trialActive
         isPerformingAction = true
@@ -56,7 +60,7 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
             defer { isPerformingAction = false }
             do {
                 try await Task.detached {
-                    try CompanionTrial.apply(root, restore: restore)
+                    try CompanionTrial.apply(root, restore: restore, fullSet: fullSet)
                 }.value
                 trialActive = !restore
                 refresh()

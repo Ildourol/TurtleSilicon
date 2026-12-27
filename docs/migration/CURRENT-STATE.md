@@ -1,6 +1,6 @@
 # Current State - Tortoise Silicon Mod
 
-**Updated:** 2026-12-27. Default branch: tortoise. Historic main remains at 2d383ff.
+**Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
 ## 0.2.0 development
 
@@ -8,7 +8,9 @@ See [DLL manager and roadmap](V0.2.0.md). Local branch feat/0.2.0-dll-manager ad
 
 2026-12-28: [Release plan](ROADMAP.md) and opt-in companion trial on top of 663af0380613165ddc54418c2101a6dcf43d86be. Requires both pinned DLLs and the user-owned INI. A listing is not proof of loading. No macOS validation yet.
 
-Next prompt: Confirm the required dlls.txt order, validate the trial against synthetic fixtures in approved macOS CI, then verify every required DLL together on isolated M4 profiles. Do not silently drop mods.
+TS-09 on 61004f5682d4f2c170dc659d6fd4844bfb6d7ac5 adds the [nine-DLL trial](V0.2.0.md#nine-dll-trial). The requested order is a candidate. Check libSiliconPatch conflicts, the actual loader, FEX startup and overlapping UnitXP offsets.
+
+Next prompt: After approval, validate the trial against synthetic fixtures in approved macOS CI, then verify every required DLL together on isolated M4 profiles. Do not silently drop mods.
 
 ## TS-09 companion follow-up
 

@@ -6,6 +6,7 @@ enum CompanionTrial {
     struct Snapshot: Codable {
         let before: Data
         let prepared: Data
+        var fullSet: Bool? = nil
     }
 
     private static func fail(_ text: String) -> ModServiceError { .writeFailed(text) }
@@ -52,7 +53,57 @@ enum CompanionTrial {
         return paths
     }
 
-    static func planned(_ original: Data) throws -> Data {
+    // Explicit isolated-client trial only. Relative order is a test hypothesis.
+    static let required = [
+        "nampower.dll", "SuperWoWhook.dll", "UnitXP_SP3.dll", "VanillaHelpers.dll",
+        "comfyatmos.dll", "transmogfix.dll", "twow-voice-bridge.dll", "ClassicAPI.dll",
+        "TortoiseCamera.dll"
+    ]
+
+    private static func fullPlan(_ original: Data) throws -> Data {
+        let keys = required.map { $0.lowercased() }
+        let paths = try entries(original)
+        for path in paths {
+            let name = (path as NSString).lastPathComponent.lowercased()
+            if keys.contains(name), path.lowercased() != name {
+                throw fail("Place \(name) beside WoW.exe for the nine-DLL trial.")
+            }
+        }
+        let newline = original.range(of: Data([13, 10])) == nil ? Data([10]) : Data([13, 10])
+        var lines = Array(original).split(separator: UInt8(10), omittingEmptySubsequences: false).map { Data($0) }
+        var slots = [Int]()
+        var existing = [String: Data]()
+        for (index, line) in lines.enumerated() {
+            let body = line.last == 13 ? Data(line.dropLast()) : line
+            let parsed = try entries(body)
+            guard !body.contains(13), parsed.count <= 1, line.last != 13 || index < lines.count - 1 else {
+                throw fail("Use LF or CRLF line endings for the nine-DLL trial.")
+            }
+            if let key = parsed.first?.lowercased(), keys.contains(key) {
+                slots.append(index)
+                existing[key] = body
+            }
+        }
+        // Move each inline comment with its DLL. Keep other lines in their slots.
+        for (offset, index) in slots.enumerated() {
+            let suffix = lines[index].last == 13 ? Data([13]) : Data()
+            lines[index] = (existing[keys[offset]] ?? Data(required[offset].utf8)) + suffix
+        }
+        var output = Data(lines.joined(separator: Data([10])))
+        for index in slots.count..<required.count {
+            if !output.isEmpty && output.last != 10 { output.append(newline) }
+            output.append(existing[keys[index]] ?? Data(required[index].utf8))
+            output.append(newline)
+        }
+        let result = try entries(output).map { $0.lowercased() }
+        guard result.filter({ keys.contains($0) }) == keys else {
+            throw fail("Cannot safely prepare the nine-DLL order.")
+        }
+        return output
+    }
+
+    static func planned(_ original: Data, fullSet: Bool = false) throws -> Data {
+        if fullSet { return try fullPlan(original) }
         let active = try entries(original).map { $0.lowercased() }
         let eol = original.range(of: Data([13, 10])) == nil ? "\n" : "\r\n"
         var result = original
@@ -72,6 +123,9 @@ enum CompanionTrial {
                 throw fail("Check the DLL path and runtime for \(path).")
             }
             try regular(file)
+            guard (try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) > 0 else {
+                throw fail("Empty DLL: \(path)")
+            }
         }
         for (name, size, hash, _) in LoaderDiagnostics.pins {
             let file = root.appendingPathComponent(name)
@@ -93,20 +147,20 @@ enum CompanionTrial {
     static func validate(_ root: URL) throws {
         let saved = try JSONDecoder().decode(Snapshot.self, from: read(location(root)))
         let data = try read(root.appendingPathComponent("dlls.txt"))
-        guard data == saved.prepared, try planned(data) == data else {
+        guard data == saved.prepared, try planned(data, fullSet: saved.fullSet == true) == data else {
             throw fail("The trial list changed. Review dlls.txt before launching.")
         }
         try checkFiles(root, data)
     }
 
-    static func apply(_ root: URL, restore: Bool, storage: URL? = nil) throws {
+    static func apply(_ root: URL, restore: Bool, fullSet: Bool = false, storage: URL? = nil) throws {
         let fm = FileManager.default
         let backup = try location(root, storage: storage)
         let list = root.appendingPathComponent("dlls.txt")
         let current = try read(list)
         if restore {
             let saved = try JSONDecoder().decode(Snapshot.self, from: read(backup))
-            guard try planned(saved.before) == saved.prepared,
+            guard try planned(saved.before, fullSet: saved.fullSet == true) == saved.prepared,
                   current == saved.prepared || current == saved.before else {
                 throw fail("External loader edits detected. Restore refused to protect your changes.")
             }
@@ -115,10 +169,10 @@ enum CompanionTrial {
             try fm.removeItem(at: backup)
             return
         }
-        let prepared = try planned(current)
+        let prepared = try planned(current, fullSet: fullSet)
         try checkFiles(root, prepared)
         try fm.createDirectory(at: backup.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let data = try JSONEncoder().encode(Snapshot(before: current, prepared: prepared))
+        let data = try JSONEncoder().encode(Snapshot(before: current, prepared: prepared, fullSet: fullSet))
         try data.write(to: backup, options: .withoutOverwriting)
         guard try read(backup) == data, try read(list) == current else { throw fail("Backup or loader changed during preparation.") }
         if prepared != current { try prepared.write(to: list, options: .atomic) }

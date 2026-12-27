@@ -66,13 +66,18 @@ struct ModManagerView: View {
                     }
                     .disabled(viewModel.isPerformingAction)
                     .confirmationDialog("Close the game first", isPresented: $confirmTrial, titleVisibility: .visible) {
-                        Button(viewModel.trialActive ? "Restore saved list" : "Back up and enable both") {
+                        if viewModel.supportsNineDLLs && !viewModel.trialActive {
+                            Button("Back up and prepare all nine in trial order") {
+                                viewModel.changeTrial(fullSet: true)
+                            }
+                        }
+                        Button(viewModel.trialActive ? "Restore saved list" : "Keep existing order and add only Helpers + Camera") {
                             viewModel.changeTrial()
                         }
                     } message: {
                         Text(viewModel.trialActive
                              ? "Restore dlls.txt to its pre-trial state. DLLs and camera settings are untouched."
-                             : "Use an isolated, patched client. Keep all listed DLLs and add the supplied VanillaHelpers 1.1.2 and TortoiseCamera if absent. FEX may crash. The trial locks loader edits until restored.")
+                             : "Use a patched, isolated client. Other entries stay active. Edits lock until restored. FEX may crash. libSiliconPatch may conflict with nampower." + (viewModel.supportsNineDLLs ? " Nine-DLL order (files required beside WoW.exe):\n" + CompanionTrial.required.joined(separator: "\n") : ""))
                     }
                     List(viewModel.loaderLines.indices, id: \.self) { index in
                         Text(viewModel.loaderLines[index]).textSelection(.enabled)
