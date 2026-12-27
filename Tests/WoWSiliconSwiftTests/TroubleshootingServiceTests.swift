@@ -65,6 +65,13 @@ final class TroubleshootingServiceTests: XCTestCase {
         XCTAssertEqual(checks.first?.status, "Not configured")
     }
 
+    func testFEXReportsActiveTranslationAndIgnoredPreference() {
+        XCTAssertEqual(
+            TroubleshootingService.x87Summary(saved: .x87Sidecar, usesFEX: true),
+            "x87 Translation: FEX (saved preference ignored: x87sidecar (x87sidecar))"
+        )
+    }
+
     func testDebugLogReportsSelectedX87Translation() throws {
         var version = try XCTUnwrap(VersionManager.defaultVersions["vanillasilicon"])
         version.settings.x87Backend = .x87Sidecar

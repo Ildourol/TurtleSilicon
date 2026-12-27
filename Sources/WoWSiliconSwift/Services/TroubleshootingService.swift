@@ -38,6 +38,13 @@ struct PermissionAccessCheck: Identifiable, Equatable, Sendable {
 }
 
 enum TroubleshootingService {
+    static func x87Summary(saved: X87Backend, usesFEX: Bool) -> String {
+        let preference = "\(saved.displayName) (\(saved.rawValue))"
+        return usesFEX
+            ? "x87 Translation: FEX (saved preference ignored: \(preference))"
+            : "x87 Translation: \(preference)"
+    }
+
 
     private static func gameDirectoryURL(from path: String) -> URL {
         let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -367,7 +374,7 @@ enum TroubleshootingService {
 
             baseLog += "\nVersion Settings:\n"
             let settings = version.settings
-            baseLog += "  Saved x87 preference (ignored on FEX): \(settings.x87Backend.displayName) (\(settings.x87Backend.rawValue))\n"
+            baseLog += "  \(x87Summary(saved: settings.x87Backend, usesFEX: BundledWineRuntime.usesFEX()))\n"
             baseLog += "  Vanilla Tweaks: \(settings.enableVanillaTweaks)\n"
             baseLog += "  Remap Option as Alt: \(settings.remapOptionAsAlt)\n"
             baseLog += "  Auto Delete WDB: \(settings.autoDeleteWdb)\n"

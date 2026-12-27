@@ -5,7 +5,7 @@
 **Branches:**
 - `tortoise` (**default branch**, carries all Tortoise WoW Stage 1â€“3 commits on top of `2d383ff`)
 - `main` @ `2d383ff` (**historic baseline** â€” untouched; matches upstream `WoWSilicon/WoWSilicon` `main` and `Preview3.3.0` tag)
-**Status:** 0.1.0 (30203) test candidate. Run #52157615348 failed to acquire a hosted macOS runner. Run #52160233428 at 756f307 passed static checks and queued for macOS. Check the latest dispatch before reporting results.
+**Status:** 0.1.0 (30203) test candidate. macOS 26 run #52160792279 attempt 2 at 67e6a8e4d8a93697a3930ef42aa1b1ea78a2e54b built successfully and passed 194/195 tests. Tests/WoWSiliconSwiftTests/TroubleshootingServiceTests.swift:84 expected the selected x87 translation. Sources/WoWSiliconSwift/Services/TroubleshootingService.swift:370 had renamed it unconditionally. The fix distinguishes FEX from the saved preference. Verify the next dispatch before using the DMG.
 
 ## Candidate changes
 
