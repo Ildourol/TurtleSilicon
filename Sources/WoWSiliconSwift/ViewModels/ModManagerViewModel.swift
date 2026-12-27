@@ -46,7 +46,7 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
     }
 
     func refresh() {
-        status = .loading("Scanning modsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦")
+        status = .loading("Scanning mods…")
         Task.detached { [weak self] in
             guard let self else { return }
             do {
@@ -94,7 +94,7 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
     func install(from sourceURL: URL) {
         guard !isPerformingAction else { return }
         isPerformingAction = true
-        status = .loading("Installing modÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦")
+        status = .loading("Installing mod…")
         Task.detached { [weak self] in
             guard let self else { return }
             do {
