@@ -512,16 +512,9 @@ enum TroubleshootingService {
             previewLog += baseLog
         }
 
-        if hideMacUserName {
-            let userName = NSUserName()
-            fullLog = fullLog.replacingOccurrences(of: "/Users/\(userName)", with: "/Users/[REDACTED]")
-            fullLog = fullLog.replacingOccurrences(of: "Z:\\\\Users\\\\\(userName)", with: "Z:\\\\Users\\\\[REDACTED]")
-            fullLog = fullLog.replacingOccurrences(of: "Z:\\Users\\\(userName)", with: "Z:\\Users\\[REDACTED]")
-            
-            previewLog = previewLog.replacingOccurrences(of: "/Users/\(userName)", with: "/Users/[REDACTED]")
-            previewLog = previewLog.replacingOccurrences(of: "Z:\\\\Users\\\\\(userName)", with: "Z:\\\\Users\\\\[REDACTED]")
-            previewLog = previewLog.replacingOccurrences(of: "Z:\\Users\\\(userName)", with: "Z:\\Users\\[REDACTED]")
-        }
+        let userNameToRedact = hideMacUserName ? NSUserName() : nil
+        fullLog = LogRedactor.redact(fullLog, macUserName: userNameToRedact)
+        previewLog = LogRedactor.redact(previewLog, macUserName: userNameToRedact)
 
         return (full: fullLog, preview: previewLog)
     }
