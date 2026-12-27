@@ -21,14 +21,14 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "GitHub macOS runner label"
+        description: "GitHub macOS runner label (Intel cross-compiles arm64 DMG)"
         required: false
-        default: "macos-15"
+        default: "macos-15-intel"
         type: choice
         options:
+          - macos-15-intel
           - macos-15
           - macos-26
-          - macos-15-intel
       build_unsigned_dmg:
         description: "Restore pinned r17 Wine runtime and upload unsigned test DMG artifact"
         required: false
@@ -91,9 +91,9 @@ jobs:
           echo "1.12.1-only source check OK."
 
   swift-build-and-test:
-    name: Swift Build & Test (${{ inputs.runner || 'macos-15' }})
+    name: Swift Build & Test (${{ inputs.runner || 'macos-15-intel' }})
     needs: docs-and-static
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 30
     steps:
       - name: Check out repository
@@ -127,7 +127,7 @@ jobs:
     name: Build Unsigned Test DMG (No Publish)
     needs: swift-build-and-test
     if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 45
     steps:
       - name: Check out repository
@@ -175,7 +175,7 @@ jobs:
       - name: Upload unsigned test DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TortoiseWoW-unsigned-test-dmg-${{ inputs.runner || 'macos-15' }}
+          name: TortoiseWoW-unsigned-test-dmg-${{ inputs.runner || 'macos-15-intel' }}
           retention-days: 14
           if-no-files-found: error
           path: |
