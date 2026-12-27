@@ -1,10 +1,10 @@
 name: macOS CI (Build, Test & Unsigned DMG)
 
 # Non-publishing CI workflow for Tortoise WoW (Ildourol/TurtleSilicon).
-# - Compiles and runs `swift test` on GitHub Actions macOS runners.
-# - On manual dispatch with `build_unsigned_dmg=true`, builds an ad-hoc signed,
-#   unnotarized test DMG and uploads it as a workflow artifact for M4 MacBook Air
-#   end testing.
+# - Fast Linux docs/static/unit checks run on push and pull_request.
+# - macOS build/test/packaging runs ONLY on manual workflow_dispatch or on PRs
+#   explicitly labeled `run-macos-ci`, preventing ordinary dev pushes from
+#   burning macOS runner quota.
 # - Never pushes tags, never creates GitHub Releases, never updates Sparkle
 #   appcasts, and never touches upstream WoWSilicon/wowsilicon.github.io.
 
@@ -16,6 +16,11 @@ on:
       - 'stage*/**'
       - 'feat/**'
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
     branches:
       - tortoise
       - main
@@ -23,21 +28,30 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "GitHub macOS runner label (macos-26 native Apple Silicon recommended)"
+        description: "GitHub macOS runner (macos-26 arm64 recommended; macos-15 deprecating Aug 2027; macos-15-intel is compat-only)"
         required: false
         default: "macos-26"
         type: choice
         options:
           - macos-26
-          - macos-15-intel
           - macos-15
-      build_unsigned_dmg:
-        description: "Build and upload unsigned test DMG artifact"
+          - macos-15-intel
+      mode:
+        description: "Run mode: test-only (default), package (arm64 DMG), or compat (x86_64/cross-version tests)"
         required: false
-        default: true
+        default: "test-only"
+        type: choice
+        options:
+          - test-only
+          - package
+          - compat
+      build_unsigned_dmg:
+        description: "Build and upload unsigned test DMG artifact (implies package mode unless mode=compat)"
+        required: false
+        default: false
         type: boolean
       runtime_channel:
-        description: "Wine runtime to pack into the unsigned test DMG"
+        description: "Wine runtime channel to pack into the unsigned test DMG"
         required: false
         default: "preview-3.3.0-fex"
         type: choice
@@ -48,15 +62,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-macos-${{ github.ref }}-${{ inputs.runner || 'macos-26' }}
-  cancel-in-progress: true
-
 jobs:
   docs-and-static:
-    name: Docs & Isolation Checks
+    name: Docs & Static Checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: ${{ (github.event_name == 'workflow_dispatch' && format('ci-docs-dispatch-{0}', github.run_id)) || format('ci-docs-{0}', github.event.pull_request.number || github.ref) }}
+      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -69,199 +82,402 @@ jobs:
       - name: Validate migration handbook
         run: python3 scripts/check-migration-docs.py
 
-      - name: Verify Info.plist identity and disabled Sparkle
-        run: |
-          python3 - <<'PY'
-          import pathlib, plistlib
-          plist = plistlib.loads(pathlib.Path("Packaging/Info.plist").read_bytes())
-          assert plist["CFBundleDisplayName"] == "Tortoise WoW", plist["CFBundleDisplayName"]
-          assert plist["CFBundleName"] == "Tortoise WoW", plist["CFBundleName"]
-          assert plist["CFBundleIdentifier"] == "com.tortoisesilicon.mod", plist["CFBundleIdentifier"]
-          assert plist["SUEnableAutomaticChecks"] is False, plist["SUEnableAutomaticChecks"]
-          assert plist["SUFeedURL"] == "", plist["SUFeedURL"]
-          assert plist["SUPublicEDKey"] == "", plist["SUPublicEDKey"]
-          print("Info.plist isolation OK:", plist["CFBundleDisplayName"], plist["CFBundleIdentifier"])
-          PY
+      - name: Run Linux static CI checks
+        run: python3 scripts/ci/check-linux-static.py
 
-      - name: Block active upstream updater/telemetry endpoints
-        run: |
-          if grep -RInE 'wowsilicon\.github\.io|telemetry\.wowsilicon\.workers\.dev' Sources/ Packaging/ Project.swift; then
-            echo "::error::Found active upstream WoWSilicon endpoint in source or packaging."
-            exit 1
-          fi
-          echo "No active upstream endpoints found."
-
-      - name: Block re-introduced 2.4.3 / 3.3.5a options in Sources
-        run: |
-          # Allow only explicit legacy key cleanup in GameVersion.ensureDefaults().
-          if grep -RInE 'BurningSilicon|WrathSilicon|2\.4\.3|3\.3\.5' Sources/; then
-            echo "::error::Found removed 2.4.3 / 3.3.5a references in Sources/."
-            exit 1
-          fi
-          echo "1.12.1-only source check OK."
+      - name: Run CI helper unit tests
+        run: python3 -m unittest discover -s scripts/ci/tests -v
 
   swift-build-and-test:
     name: Swift Build & Test (${{ inputs.runner || 'macos-26' }})
     needs: docs-and-static
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'run-macos-ci')
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 60
+    timeout-minutes: 45
+    concurrency:
+      group: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'package' && format('ci-package-{0}-{1}', github.ref, inputs.runtime_channel || 'preview-3.3.0-fex')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'compat' && format('ci-compat-{0}-{1}-{2}', github.ref, inputs.runner || 'macos-26', inputs.runtime_channel || 'preview-3.3.0-fex')) || (github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true && format('ci-package-{0}-{1}', github.ref, inputs.runtime_channel || 'preview-3.3.0-fex')) || format('ci-dev-{0}', github.event.pull_request.number || github.ref) }}
+      cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'package' || inputs.mode == 'compat' || inputs.build_unsigned_dmg == true)) }}
+    env:
+      CI_TIMINGS_DIR: .build/ci-timings
+      CI_REPORTS_DIR: .build/ci-reports
+      CI_ARCHIVE_DIR: .build/release-archives
+      RUNTIME_CACHE_DIR: .cache/wine-runtime
+      RUNTIME_DIR: .wine-runtime
+      RUNTIME_STAGING_DIR: .build/runtime-staging
+      RUNTIME_DLL_STAGING_DIR: .build/runtime-dlls
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Show toolchain versions
+      - name: Resolve run parameters
+        id: params
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_RUNNER: ${{ inputs.runner }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_BUILD_DMG: ${{ inputs.build_unsigned_dmg }}
+          INPUT_CHANNEL: ${{ inputs.runtime_channel }}
         run: |
-          uname -m
-          sw_vers
-          xcodebuild -version
-          swift --version
+          set -euo pipefail
+          mkdir -p "$CI_TIMINGS_DIR" "$CI_REPORTS_DIR" "$CI_ARCHIVE_DIR"
 
-      - name: Cache SwiftPM build artifacts
-        uses: actions/cache@v4
+          runner_label="${INPUT_RUNNER:-macos-26}"
+          runtime_channel="${INPUT_CHANNEL:-preview-3.3.0-fex}"
+          requested_mode="${INPUT_MODE:-test-only}"
+          requested_dmg="${INPUT_BUILD_DMG:-false}"
+
+          if [ "$EVENT_NAME" != "workflow_dispatch" ]; then
+            effective_mode="test-only"
+            build_dmg="false"
+          elif [ "$requested_mode" = "package" ]; then
+            effective_mode="package"
+            build_dmg="true"
+          elif [ "$requested_dmg" = "true" ] && [ "$requested_mode" = "compat" ]; then
+            effective_mode="compat"
+            build_dmg="true"
+          elif [ "$requested_dmg" = "true" ]; then
+            effective_mode="package"
+            build_dmg="true"
+          else
+            effective_mode="$requested_mode"
+            build_dmg="false"
+          fi
+
+          {
+            echo "runner_label=$runner_label"
+            echo "runtime_channel=$runtime_channel"
+            echo "mode=$effective_mode"
+            echo "build_dmg=$build_dmg"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Resolved: runner=$runner_label channel=$runtime_channel mode=$effective_mode build_dmg=$build_dmg"
+
+      - name: Validate runner and runtime compatibility
+        id: compat
+        run: |
+          set -euo pipefail
+          bash scripts/ci/check-runner-compat.sh \
+            --runner-label "${{ steps.params.outputs.runner_label }}" \
+            --runtime-channel "${{ steps.params.outputs.runtime_channel }}" \
+            --build-dmg "${{ steps.params.outputs.build_dmg }}" \
+            --mode "${{ steps.params.outputs.mode }}" \
+            --output-json "$CI_REPORTS_DIR/runner-compat.json" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Capture toolchain versions and cache keys
+        id: toolchain
+        run: |
+          set -euo pipefail
+          xcode_raw="$(xcodebuild -version | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+          swift_raw="$(swift --version | head -n 1)"
+          xcode_key="$(echo "$xcode_raw" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')"
+          swift_key="$(echo "$swift_raw" | awk '{for(i=1;i<=NF;i++) if($i ~ /^[0-9]+\.[0-9]+/){print $i; exit}}' | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')"
+          swift_key="${swift_key:-unknown}"
+          echo "Xcode: $xcode_raw"
+          echo "Swift: $swift_raw"
+          {
+            echo "xcode_version=$xcode_raw"
+            echo "swift_version=$swift_raw"
+            echo "xcode_key=$xcode_key"
+            echo "swift_key=$swift_key"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore SwiftPM dependency cache
+        id: spm-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             .build/repositories
             .build/checkouts
             .build/artifacts
-          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          key: spm-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.toolchain.outputs.xcode_key }}-swift-${{ steps.toolchain.outputs.swift_key }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
           restore-keys: |
-            spm-${{ runner.os }}-${{ runner.arch }}-
+            spm-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.toolchain.outputs.xcode_key }}-swift-${{ steps.toolchain.outputs.swift_key }}-
 
-      - name: Build package
-        run: swift build
+      - name: Build package (swift build)
+        id: swift-build
+        run: |
+          set -euo pipefail
+          start_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          status="ok"
+          if ! swift build; then
+            status="failed"
+          fi
+          end_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          python3 - "$CI_TIMINGS_DIR/compile.json" "$start_ts" "$end_ts" "$status" <<'PY'
+          import json, sys
+          from pathlib import Path
+          elapsed = max(0.0, float(sys.argv[3]) - float(sys.argv[2]))
+          Path(sys.argv[1]).write_text(json.dumps({
+              "stage": "compile",
+              "seconds": round(elapsed, 3),
+              "status": sys.argv[4],
+          }, indent=2) + "\n", encoding="utf-8")
+          PY
+          test "$status" = "ok"
 
-      - name: Run unit tests
-        run: swift test
+      - name: Save SwiftPM dependency cache
+        if: steps.spm-cache.outputs.cache-hit != 'true' && steps.swift-build.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/repositories
+            .build/checkouts
+            .build/artifacts
+          key: ${{ steps.spm-cache.outputs.cache-primary-key }}
+
+      - name: Run unit tests (swift test)
+        id: swift-test
+        run: |
+          set -euo pipefail
+          start_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          log_file="$CI_REPORTS_DIR/swift-test.log"
+          status="passed"
+          set +e
+          swift test 2>&1 | tee "$log_file"
+          test_rc="${PIPESTATUS[0]}"
+          set -e
+          if [ "$test_rc" -ne 0 ]; then
+            status="failed"
+          fi
+          end_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          summary_line="$(grep -E 'Executed [0-9]+ tests?' "$log_file" | tail -n 1 || true)"
+          detail="${summary_line:-exit code $test_rc}"
+          echo "test_status=$status ($detail)" >> "$GITHUB_OUTPUT"
+          python3 - "$CI_TIMINGS_DIR/test.json" "$start_ts" "$end_ts" "$status" "$detail" <<'PY'
+          import json, sys
+          from pathlib import Path
+          elapsed = max(0.0, float(sys.argv[3]) - float(sys.argv[2]))
+          Path(sys.argv[1]).write_text(json.dumps({
+              "stage": "test",
+              "seconds": round(elapsed, 3),
+              "status": sys.argv[4],
+              "detail": sys.argv[5],
+          }, indent=2) + "\n", encoding="utf-8")
+          PY
+          exit "$test_rc"
 
       - name: Ensure mingw-w64 cross-compiler for Wine audio helper
-        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
+        id: mingw
+        if: steps.params.outputs.build_dmg == 'true'
         run: |
+          set -euo pipefail
+          start_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          detail="preinstalled"
+          status="ok"
           if ! command -v i686-w64-mingw32-gcc >/dev/null 2>&1; then
-            brew install mingw-w64
+            detail="brew install (no auto-update)"
+            if ! HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install mingw-w64; then
+              echo "Retrying brew install mingw-w64 with formula metadata refresh..."
+              detail="brew install (fallback retry)"
+              if ! brew install mingw-w64; then
+                status="failed"
+              fi
+            fi
           fi
+          end_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          python3 - "$CI_TIMINGS_DIR/mingw-w64.json" "$start_ts" "$end_ts" "$status" "$detail" <<'PY'
+          import json, sys
+          from pathlib import Path
+          elapsed = max(0.0, float(sys.argv[3]) - float(sys.argv[2]))
+          Path(sys.argv[1]).write_text(json.dumps({
+              "stage": "mingw-w64",
+              "seconds": round(elapsed, 3),
+              "status": sys.argv[4],
+              "detail": sys.argv[5],
+          }, indent=2) + "\n", encoding="utf-8")
+          PY
+          test "$status" = "ok"
           i686-w64-mingw32-gcc --version | head -n 1
 
-      - name: Restore pinned Wine runtime (SHA-256 verified)
-        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
-        env:
-          RUNTIME_CHANNEL: ${{ inputs.runtime_channel || 'preview-3.3.0-fex' }}
+      - name: Compute pinned Wine runtime cache key
+        id: runtime-key
+        if: steps.params.outputs.build_dmg == 'true'
         run: |
           set -euo pipefail
-          if [ "$RUNTIME_CHANNEL" = "preview-3.3.0-fex" ]; then
-            echo "Downloading SHA-256-pinned Preview3.3.0 ARM64/FEX runtime..."
-            tmp="$(mktemp -d "${TMPDIR:-/tmp}/tortoise-fex.XXXXXX")"
-            trap 'rm -rf "$tmp"' EXIT
-            zip="$tmp/WoWSilicon_3.3.0_Preview.zip"
-            curl -fL --retry 3 --retry-all-errors -o "$zip" \
-              "https://github.com/WoWSilicon/WoWSilicon/releases/download/Preview3.3.0/WoWSilicon_3.3.0_Preview.zip"
-            expected="b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a"
-            actual="$(shasum -a 256 "$zip" | awk '{print $1}')"
-            test "$actual" = "$expected" || { echo "SHA-256 mismatch: $actual != $expected" >&2; exit 1; }
-            ditto -x -k "$zip" "$tmp/unpacked"
-            app="$(find "$tmp/unpacked" -maxdepth 2 -name '*.app' | head -n 1)"
-            test -d "$app/Contents/Resources/Wine"
-            rm -rf "$PWD/.wine-runtime"
-            cp -R "$app/Contents/Resources/Wine" "$PWD/.wine-runtime"
-            # Use only matching 1.12.1 resources from the same verified ZIP.
-            src="$app/Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Contents/Resources/Patching"
-            dst="$PWD/Sources/WoWSiliconSwift/Resources/Patching"
-            mkdir -p "$dst/DllLoader"
-            for item in DllLoader/libDllLdr.dll dxvk-kosmickrisp/d3d9.dll libSiliconPatch/vanilla/libSiliconPatch.dll; do
-              test -s "$src/$item"
-              cp "$src/$item" "$dst/$item"
-            done
-            echo "Restored Preview3.3.0 ARM64/FEX runtime (r18, mtld3d v0.13.0, FEX e9c1034)."
-          else
-            tools/wine-runtime/restore.sh --repository WoWSilicon/WoWSilicon --runtime "$PWD/.wine-runtime"
-          fi
+          channel="${{ steps.params.outputs.runtime_channel }}"
+          cache_key="$(python3 scripts/ci/runtime-cache-key.py --channel "$channel")"
+          python3 scripts/ci/runtime-cache-key.py --channel "$channel" --print-json > "$CI_REPORTS_DIR/runtime-cache-key.json"
+          echo "Runtime cache key: $cache_key"
+          echo "cache_key=$cache_key" >> "$GITHUB_OUTPUT"
 
-      - name: Build ad-hoc signed test DMG (unnotarized)
-        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
+      - name: Restore pinned Wine runtime archive cache
+        id: runtime-cache
+        if: steps.params.outputs.build_dmg == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/wine-runtime
+          key: ${{ steps.runtime-key.outputs.cache_key }}
+
+      - name: Restore and verify pinned Wine runtime
+        id: runtime-restore
+        if: steps.params.outputs.build_dmg == 'true'
+        run: |
+          set -euo pipefail
+          channel="${{ steps.params.outputs.runtime_channel }}"
+          metrics_file="$CI_TIMINGS_DIR/runtime-restore-metrics.json"
+          start_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          status="ok"
+          if ! bash scripts/ci/restore-runtime.sh \
+            --channel "$channel" \
+            --runtime-dir "$PWD/$RUNTIME_DIR" \
+            --cache-dir "$PWD/$RUNTIME_CACHE_DIR" \
+            --staging-dir "$PWD/$RUNTIME_STAGING_DIR" \
+            --dll-staging-dir "$PWD/$RUNTIME_DLL_STAGING_DIR" \
+            --metrics-json "$metrics_file"; then
+            status="failed"
+          fi
+          end_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          cache_status="$(python3 - "$metrics_file" "${{ steps.runtime-cache.outputs.cache-hit }}" <<'PY'
+          import json, sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          gha_hit = sys.argv[2] == "true"
+          if p.is_file():
+              try:
+                  data = json.loads(p.read_text(encoding="utf-8"))
+                  for key in ("cache_status", "cacheStatus", "status"):
+                      val = data.get(key)
+                      if val in ("hit", "miss", "corrupt-fallback", "none"):
+                          print(val)
+                          raise SystemExit(0)
+              except (OSError, json.JSONDecodeError):
+                  pass
+          print("hit" if gha_hit else "miss")
+          PY
+          )"
+          echo "cache_status=$cache_status" >> "$GITHUB_OUTPUT"
+          python3 - "$CI_TIMINGS_DIR/runtime-restore.json" "$start_ts" "$end_ts" "$status" "cache=$cache_status" <<'PY'
+          import json, sys
+          from pathlib import Path
+          elapsed = max(0.0, float(sys.argv[3]) - float(sys.argv[2]))
+          Path(sys.argv[1]).write_text(json.dumps({
+              "stage": "runtime-restore",
+              "seconds": round(elapsed, 3),
+              "status": sys.argv[4],
+              "detail": sys.argv[5],
+          }, indent=2) + "\n", encoding="utf-8")
+          PY
+          test "$status" = "ok"
+
+      - name: Save pinned Wine runtime archive cache
+        if: steps.params.outputs.build_dmg == 'true' && steps.runtime-cache.outputs.cache-hit != 'true' && steps.runtime-restore.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/wine-runtime
+          key: ${{ steps.runtime-key.outputs.cache_key }}
+
+      - name: Package and verify unsigned test DMG
+        id: package-dmg
+        if: steps.params.outputs.build_dmg == 'true'
         env:
           CODESIGN_IDENTITY: "-"
-          RUNTIME_CHANNEL: ${{ inputs.runtime_channel || 'preview-3.3.0-fex' }}
         run: |
           set -euo pipefail
-          if [ "$RUNTIME_CHANNEL" = "preview-3.3.0-fex" ]; then
-            # Build release binary + audio helper + icon + stage .app manually since r17 validate.sh checks r17 hashes.
-            make build audio_helper app_icon
-            rm -rf .build/WoWSilicon.app
-            mkdir -p .build/WoWSilicon.app/Contents/MacOS .build/WoWSilicon.app/Contents/Frameworks .build/WoWSilicon.app/Contents/Resources
-            cp Packaging/Info.plist .build/WoWSilicon.app/Contents/Info.plist
-            /usr/libexec/PlistBuddy -c 'Set :LSMinimumSystemVersion 26.5' .build/WoWSilicon.app/Contents/Info.plist
-            release_dir="$(swift build --arch arm64 -c release --build-path "$PWD/.build" --show-bin-path)"
-            cp "$release_dir/WoWSilicon" .build/WoWSilicon.app/Contents/MacOS/WoWSilicon
-            chmod +x .build/WoWSilicon.app/Contents/MacOS/WoWSilicon
-            cp -R "$release_dir/Sparkle.framework" .build/WoWSilicon.app/Contents/Frameworks/
-            cp -R "$release_dir/WoWSilicon-swift_WoWSiliconSwift.bundle" .build/WoWSilicon.app/Contents/Resources/
-            bundle=".build/WoWSilicon.app/Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle"
-            patches="$bundle/Contents/Resources/Patching"
-            if [ ! -d "$patches" ]; then patches="$bundle/Patching"; fi
-            test -d "$patches" || { find "$bundle" -type d; exit 1; }
-            echo "Staging Preview files in $patches"
-            for item in DllLoader/libDllLdr.dll dxvk-kosmickrisp/d3d9.dll libSiliconPatch/vanilla/libSiliconPatch.dll; do
-              mkdir -p "$patches/$(dirname "$item")"
-              cp "$PWD/Sources/WoWSiliconSwift/Resources/Patching/$item" "$patches/$item"
-            done
-            cp -R "$PWD/.wine-runtime" .build/WoWSilicon.app/Contents/Resources/Wine
-            mkdir -p .build/WoWSilicon.app/Contents/Resources/Audio
-            cp .build/audio-helper/wowsilicon-audio.exe .build/WoWSilicon.app/Contents/Resources/Audio/
-            cp .build/turtle.icns .build/WoWSilicon.app/Contents/Resources/turtle.icns
-            xattr -cr .build/WoWSilicon.app
-            codesign --force --deep --sign "-" .build/WoWSilicon.app
-            rm -rf .build/dmg-staging && mkdir -p .build/dmg-staging .build/release-archives
-            cp -R .build/WoWSilicon.app ".build/dmg-staging/Tortoise WoW.app"
-            ln -s /Applications .build/dmg-staging/Applications
-            rm -f .build/release-archives/TortoiseWoW-Preview3.3.0-FEX-test.dmg
-            hdiutil create -volname "Tortoise WoW" -fs HFS+ -format UDZO -srcfolder .build/dmg-staging .build/release-archives/TortoiseWoW-Preview3.3.0-FEX-test.dmg >/dev/null
-          else
-            make dmg
+          channel="${{ steps.params.outputs.runtime_channel }}"
+          runner_label="${{ steps.params.outputs.runner_label }}"
+          metrics_file="$CI_TIMINGS_DIR/package-metrics.json"
+          manifest_file="$CI_ARCHIVE_DIR/build-manifest.json"
+          start_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          status="ok"
+          if ! bash scripts/ci/package-dmg.sh \
+            --channel "$channel" \
+            --runtime-dir "$PWD/$RUNTIME_DIR" \
+            --dll-source-dir "$PWD/$RUNTIME_DLL_STAGING_DIR" \
+            --output-dir "$PWD/$CI_ARCHIVE_DIR" \
+            --codesign-identity "-" \
+            --metrics-json "$metrics_file" \
+            --manifest-json "$manifest_file" \
+            --runner-label "$runner_label"; then
+            status="failed"
           fi
+          end_ts="$(python3 -c 'import time; print(f"{time.monotonic():.3f}")')"
+          python3 - "$CI_TIMINGS_DIR/packaging.json" "$start_ts" "$end_ts" "$status" "$metrics_file" <<'PY'
+          import json, sys
+          from pathlib import Path
+          elapsed = max(0.0, float(sys.argv[3]) - float(sys.argv[2]))
+          mpath = Path(sys.argv[5])
+          # Compute non-verification packaging time from package-metrics.json to avoid
+          # double-counting verify-mounted-dmg alongside write-build-report.py.
+          detail = "package-dmg.sh"
+          if mpath.is_file():
+              try:
+                  m = json.loads(mpath.read_text(encoding="utf-8"))
+                  if m.get("dmg_build_seconds") is not None:
+                      elapsed = float(m["dmg_build_seconds"])
+                      detail = "dmg_build_seconds from package-metrics.json"
+                  elif isinstance(m.get("stages"), list):
+                      non_verify_ms = sum(
+                          float(s.get("durationMs", 0.0))
+                          for s in m["stages"]
+                          if isinstance(s, dict) and s.get("stage") != "verify-mounted-dmg"
+                      )
+                      elapsed = non_verify_ms / 1000.0
+                      detail = "package-metrics.json stages excluding verify-mounted-dmg"
+              except (OSError, json.JSONDecodeError, ValueError, TypeError):
+                  pass
+          Path(sys.argv[1]).write_text(json.dumps({
+              "stage": "packaging",
+              "seconds": round(elapsed, 3),
+              "status": sys.argv[4],
+              "detail": detail,
+          }, indent=2) + "\n", encoding="utf-8")
+          PY
+          test "$status" = "ok"
 
-      - name: Verify DMG contents, identity, and SHA-256
-        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
+      - name: Generate build report
+        if: always()
+        env:
+          RUNNER_LABEL: ${{ steps.params.outputs.runner_label || inputs.runner || 'macos-26' }}
+          RUN_MODE: ${{ steps.params.outputs.mode || inputs.mode || 'test-only' }}
+          RUNTIME_CHANNEL: ${{ steps.params.outputs.runtime_channel || inputs.runtime_channel || 'preview-3.3.0-fex' }}
+          HOST_ARCH: ${{ steps.compat.outputs.host_arch || '' }}
+          MACOS_VERSION: ${{ steps.compat.outputs.macos_version || '' }}
+          XCODE_VERSION: ${{ steps.toolchain.outputs.xcode_version || '' }}
+          SWIFT_VERSION: ${{ steps.toolchain.outputs.swift_version || '' }}
+          RUNTIME_CACHE_STATUS: ${{ steps.runtime-restore.outputs.cache_status || 'none' }}
+          SPM_CACHE_HIT: ${{ steps.spm-cache.outputs.cache-hit || '' }}
+          TEST_STATUS: ${{ steps.swift-test.outputs.test_status || 'not measured / unavailable' }}
         run: |
           set -euo pipefail
-          dmg_path="$(ls -1 .build/release-archives/*.dmg | head -n 1)"
-          test -f "$dmg_path"
-          (cd "$(dirname "$dmg_path")" && shasum -a 256 "$(basename "$dmg_path")") | tee "$dmg_path.sha256"
-
-          mount_dir="$(mktemp -d "${TMPDIR:-/tmp}/tortoise-dmg-check.XXXXXX")"
-          trap 'hdiutil detach "$mount_dir" -quiet || true; rm -rf "$mount_dir"' EXIT
-          hdiutil attach "$dmg_path" -mountpoint "$mount_dir" -nobrowse -readonly -quiet
-
-          app_path="$(find "$mount_dir" -maxdepth 1 -name '*.app' | head -n 1)"
-          test -d "$app_path"
-          plist="$app_path/Contents/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$plist" | grep -Fx 'Tortoise WoW'
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" | grep -Fx 'com.tortoisesilicon.mod'
-          test "$(/usr/libexec/PlistBuddy -c 'Print :SUEnableAutomaticChecks' "$plist")" = "false"
-          test -z "$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$plist")"
-          lipo "$app_path/Contents/MacOS/WoWSilicon" -verify_arch arm64
-          test -x "$app_path/Contents/Resources/Wine/bin/wine"
-          test -x "$app_path/Contents/Resources/Wine/bin/wineserver"
-          if [ "${{ inputs.runtime_channel }}" = "preview-3.3.0-fex" ]; then
-            test "$(basename "$app_path")" = "Tortoise WoW.app"
-            test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")" = "26.5"
-            test -f "$app_path/Contents/Resources/Wine/share/wowsilicon/arm64-runtime-lock.json"
-            bundle="$app_path/Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle"
-            patches="$bundle/Contents/Resources/Patching"
-            if [ ! -d "$patches" ]; then patches="$bundle/Patching"; fi
-            echo "Verifying mounted Preview files in $patches"
-            for item in DllLoader/libDllLdr.dll dxvk-kosmickrisp/d3d9.dll libSiliconPatch/vanilla/libSiliconPatch.dll; do
-              cmp "$PWD/Sources/WoWSiliconSwift/Resources/Patching/$item" "$patches/$item"
-            done
+          mkdir -p "$CI_ARCHIVE_DIR"
+          spm_status="none"
+          if [ "$SPM_CACHE_HIT" = "true" ]; then
+            spm_status="hit"
+          elif [ "$SPM_CACHE_HIT" = "false" ]; then
+            spm_status="miss"
           fi
-          test -f "$app_path/Contents/Resources/Audio/wowsilicon-audio.exe"
-          echo "DMG verification passed: $(basename "$dmg_path")"
+          python3 scripts/ci/write-build-report.py \
+            --output-md "$CI_ARCHIVE_DIR/build-report.md" \
+            --output-json "$CI_ARCHIVE_DIR/build-report.json" \
+            --timings-dir "$CI_TIMINGS_DIR" \
+            --manifest "$CI_ARCHIVE_DIR/build-manifest.json" \
+            --compat-json "$CI_REPORTS_DIR/runner-compat.json" \
+            --cache-status "$RUNTIME_CACHE_STATUS" \
+            --spm-cache-status "$spm_status" \
+            --test-status "$TEST_STATUS" \
+            --run-id "${{ github.run_id }}" \
+            --commit-sha "${{ github.sha }}" \
+            --runner-label "$RUNNER_LABEL" \
+            --mode "$RUN_MODE" \
+            --runtime-channel "$RUNTIME_CHANNEL" \
+            --host-arch "$HOST_ARCH" \
+            --macos-version "$MACOS_VERSION" \
+            --xcode-version "$XCODE_VERSION" \
+            --swift-version "$SWIFT_VERSION"
+          cat "$CI_ARCHIVE_DIR/build-report.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload unsigned test DMG artifact
-        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
+        if: steps.params.outputs.build_dmg == 'true' && steps.package-dmg.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: TortoiseWoW-unsigned-test-dmg-${{ inputs.runtime_channel || 'preview-3.3.0-fex' }}-${{ inputs.runner || 'macos-26' }}
+          name: TortoiseWoW-unsigned-test-dmg-${{ steps.params.outputs.runtime_channel }}-${{ steps.params.outputs.runner_label }}
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error
           path: |
             .build/release-archives/*.dmg
             .build/release-archives/*.dmg.sha256
+            .build/release-archives/build-manifest.json
+            .build/release-archives/build-report.json
+            .build/release-archives/build-report.md
