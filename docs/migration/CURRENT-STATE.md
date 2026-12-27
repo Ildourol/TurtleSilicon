@@ -1,15 +1,22 @@
-# Current State — Tortoise Silicon Mod
+# Current State â€” Tortoise Silicon Mod
 
 **Updated:** 2026-12-27 (`tortoise` default branch: Preview 3.3.0 ARM64/FEX runtime support + `TS-09` + `TS-10` + privacy-safe shortcut logs)
 **Destination:** `<fork-root>` (`https://github.com/Ildourol/TurtleSilicon`)
 **Branches:**
-- `tortoise` (**default branch**, carries all Tortoise WoW Stage 1–3 commits on top of `2d383ff`)
-- `main` @ `2d383ff` (**historic baseline** — untouched; matches upstream `WoWSilicon/WoWSilicon` `main` and `Preview3.3.0` tag)
-**Status:** **Phase A & B core complete on `tortoise`** — first `macos-26` CI run (`#52149858007`) compiled with zero Swift 6 errors and passed `181/182` tests (the 1 CRLF test fixed in `286fabd`).
+- `tortoise` (**default branch**, carries all Tortoise WoW Stage 1â€“3 commits on top of `2d383ff`)
+- `main` @ `2d383ff` (**historic baseline** â€” untouched; matches upstream `WoWSilicon/WoWSilicon` `main` and `Preview3.3.0` tag)
+**Status:** 0.1.0 (30203) test candidate. Run #52157615348 failed to acquire a hosted macOS runner. Run #52160233428 at 756f307 passed static checks and queued for macOS. Check the latest dispatch before reporting results.
+
+## Candidate changes
+
+- 91fb94950ed246bf22bcd38f90ce11d228d78c06, Sources/WoWSiliconSwift/Services/BundledWineRuntime.swift:188-195 and Sources/WoWSiliconSwift/Services/LaunchService.swift:192-196 use effectiveX87 to skip Rosetta helpers on FEX without changing saved profiles.
+- Sources/WoWSiliconSwift/Services/WineOutputClassifier.swift:39,78-80,144-172,183-186 at eaee0c2d67b2eebe9e312fc068f045988af2dc31 adapts m4chin3/WoWSilicon a0ff803e148e998e75e3987df38d0513d6e466c7 (ten launch logs and runtime fault alerts) and izo/WoWSilicon-silo 51fb6b5979748f9376eb841d5d7a62b23997edf8 (fatal exception on clean exit). See Tests/WoWSiliconSwiftTests/WineOutputClassifierTests.swift:5-48.
+- 756f307f27f528234f9e7249e561f06b2faacc78, .github/workflows/ci-macos.yml:133-235 runs tests and manual DMG packaging on one runner. Preview stages Tortoise WoW.app separately from upstream. Never replace the upstream app or reuse its bottle.
+- 7f9e324 preserves backups on reset. e076383 adds starter catalog metadata only. Safe installation remains open.
 
 ## Verified Local Upstream Reference (`upstream/`, gitignored)
 
-- `upstream/WoWSilicon_3.3.0_Preview.app`: ARM64 Wine `11.13` (`runtimeRevision: 18`, commit `37540b5d94ac1c86e2599ef55d7f3a15e3237ce8`, patches `0001`–`0018`, `macOSMinimumVersion: 26.5`), FEX `e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6`, `mtld3d v0.13.0`, DXVK `3.1.1` / KosmicKrisp `26.2.99`, full `share/wowsilicon/licenses/`.
+- `upstream/WoWSilicon_3.3.0_Preview.app`: ARM64 Wine `11.13` (`runtimeRevision: 18`, commit `37540b5d94ac1c86e2599ef55d7f3a15e3237ce8`, patches `0001`â€“`0018`, `macOSMinimumVersion: 26.5`), FEX `e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6`, `mtld3d v0.13.0`, DXVK `3.1.1` / KosmicKrisp `26.2.99`, full `share/wowsilicon/licenses/`.
 - `upstream/WoWSilicon-Preview3.3.0/`: verified **159/159 files byte-for-byte identical** (LF-normalized) to `main` (`2d383ff`).
 - `upstream/WoWSilicon-Preview3.3.0.tar`: `22,056,960` B, SHA-256 `bf635f1fb6c76e95589899f05bb398b7f512ce11255559b9ed7d6f1abfda79d9`.
 
@@ -21,7 +28,7 @@
 
 ## Next Step
 
-Verify `tortoise` CI passes green on `macos-26`, then trigger `workflow_dispatch` on `tortoise` (`build_unsigned_dmg=true`, `runtime_channel=preview-3.3.0-fex` or `r17-rosetta`) to produce your unsigned test DMG for M4 MacBook Air end testing.
+Verify the latest manual build and tests before M4 end testing. Only the Preview runtime is extracted from the upstream app. Matching Preview patch resources and in-game operation remain unverified.
 
 ## Inspected References
 
@@ -55,16 +62,16 @@ Verify `tortoise` CI passes green on `macos-26`, then trigger `workflow_dispatch
 
 Both independent reviewers (Agy1 Gemini Helium 4 & OpenCode Go DeepSeek V4.1 Flash 1214) returned **Request Changes** on the first pass and independently caught:
 - **High (fixed):** Bundled Wine audio patch (`0007-winecoreaudio-add-spatialized-stereo.patch`) defaulted to `~/Library/Application Support/WoWSilicon/` without `WOWSILICON_SPATIAL_AUDIO_CONTROL` / `WOWSILICON_NORMALIZE_AUDIO_CONTROL`. Now passed in `LaunchService` and `AudioOutputService`.
-- **Medium (fixed):** `startWineProfileMigrationIfNeeded()` was not gated by `AppIdentity.legacyMigrationEnabled` — now gated.
-- **Medium (fixed):** `testUpdaterIsUnconfiguredWhenFeedAndKeyAreEmpty()` was vacuous under `swift test` — added direct `Packaging/Info.plist` test.
-- **Medium (fixed):** Telemetry consent prompt & raw `realmlist` capture — prompt gated and `realmlist` set to `nil`.
+- **Medium (fixed):** `startWineProfileMigrationIfNeeded()` was not gated by `AppIdentity.legacyMigrationEnabled` â€” now gated.
+- **Medium (fixed):** `testUpdaterIsUnconfiguredWhenFeedAndKeyAreEmpty()` was vacuous under `swift test` â€” added direct `Packaging/Info.plist` test.
+- **Medium (fixed):** Telemetry consent prompt & raw `realmlist` capture â€” prompt gated and `realmlist` set to `nil`.
 - **Medium (fixed):** Shortcut log & Terminal launch temp script names moved to `TortoiseSiliconMod`.
 
 ## Completed on `stage1/isolation` Batch 1 (Pending macOS CI Build/Test)
 
 Full plan in [STAGE1-FORK-FEATURES-PLAN.md](STAGE1-FORK-FEATURES-PLAN.md).
 
-1. **UI Rename → `Tortoise WoW`:** Updated `AppIdentity.displayName`, `Packaging/Info.plist`, and user-facing strings across views, view models, and service errors (preserving `WoWSiliconSwift` module name and internal Wine env vars).
+1. **UI Rename â†’ `Tortoise WoW`:** Updated `AppIdentity.displayName`, `Packaging/Info.plist`, and user-facing strings across views, view models, and service errors (preserving `WoWSiliconSwift` module name and internal Wine env vars).
 2. **1.12.1-Only Focus:** Removed `burningsilicon` (2.4.3) and `wrathsilicon` (3.3.5a) from `VersionManager.defaultOrder`/`defaultVersions`, `AddVersionSheet`, `GameVersion.libSiliconPatchSubdirectory`, and `ModService.descriptionForMod`; removed TBC+ `Projected Textures` toggle from `GraphicsSectionView`.
 3. **Corrupt JSON Protection (`izo-WoWSilicon-silo` `51e35ab`):** Added `CorruptFileBackup.swift`, `.corrupt-<timestamp>` preservation & `persistenceBlocked` guard in `VersionStore`/`UserPrefsStore`/`MainDashboardViewModel`, and tolerant `GameProfileKind.unknown(String)` (blocked from launch in `LaunchService`).
 4. **Debug Log Privacy (`m4chin3-WoWSilicon` `6b6550b`):** Added `TroubleshootingService.hidingAccountNames(in:)`, hid custom env-var values (keys only), and updated the copy notice in `TroubleshootingView`.
@@ -74,19 +81,14 @@ Full plan in [STAGE1-FORK-FEATURES-PLAN.md](STAGE1-FORK-FEATURES-PLAN.md).
 8. **`ModService` `dlls.txt` Comment & Order Preservation:** Stops treating `#` comments as DLLs and preserves comments, blank lines, and existing DLL load order (replacing `enabledMods.sorted()`).
 9. **Turtle WoW `1.18.1` Client Recognition (`TS-08` foundation):** Added read-only `TurtleClientFingerprint.swift` verifying both size (`4,907,008` bytes) and SHA-256 for build `7272` and build `7979` (distinguishes identical-size builds without touching client files).
 
-## Remaining Risks & Open Items
+## Remaining risks and validation
 
-1. **[High — `ADR-002`]** Preview 3.3.0 / FEX source absent at `2d383ff` (still x86_64 Wine 11.13 `r17` / `mtld3d v0.7.0`). Bundled Wine delivery model retained by owner decision.
-2. **[Medium — deferred to macOS CI verification]** `PRODUCT_NAME` / `CFBundleExecutable` / `Makefile` still produce `WoWSilicon.app` / `WoWSilicon` binary; rename after macOS CI `swift build` + `make bundle` verification.
-3. **[Medium — Stage 1b CI]** Non-publishing `.github/workflows/ci-macos.yml` not yet added (`release.yml` remains neutralized).
-4. **[Medium — Stage 2]** `TS-04` runtime provenance, remaining `TS-05` timeouts/env precedence (`isAudioBusy()`, `makeShellCommand` `baseEnv` precedence, `handleExistingWineBeforeLaunch`), live `user.reg` rewrite race, unhashed VC++ download, missing LGPL/third-party notices.
+The Preview release lists one binary ZIP. No matching modified Wine r18 source package was identified. Resolve source availability, donor notices and binary provenance before distributing the DMG publicly. No public updater, signing identity or notarization is configured. Keep VanillaHelpers disabled. macOS 26.5+ launch, shutdown, rendering and client compatibility require isolated end testing.
 
-## Validation Status
+Windows checks for this slice include `python scripts/check-migration-docs.py`, `git diff --check`, and `git status --short` (exit 0). Swift build, Swift tests and DMG verification require macOS CI. Windows checks do not establish macOS compatibility.
 
-- **Windows offline checks:** `python scripts/check-migration-docs.py`, `git diff --check`, `plistlib` (`Info.plist`), static scans for removed `2.4.3`/`3.3.5a` options and upstream endpoints — macOS `swift build`, `swift test`, and M4 MacBook Air DMG end testing remain **pending** (Windows host lacks macOS SDK and Swift 6 toolchain).
+## Next Task
 
-## Next Task — GitHub Actions macOS CI (`ci-macos.yml`) & `qa-security` Review
+**Copy-paste T3 prompt to continue**
 
-**Copy-paste T3 prompt to continue:**
-
-> On `Ildourol/TurtleSilicon` branch `stage1/isolation`, run an independent `qa-security` review of the Batch 1 diff (UI rename to Tortoise WoW, 1.12.1-only scope, `CorruptFileBackup`, `TroubleshootingService` redaction, encoding/symlink-safe `Config.wtf`, bottle-scoped `forceQuitWine`, `WineOutputClassifier`, `ModService` order preservation, `TurtleClientFingerprint`), fix any findings, commit locally, and draft the non-publishing `.github/workflows/ci-macos.yml` workflow (`swift build`, `swift test`, optional unsigned test DMG artifact). Keep `release.yml` disabled and do not push without explicit approval.
+> On tortoise, check the most recent 0.1.0 Preview FEX workflow dispatch and compare its SHA with the branch. Fix any errors commit by commit. Verify the DMG and checksum, audit runtime source and notices, and record remaining M4 checks. Leave main and the upstream publisher untouched.
