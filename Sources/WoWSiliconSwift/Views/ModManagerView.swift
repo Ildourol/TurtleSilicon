@@ -96,7 +96,7 @@ struct ModManagerView: View {
                             }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
-                                .disabled(mod.required || viewModel.isPerformingAction)
+                                .disabled(mod.required || mod.isCamera || viewModel.isPerformingAction)
                                 .help("Delete mod")
                                 .accessibilityLabel("Delete mod")
                         }

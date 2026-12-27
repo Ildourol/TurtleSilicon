@@ -1,6 +1,7 @@
 import Foundation
 
 struct ModInfo: Identifiable, Equatable, Sendable {
+    var isCamera: Bool { name.lowercased() == "tortoisecamera.dll" }
     let id: String
     let name: String
     let path: String
@@ -140,6 +141,16 @@ enum ModService {
             mods.append(mod)
         }
 
+        let camera = gameURL.appendingPathComponent("TortoiseCamera.dll")
+        if let info = try? camera.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]),
+           info.isRegularFile == true, info.isSymbolicLink == false {
+            let folder = gameURL.appendingPathComponent("TortoiseCamera.ini")
+            let paired = FileManager.default.fileExists(atPath: folder.path)
+            mods.append(ModInfo(id: camera.path, name: camera.lastPathComponent, path: camera.path,
+                enabled: enabledMods.contains("tortoisecamera.dll"), required: false,
+                size: Int64(info.fileSize ?? 0), lastModified: info.contentModificationDate ?? .distantPast,
+                description: paired ? "Client root. Camera settings are managed by the DLL." : "Client root. TortoiseCamera.ini is missing."))
+        }
         return mods.sorted { $0.name.lowercased() < $1.name.lowercased() }
     }
 
@@ -202,20 +213,24 @@ enum ModService {
             throw ModServiceError.gamePathMissing
         }
 
-        let requiredMods = getRequiredMods(for: version)
-        var enabledMods = enabledModSet(gamePath: version.gamePath, requiredMods: requiredMods)
-
-        if enabled {
-            if let reason = activationBlock(mod.name, fex: BundledWineRuntime.usesFEX()) {
-                throw ModServiceError.writeFailed(reason)
-            }
-            enabledMods.insert(normalizedDllEntry("mods/" + mod.name))
+        if mod.isCamera, let root = version.gameDirectoryURL,
+           mod.path == root.appendingPathComponent("TortoiseCamera.dll").path {
+            try setRootCamera(in: root, enabled: enabled)
         } else {
-            enabledMods.remove(normalizedDllEntry("mods/" + mod.name))
+            let requiredMods = getRequiredMods(for: version)
+            var enabledMods = enabledModSet(gamePath: version.gamePath, requiredMods: requiredMods)
+            if enabled {
+                if mod.isCamera { throw ModServiceError.writeFailed("Use the camera DLL and INI beside WoW.exe.") }
+                if let reason = activationBlock(mod.name, fex: BundledWineRuntime.usesFEX()) {
+                    throw ModServiceError.writeFailed(reason)
+                }
+                enabledMods.insert(normalizedDllEntry("mods/" + mod.name))
+            } else {
+                enabledMods.remove(normalizedDllEntry("mods/" + mod.name))
+            }
+
+            try writeDllsFile(enabledMods: enabledMods, displayEntries: ["mods/" + mod.name], gamePath: version.gamePath)
         }
-
-        try writeDllsFile(enabledMods: enabledMods, displayEntries: ["mods/" + mod.name], gamePath: version.gamePath)
-
         return ModInfo(
             id: mod.id,
             name: mod.name,
@@ -229,6 +244,7 @@ enum ModService {
     }
 
     static func delete(mod: ModInfo, version: GameVersion) throws {
+        guard !mod.isCamera else { throw ModServiceError.protectedMod(mod.name) }
         guard !mod.required else { return }
         guard !version.profileKind.isUnknown else { throw ModServiceError.modsNotSupported }
         do {
@@ -241,6 +257,56 @@ enum ModService {
         var enabledMods = enabledModSet(gamePath: version.gamePath, requiredMods: requiredMods)
         enabledMods.remove(normalizedDllEntry("mods/" + mod.name))
         try writeDllsFile(enabledMods: enabledMods, displayEntries: [], gamePath: version.gamePath)
+    }
+
+    // Change only the root loader entry. Never rewrite the camera DLL or its settings.
+    private static func setRootCamera(in root: URL, enabled: Bool) throws {
+        let fm = FileManager.default
+        let url = root.appendingPathComponent("dlls.txt")
+        let name = "TortoiseCamera.dll"
+        let marker = "# Tortoise disabled: "
+        let failure = ModServiceError.writeFailed("Check the camera files and dlls.txt. Use regular files and only one camera entry.")
+        for file in [url] + (enabled ? [root.appendingPathComponent(name), root.appendingPathComponent("TortoiseCamera.ini")] : []) {
+            if (try? fm.destinationOfSymbolicLink(atPath: file.path)) != nil { throw failure }
+            if file == url && !fm.fileExists(atPath: file.path) { continue }
+            guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { throw failure }
+        }
+        let exists = fm.fileExists(atPath: url.path)
+        let original = exists ? try Data(contentsOf: url) : Data()
+        guard !original.starts(with: [0xef, 0xbb, 0xbf]) else { throw failure }
+        var result = Data()
+        var found = false
+        var start = original.startIndex
+        while start < original.endIndex {
+            let end = original[start...].firstIndex(of: 10).map { $0 + 1 } ?? original.endIndex
+            let bytes = original[start..<end]
+            let line = String(decoding: bytes, as: UTF8.self)
+            let disabled = line.hasPrefix(marker)
+            let body = disabled ? String(line.dropFirst(marker.count)) : line
+            let entry = normalizedDllEntry(body.trimmingCharacters(in: .newlines))
+            if enabled && !disabled && entry.hasSuffix("/tortoisecamera.dll") { throw failure }
+            if entry == name.lowercased() {
+                if found && enabled { throw failure }
+                found = true
+                if !enabled { result.append(contentsOf: marker.utf8) }
+                result.append(contentsOf: bytes.dropFirst(disabled ? marker.utf8.count : 0))
+            } else {
+                result.append(contentsOf: bytes)
+            }
+            start = end
+        }
+        if enabled && !found {
+            let newline = original.range(of: Data([13, 10])) == nil ? "\n" : "\r\n"
+            if !result.isEmpty && result.last != 10 { result.append(contentsOf: newline.utf8) }
+            result.append(contentsOf: (name + newline).utf8)
+        }
+        guard original != result else { return }
+        if exists {
+            guard try Data(contentsOf: url) == original else { throw failure }
+            try result.write(to: url, options: .atomic)
+        } else {
+            try result.write(to: url, options: .withoutOverwriting)
+        }
     }
 
     // MARK: - Helpers

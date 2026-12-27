@@ -4,7 +4,7 @@
 
 ## 0.2.0 development
 
-See [DLL manager and roadmap](V0.2.0.md). Local branch feat/0.2.0-dll-manager adds an inventory and import guards. No new build or runtime validation yet.
+See [DLL manager and roadmap](V0.2.0.md). Local branch feat/0.2.0-dll-manager adds an inventory, import guards and root TortoiseCamera loader toggling. The DLL owns its INI. No launcher camera editor is planned. No new build or runtime validation yet.
 
 Next prompt: Implement TS-09 transactional loader list edits with synthetic rollback tests before enabling root DLL toggles. Keep VanillaHelpers blocked under FEX.
 

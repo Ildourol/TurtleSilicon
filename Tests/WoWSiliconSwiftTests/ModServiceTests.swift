@@ -12,6 +12,27 @@ final class ModServiceTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    func testRootCameraToggleLeavesSettingsAndOtherEntriesUntouched() throws {
+        let root = try makeTemporaryDirectory()
+        let dll = root.appendingPathComponent("TortoiseCamera.dll")
+        let ini = root.appendingPathComponent("TortoiseCamera.ini")
+        let list = root.appendingPathComponent("dlls.txt")
+        let original = Data("a.dll\r\nTortoiseCamera.dll # keep\r\nb.dll\r\n".utf8)
+        try original.write(to: list)
+        try Data("fixture".utf8).write(to: dll)
+        let version = makeVersion(gameURL: root)
+        let camera = try XCTUnwrap(ModService.scanMods(version: version, supportsDLL: true).first { $0.isCamera })
+        XCTAssertTrue(camera.enabled)
+        let off = try ModService.setMod(camera, enabled: false, version: version)
+        XCTAssertThrowsError(try ModService.setMod(off, enabled: true, version: version))
+        try Data("custom".utf8).write(to: ini)
+        _ = try ModService.setMod(off, enabled: true, version: version)
+        XCTAssertThrowsError(try ModService.delete(mod: camera, version: version))
+        XCTAssertEqual(try Data(contentsOf: list), original)
+        XCTAssertEqual(try Data(contentsOf: ini), Data("custom".utf8))
+        XCTAssertEqual(try Data(contentsOf: dll), Data("fixture".utf8))
+    }
+
     func testInstallModCopiesDLLAndEnablesIt() throws {
         let gameURL = try makeTemporaryDirectory()
         let sourceURL = try makeTemporaryDirectory().appendingPathComponent("example.dll")
