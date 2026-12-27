@@ -5,6 +5,7 @@ enum WineLaunchFailure: Equatable, Sendable {
     case executableNotFound
     case vulkanUnavailable
     case clientCrashed
+    case runtimeFault
     case unhandledException
     case terminatedBySignal(Int32)
     case exitedAtStartup(code: Int32)
@@ -18,6 +19,8 @@ enum WineLaunchFailure: Equatable, Sendable {
             return "The game could not create a Vulkan instance, so the graphics driver is unavailable. Check your Graphics settings (MoltenVK is the safe choice) and ensure the Wine runtime is complete." + logLine
         case .clientCrashed:
             return "The game client reported a fatal crash (ERROR #132 / memory access violation)." + logLine
+        case .runtimeFault:
+            return "Wine or its translation runtime reported a fatal error. Check the launch log for details." + logLine
         case .unhandledException:
             return "The game crashed with an unhandled exception." + logLine
         case .terminatedBySignal(let signal):
@@ -69,6 +72,10 @@ enum WineOutputClassifier {
         }
         if has("vkCreateInstance", "Failed to create Vulkan instance", "VK_ERROR_INCOMPATIBLE_DRIVER", "VK_ERROR_INITIALIZATION_FAILED") {
             return .vulkanUnavailable
+        }
+        // Adapted from m4chin3/WoWSilicon a0ff803e1. Never echo raw log lines in alerts.
+        if has("wine: Unhandled ", "rosetta error: ", "assertion failed [") && !has("Unhandled exception") {
+            return .runtimeFault
         }
         if has("Unhandled exception", "page fault on") {
             return .unhandledException
@@ -131,15 +138,36 @@ final class WineOutputCapture: @unchecked Sendable {
     private var written = 0
     private var sawClientCrash = false
 
+    // Limit only the launcher's own generated session files, including older captures.
+    static func trimLogs(in folder: URL, preserving current: URL) {
+        let fm = FileManager.default
+        guard folder.resolvingSymlinksInPath().standardizedFileURL == folder.standardizedFileURL,
+              let urls = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
+        let logs = urls.compactMap { url -> (URL, Date)? in
+            guard url.lastPathComponent != current.lastPathComponent,
+                  url.lastPathComponent.range(of: #"^launch-[\p{L}\p{N}_-]{1,40}-[0-9]{8}-[0-9]{6}-[A-F0-9]{8}\.log\z"#, options: .regularExpression) != nil,
+                  let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey]),
+                  info.isRegularFile == true, info.isSymbolicLink == false,
+                  let date = info.contentModificationDate else { return nil }
+            return (url, date)
+        }
+        for (url, _) in logs.sorted(by: { $0.1 > $1.1 }).dropFirst(9) {
+            try? fm.removeItem(at: url)
+        }
+    }
+
     init(logURL: URL?) {
         if let logURL {
             let fm = FileManager.default
             try? fm.createDirectory(at: logURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if fm.createFile(atPath: logURL.path, contents: nil) {
+            if fm.createFile(atPath: logURL.path, contents: nil, attributes: [.posixPermissions: 0o600]) {
                 handle = try? FileHandle(forWritingTo: logURL)
             }
         }
         self.logURL = handle == nil ? nil : logURL
+        if let current = self.logURL {
+            Self.trimLogs(in: current.deletingLastPathComponent(), preserving: current)
+        }
     }
 
     func append(_ data: Data) {

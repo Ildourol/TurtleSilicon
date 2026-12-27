@@ -2,6 +2,34 @@ import XCTest
 @testable import WoWSiliconSwift
 
 final class WineOutputClassifierTests: XCTestCase {
+    func testRuntimeFailuresAfterStartup() {
+        for marker in ["wine: Unhandled trap", "rosetta error: translation", "assertion failed [x]"] {
+            XCTAssertEqual(WineOutputClassifier.classify(exitCode: 1, duration: 60, outputTail: marker), .runtimeFault)
+            XCTAssertNil(WineOutputClassifier.classify(exitCode: 0, duration: 60, outputTail: marker))
+        }
+    }
+
+    func testRetentionPreservesCurrentAndOtherFiles() throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        let current = folder.appendingPathComponent("launch-test-20261227-000000-ABCDEFFF.log")
+        try Data().write(to: current)
+        let other = folder.appendingPathComponent("launch-notes.log")
+        try Data().write(to: other)
+        for i in 0..<12 {
+            let url = folder.appendingPathComponent(String(format: "launch-test-20261227-000000-%08X.log", i))
+            try Data().write(to: url)
+            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(i + 100))], ofItemAtPath: url.path)
+        }
+        WineOutputCapture.trimLogs(in: folder, preserving: current)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: folder.path).count, 11)
+        XCTAssertTrue(fm.fileExists(atPath: current.path))
+        XCTAssertTrue(fm.fileExists(atPath: other.path))
+        XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent("launch-test-20261227-000000-00000000.log").path))
+    }
+
     func testClassifiesExecutableNotFound() {
         let failure = WineOutputClassifier.classify(
             exitCode: 1,
