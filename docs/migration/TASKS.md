@@ -8,7 +8,7 @@ Status vocabulary: **Planned** means not started/not implemented; every task rem
 
 ## TS-01 | Baseline
 
-**Stage:** 1 · **Priority:** P0 · **Owner role:** upstream · **Reviewer role:** qa-security · **Status:** Planned — not implemented (Stage 0 documentation only).
+**Stage:** 1 · **Priority:** P0 · **Owner role:** upstream · **Reviewer role:** qa-security · **Status:** Implemented/documented offline (`docs/migration-foundation` @ `fe37daa`); macOS build verification pending.
 
 Requires none.
 
@@ -26,7 +26,7 @@ Requires none.
 
 ## TS-02 | Identity and update isolation
 
-**Stage:** 1 · **Priority:** P0 · **Owner role:** release-docs · **Reviewer role:** qa-security · **Status:** Planned — not implemented (Stage 0 documentation only).
+**Stage:** 1 · **Priority:** P0 · **Owner role:** release-docs · **Reviewer role:** qa-security · **Status:** Implemented locally on `stage1/isolation` (macOS `swift build`/`swift test` pending; `PRODUCT_NAME`/binary rename deferred until macOS build check).
 
 Requires TS-01.
 
@@ -44,7 +44,7 @@ Requires TS-01.
 
 ## TS-03 | Side-by-side bottles
 
-**Stage:** 1 · **Priority:** P0 · **Owner role:** runtime · **Reviewer role:** qa-security · **Status:** Planned — not implemented (Stage 0 documentation only).
+**Stage:** 1 · **Priority:** P0 · **Owner role:** runtime · **Reviewer role:** qa-security · **Status:** Implemented locally on `stage1/isolation` (macOS `swift build`/`swift test` pending; symlink resolution in `validateSelectedBottleURL` tracked for follow-up).
 
 Requires TS-02.
 

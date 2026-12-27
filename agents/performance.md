@@ -25,7 +25,7 @@ Use when a task involves sustained performance on a fanless M4 MacBook Air, CPU/
 ## Prohibited actions
 
 - Do not fabricate, extrapolate or cherry-pick measurements; no performance claims from version strings, binaries or builds.
-- Do not run benchmarks on a live user account/client or without the separately approved disposable setup.
+- Do not run benchmarks on a live user account/client or without the separately approved disposable setup. The owner's Mac is reserved for **final DMG end testing** — prepare test plans and CI-built unsigned DMGs here/on GitHub Actions first.
 - Do not make multi-variable changes (for example FEX/Rosetta plus resolution plus addons) and attribute the result to one variable.
 - Do not run hardware-heavy tests on unsupported hardware or pretend Linux/Windows checks are macOS/Apple GPU verification.
 - Do not push or release.

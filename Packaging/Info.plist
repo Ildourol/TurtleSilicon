@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>WoWSilicon</string>
+	<string>Tortoise Silicon Mod</string>
 	<key>CFBundleExecutable</key>
 	<string>WoWSilicon</string>
 	<key>CFBundleIconFile</key>
@@ -13,9 +13,9 @@
 		<string>turtle</string>
 	</array>
 	<key>CFBundleIdentifier</key>
-	<string>com.wowsilicon.swift</string>
+	<string>com.tortoisesilicon.mod</string>
 	<key>CFBundleName</key>
-	<string>WoWSilicon</string>
+	<string>Tortoise Silicon Mod</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -29,10 +29,10 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>SUEnableAutomaticChecks</key>
-	<true/>
+	<false/>
 	<key>SUFeedURL</key>
-	<string>https://wowsilicon.github.io/appcast.xml</string>
+	<string></string>
 	<key>SUPublicEDKey</key>
-	<string>KAU42Mn11WBoZMPfk8Elr1jdmUba6oEBaTaPVykn/zk=</string>
+	<string></string>
 </dict>
 </plist>

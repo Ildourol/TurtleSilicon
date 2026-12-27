@@ -25,7 +25,7 @@ enum WineBottleService {
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> URL {
         homeDirectory
-            .appendingPathComponent("WoWSilicon", isDirectory: true)
+            .appendingPathComponent(AppIdentity.defaultBottleDirectoryName, isDirectory: true)
     }
 
     static func legacyBottleURL(
@@ -64,6 +64,7 @@ enum WineBottleService {
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         fileManager: FileManager = .default
     ) -> Bool {
+        guard AppIdentity.legacyMigrationEnabled else { return false }
         guard !prefs.wineBottleMigrationAsked,
               prefs.wineBottlePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return false

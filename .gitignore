@@ -17,3 +17,5 @@ Derived/
 !.gitignore
 !.github/
 !.github/**
+!.agents/
+!.agents/**

@@ -6,7 +6,7 @@ final class WineBottleServiceTests: XCTestCase {
         let home = URL(fileURLWithPath: "/Users/tester", isDirectory: true)
         XCTAssertEqual(
             WineBottleService.defaultBottleURL(homeDirectory: home).path,
-            "/Users/tester/WoWSilicon"
+            "/Users/tester/\(AppIdentity.defaultBottleDirectoryName)"
         )
         XCTAssertEqual(
             WineBottleService.currentBottleURL(
@@ -22,7 +22,8 @@ final class WineBottleServiceTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: home) }
         try createBottle(at: WineBottleService.legacyBottleURL(homeDirectory: home))
 
-        XCTAssertTrue(WineBottleService.shouldOfferLegacyMigration(
+        // Disabled by default on Tortoise Silicon Mod (TS-03 / ADR-003).
+        XCTAssertFalse(WineBottleService.shouldOfferLegacyMigration(
             prefs: UserPrefs(),
             homeDirectory: home
         ))
@@ -45,7 +46,7 @@ final class WineBottleServiceTests: XCTestCase {
         let destination = WineBottleService.defaultBottleURL(homeDirectory: home)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
 
-        XCTAssertTrue(WineBottleService.shouldOfferLegacyMigration(
+        XCTAssertFalse(WineBottleService.shouldOfferLegacyMigration(
             prefs: UserPrefs(),
             homeDirectory: home
         ))

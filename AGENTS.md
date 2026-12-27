@@ -2,7 +2,7 @@
 
 Repository: `https://github.com/Ildourol/TurtleSilicon` (fork of `https://github.com/WoWSilicon/WoWSilicon`).
 Product name: **Tortoise Silicon Mod**.
-Current stage: **Stage 0 — Documentation & Tooling Foundation** (no production Swift, CI, packaging, or release changes).
+Current stage: **Stage 1 — Baseline, Identity & Isolation (`stage1/isolation`)** (TS-01 documented; TS-02 and TS-03 implemented locally, pending macOS `swift build`/`swift test`; no pushes, tags, or releases).
 
 Start with [docs/migration/README.md](docs/migration/README.md), [docs/migration/CURRENT-STATE.md](docs/migration/CURRENT-STATE.md), and [docs/migration/TASKS.md](docs/migration/TASKS.md).
 
@@ -14,6 +14,12 @@ Start with [docs/migration/README.md](docs/migration/README.md), [docs/migration
 4. **No unauthorized actions.** Do not modify production Swift code during Stage 0. Never push tags (`v*.*.*` triggers `.github/workflows/release.yml`, which targets upstream `WoWSilicon/wowsilicon.github.io`), publish releases, run signing/notarization, or push commits without explicit approval.
 5. **No unverified claims.** Separate *observed in source*, *inferred*, *proposed*, *tested on macOS*, *verified in game*, and *unknown*. Never treat Linux/Windows offline checks as macOS runtime or Apple GPU verification.
 6. **Protect live client files.** Never overwrite `WoW.exe`, companion binaries, MPQs, `WTF/`, `dlls.txt`, or `AddOns/` as a side effect of inspection. Keep `VanillaHelpers.dll` disabled by default (reported FEX blocker). Defer `ComfyAtmosphere` and advanced MSAA until Stage 5.
+
+## Build, CI & Mac End-Testing Workflow
+
+1. **Author, audit, port, and run offline checks here (T3 Code / Windows)** — or in Codex Cloud only if async PR editing is desired (neither Windows nor Linux Codex Cloud has the macOS SDK).
+2. **Compile, run `swift test`, and build unsigned test DMGs via GitHub Actions macOS runners** using a dedicated, non-publishing CI workflow (while `.github/workflows/release.yml` remains disabled and never pushes tags or touches upstream `WoWSilicon/wowsilicon.github.io`).
+3. **Owner's Mac (M4 MacBook Air) is used ONLY for final DMG end testing** — launch/shutdown, Metal/DXVK rendering, input/cursor, battery, thermal soak, and in-game compatibility. Never ask the owner to develop or maintain local Xcode/build toolchains just to verify CI builds.
 
 ## Verified Commands
 

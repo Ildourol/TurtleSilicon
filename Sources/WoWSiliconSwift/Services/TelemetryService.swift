@@ -14,11 +14,8 @@ struct TelemetryEventContext: Sendable {
         renderer = version?.settings.graphicsSettings.backend.rawValue ?? GraphicsBackend.d9vk.rawValue
         x87Translation = version?.settings.x87Backend.rawValue ?? X87Backend.rosettaX87.rawValue
         macOSVersion = TelemetryEventContext.makeMacOSVersion()
-        if version?.supportsRealmlist == true, let gamePath = version?.gamePath {
-            realmlist = RealmlistService.currentRealmValue(gamePath: gamePath)
-        } else {
-            realmlist = nil
-        }
+        // Never collect raw realmlist/server addresses (ADR-005 / SECURITY-LICENSING.md).
+        realmlist = nil
     }
 
     private static func makeMacOSVersion() -> String {
@@ -39,7 +36,7 @@ typealias TelemetryHTTPClient = @Sendable (URLRequest) async throws -> Telemetry
 final class TelemetryService {
     static let shared = TelemetryService()
 
-    private let baseURL: URL
+    private let baseURL: URL?
     private let httpClient: TelemetryHTTPClient
     private let cancelAllRequests: @Sendable () -> Void
     private let now: @Sendable () -> Date
@@ -56,7 +53,7 @@ final class TelemetryService {
     private convenience init() {
         let session = URLSession(configuration: .ephemeral)
         self.init(
-            baseURL: URL(string: "https://telemetry.wowsilicon.workers.dev")!,
+            baseURL: AppIdentity.telemetryEndpointURL,
             httpClient: { request in
                 let (data, response) = try await session.data(for: request)
                 guard let response = response as? HTTPURLResponse else {
@@ -77,7 +74,7 @@ final class TelemetryService {
     }
 
     init(
-        baseURL: URL,
+        baseURL: URL?,
         httpClient: @escaping TelemetryHTTPClient,
         cancelAllRequests: @escaping @Sendable () -> Void = {},
         now: @escaping @Sendable () -> Date = Date.init,
@@ -167,6 +164,7 @@ final class TelemetryService {
         context: TelemetryEventContext,
         sessionID: String
     ) -> Task<Void, Never>? {
+        guard baseURL != nil else { return nil }
         guard prefs.telemetryEnabled else { return nil }
         guard clientTelemetryEnabled else { return nil }
         guard backoffUntil.map({ now() < $0 }) != true else { return nil }
@@ -219,6 +217,7 @@ final class TelemetryService {
     }
 
     private func fetchConfigIfNeeded(generation: Int) async -> TelemetryConfig? {
+        guard let baseURL else { return nil }
         if let cachedConfig, let configExpiresAt, now() < configExpiresAt {
             return cachedConfig
         }
@@ -266,6 +265,7 @@ final class TelemetryService {
     }
 
     private func post(_ payload: TelemetryPayload, generation: Int) async {
+        guard let baseURL else { return }
         guard isEnabled(generation: generation) else { return }
         var request = URLRequest(url: baseURL.appendingPathComponent("event"))
         request.httpMethod = "POST"
@@ -308,11 +308,11 @@ private struct TelemetryConfig: Decodable, Sendable {
     let configTTLHours: Int
 
     static let fallback = TelemetryConfig(
-        telemetryEnabled: true,
-        heartbeatEnabled: true,
+        telemetryEnabled: false,
+        heartbeatEnabled: false,
         heartbeatIntervalMinutes: 5,
-        heartbeatSampleRate: 1.0,
-        launchSampleRate: 1.0,
+        heartbeatSampleRate: 0.0,
+        launchSampleRate: 0.0,
         configTTLHours: 24
     )
 

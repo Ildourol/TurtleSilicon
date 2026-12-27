@@ -3,7 +3,7 @@ import Foundation
 
 let windowWidth: CGFloat = 650
 let windowHeight: CGFloat = 600
-let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.5.0"
+let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0-dev"
 
 private let resourceBundle: Bundle? = {
     let bundleName = "WoWSilicon-swift_WoWSiliconSwift"

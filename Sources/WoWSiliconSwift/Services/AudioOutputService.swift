@@ -79,11 +79,15 @@ enum AudioOutputService {
         normalizeAudio: Bool,
         customVariables: String = ""
     ) throws {
-        try SpatialAudioService.setEnabled(spatializeStereo)
-        try SpatialAudioService.setNormalizeAudio(normalizeAudio)
+        let spatialControlURL = SpatialAudioService.controlURL()
+        let normalizeControlURL = SpatialAudioService.normalizeAudioControlURL()
+        try SpatialAudioService.setEnabled(spatializeStereo, controlURL: spatialControlURL)
+        try SpatialAudioService.setNormalizeAudio(normalizeAudio, controlURL: normalizeControlURL)
         let environment = [
             "WOWSILICON_SPATIAL_AUDIO_MODE": spatializeStereo ? "fixed" : "off",
-            "WOWSILICON_NORMALIZE_AUDIO": normalizeAudio ? "1" : "0"
+            "WOWSILICON_NORMALIZE_AUDIO": normalizeAudio ? "1" : "0",
+            "WOWSILICON_SPATIAL_AUDIO_CONTROL": spatialControlURL.path,
+            "WOWSILICON_NORMALIZE_AUDIO_CONTROL": normalizeControlURL.path
         ]
         _ = try runHelper(
             arguments: ["test"],

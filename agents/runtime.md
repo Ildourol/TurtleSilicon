@@ -55,7 +55,7 @@ python scripts/check-migration-docs.py    # Windows
 python3 scripts/check-migration-docs.py   # macOS/Linux
 git diff --check
 git status --short
-# On an approved macOS test setup only:
+# On GitHub Actions macOS CI (owner's Mac is for final DMG end testing only):
 # swift build
 # swift test
 ```

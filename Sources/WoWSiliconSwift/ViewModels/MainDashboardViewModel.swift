@@ -468,6 +468,7 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     func startWineProfileMigrationIfNeeded() {
+        guard AppIdentity.legacyMigrationEnabled else { return }
         let bottleURL = WineBottleService.currentBottleURL(prefs: userPrefs)
         let blocked = shouldShowMigrationPrompt || shouldShowWineBottleMigrationPrompt
         let task = wineMigration.startProfileMigration(
@@ -1684,7 +1685,8 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     private func updateTelemetryConsentPromptState() {
-        shouldShowTelemetryConsentPrompt = !shouldShowMigrationPrompt
+        shouldShowTelemetryConsentPrompt = AppIdentity.telemetryEndpointURL != nil
+            && !shouldShowMigrationPrompt
             && !shouldShowWineBottleMigrationPrompt
             && !wineMigration.isMigrationInProgress
             && !userPrefs.telemetryConsentAsked

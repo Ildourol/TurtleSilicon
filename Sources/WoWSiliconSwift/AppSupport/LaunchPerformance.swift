@@ -10,7 +10,7 @@ final class LaunchPerformanceInterval {
 
 enum LaunchPerformance {
     private static let signposter = OSSignposter(
-        subsystem: "com.wowsilicon.swift",
+        subsystem: AppIdentity.osLogSubsystem,
         category: "Launch Performance"
     )
 

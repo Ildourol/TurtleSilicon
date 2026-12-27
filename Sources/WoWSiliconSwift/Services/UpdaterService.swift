@@ -35,7 +35,7 @@ final class UpdaterService: NSObject {
         updaterController.checkForUpdates(nil)
     }
 
-    private static var isConfigured: Bool {
+    static var isConfigured: Bool {
         let info = Bundle.main.infoDictionary ?? [:]
         let feedURL = (info["SUFeedURL"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let publicKey = (info["SUPublicEDKey"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

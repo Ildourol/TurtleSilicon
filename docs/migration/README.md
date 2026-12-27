@@ -26,9 +26,9 @@ Start here to onboard in under 10 minutes. This handbook governs **Tortoise Sili
 |---|---|---|
 | SwiftPM / Tuist deployment target | macOS `14.0`, Swift `6.0` | Compile target only; does **not** prove runtime support |
 | Bundled Wine runtime lock (`runtime-lock.json`) | x86_64 Wine `11.13`, `mtld3d v0.7.0` | Requires Rosetta 2; r17 tarball fetched externally (`artifact-lock.json`) |
-| Target user hardware | Apple Silicon M4 MacBook Air (fanless) | Not yet tested in this fork |
-| Target client | Modified Turtle WoW `1.18.1` build `7272` | Fingerprint in [COMPATIBILITY.md](COMPATIBILITY.md); preserve other WoWSilicon profiles |
-| Current audit workstation | Windows (Python 3.12.10, Git 2.55) | Offline docs/kit checks only; no Swift/macOS SDK available |
+| Target user hardware | Apple Silicon M4 MacBook Air (fanless) | **Final DMG end testing only** (runtime, Metal/DXVK, thermals, battery, in-game checks) |
+| Build & unit-test CI | GitHub Actions macOS runners (non-publishing CI) | `swift build`, `swift test`, and unsigned test DMG artifacts; `release.yml` stays disabled |
+| Authoring workstation | Windows T3 Code (Python 3.12.10, Git 2.55) | Code, fork audits, porting, docs, and offline checks; no local Swift/macOS SDK |
 
 ## Current Stage & Next Task
 

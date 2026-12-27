@@ -9,11 +9,11 @@ struct WoWSiliconSwiftApp: App {
     @StateObject private var viewModel = MainDashboardViewModel()
 
     var body: some Scene {
-        Window("WoWSilicon", id: "main") {
+        Window(AppIdentity.displayName, id: "main") {
             MainDashboardView(viewModel: viewModel, wineMigration: viewModel.wineMigration)
                 .frame(width: windowWidth, height: windowHeight)
                 .background(WindowConfigurator(
-                    title: "WoWSilicon v\(appVersion)",
+                    title: "\(AppIdentity.displayName) v\(appVersion)",
                     width: windowWidth,
                     height: windowHeight
                 ))

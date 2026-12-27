@@ -19,7 +19,8 @@ Use when a task involves release process, packaging/signing/notarization checks,
 ## Editable areas
 
 - Release, licensing and attribution docs assigned to the task: `docs/migration/RELEASE.md`, `docs/migration/SECURITY-LICENSING.md`, notices/attribution docs.
-- Stage 0 permits docs and tooling only; never modify release workflows/scripts in Stage 0.
+- Approved non-publishing CI workflows (e.g., a future `.github/workflows/ci-macos.yml` that builds, runs `swift test`, and uploads an **unsigned test DMG artifact** without creating tags/releases or touching upstream Pages).
+- Keep `.github/workflows/release.yml` disabled until fork-owned signing/appcast setup is approved.
 
 ## Prohibited actions
 

@@ -8,11 +8,11 @@ Related documents: [PERFORMANCE.md](PERFORMANCE.md), [ISOLATION.md](ISOLATION.md
 
 | Layer | Scope | Where it runs | When |
 |---|---|---|---|
-| 0 — Offline documentation and kit checks | Handbook links/consistency, kit checksums and self-tests, whitespace | Windows, macOS or Linux (Python 3.9+, Git; no Swift/network) | Every documentation change and before every handoff |
-| 1 — Legacy parity harness (optional, Stage 1+) | Donor behavior in `Migration/LegacyParity` with renamed module; 32 donor sources and 9 test/support files; 3 live tests disabled | Disposable macOS 15+ account with Swift 6 | After Stage 1 approval and explicit `--tests` import; reference only |
-| 2 — Fork Swift tests | `TortoiseSiliconMigrationTests` (optional Stage 1 scaffold, 5 cases) and existing `WoWSiliconSwiftTests` (29 test files, 150 `func test` definitions at `2d383ff`) | Disposable macOS account with Xcode/Swift 6 toolchain | After Stage 1 approval; before and after each slice; release preflight |
-| 3 — Manual matrix | Isolation, UI/accessibility, launch/exit, mod ladder, offline behavior, restore on copied client, hardware protocol | Disposable macOS account and duplicate client | Each stage gate and before release qualification |
-| 4 — In-game verification | Modified Turtle WoW `1.18.1` build `7272` client, direct → VanillaFixes → one mod, DXVK on separate duplicate client | Disposable client copy, never the live game folder | Stage 2+ baseline and release qualification; not yet performed in this fork |
+| 0 — Offline documentation and kit checks | Handbook links/consistency, kit checksums and self-tests, whitespace | Windows T3 Code, macOS or Linux (Python 3.9+, Git; no Swift/network) | Every documentation change and before every handoff |
+| 1 — Legacy parity harness (optional, Stage 1+) | Donor behavior in `Migration/LegacyParity` with renamed module; 32 donor sources and 9 test/support files; 3 live tests disabled | GitHub Actions macOS runner (non-publishing CI) | After Stage 1 approval and explicit `--tests` import; reference only |
+| 2 — Fork Swift tests & unsigned test DMG | `TortoiseSiliconMigrationTests` (optional Stage 1 scaffold, 5 cases) and existing `WoWSiliconSwiftTests` (plus Stage 1 `IsolationAndIdentityTests`) | GitHub Actions macOS runner (`ci-macos.yml`, no release/tags/secrets) | Before and after each slice; produces the test DMG for the owner's Mac |
+| 3 — Manual DMG end-testing matrix | Isolation, UI/accessibility, launch/exit, mod ladder, offline behavior, restore on copied client, hardware protocol | Owner's M4 MacBook Air (disposable client copy, CI-built test DMG) | End testing of candidate DMG builds only |
+| 4 — In-game verification | Modified Turtle WoW `1.18.1` build `7272` client, direct → VanillaFixes → one mod, DXVK on separate duplicate client | Owner's M4 MacBook Air (disposable client copy, never live game folder) | Stage 2+ baseline and release qualification; not yet performed in this fork |
 
 Parity tests demonstrate donor behavior only. **Never count parity tests as target/fork tests or as evidence that a feature is ported.**
 

@@ -4,6 +4,8 @@ Paths are relative to the repository root. Read only the role card and skills re
 
 For **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`), load the relevant role card and its primary skills explicitly at the start of a task. Use an independent review pass (`qa-security`) when more than one agent is available; otherwise do the second pass yourself and mark it as self-review.
 
+> **Workflow rule:** Authoring, audits, porting, and offline Python checks happen here in T3 Code (Windows). `swift build`, `swift test`, and unsigned test DMG packaging run on **GitHub Actions macOS runners** (never via the disabled upstream `release.yml`). The owner's **Mac is used only for final DMG end testing** (runtime, Metal/DXVK, thermals, battery, in-game verification).
+
 ## Role-to-skill routing
 
 | Role card | Owns / focus | Primary skills | Cross-review with |
