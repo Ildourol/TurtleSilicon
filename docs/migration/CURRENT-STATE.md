@@ -3,9 +3,17 @@
 **Updated:** 2026-12-27 (Stage 1 Batch 1: Tortoise WoW UI rename, 1.12.1-only scope, and P0 fork features implemented locally on `stage1/isolation`)
 **Destination:** `<fork-root>` (`https://github.com/Ildourol/TurtleSilicon`)
 **Branches:**
-- `docs/migration-foundation` @ `fe37daa` (Stage 0 foundation committed locally; **not pushed**)
-- `stage1/isolation` @ `7a832ae` checkpoint (plus Batch 1 edits uncommitted locally; **no pushes, no tags, no releases**)
-**Status:** **Stage 1 — Baseline, Identity, Isolation & Batch 1 Fork Features** (pending macOS CI `swift build`/`swift test` and independent `qa-security` review)
+- `main` @ `2d383ff` (**historic baseline** — untouched; matches upstream `WoWSilicon/WoWSilicon` `main` **and** `Preview3.3.0` tag!)
+- `tortoise` (**new default branch**, branched from `stage1/isolation` @ `b640724` carrying all Tortoise WoW Stage 1–2 commits)
+- `docs/migration-foundation` @ `fe37daa` (Stage 0 foundation)
+- `stage1/isolation` @ `b640724` (previous working branch)
+**Status:** **`tortoise` default branch active** — all Stage 1/Batch 1/TS-04–TS-08 commits sit directly on `2d383ff` (exact `Preview3.3.0` tag commit).
+
+## Verified `Preview3.3.0` Release Reality (Checked via GitHub API)
+
+- Tag `Preview3.3.0` in `WoWSilicon/WoWSilicon` points to **`2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e`** — the **exact same commit** as `main` (zero separate 3.3.0 Swift source code exists on GitHub).
+- Release asset: `WoWSilicon_3.3.0_Preview.zip` (`199,199,827` bytes, SHA-256 `b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a`). Prebuilt macOS **26.5+** binary containing ARM64 Wine + FEX + `mtld3d 0.13.0` + DXVK `3.1.1`/KosmicKrisp — **no Swift source code or LGPL source bundle included**.
+- Therefore, **no revamp/re-port of Swift source is needed** — our `tortoise` branch is already built on top of `Preview3.3.0`'s exact Git tag (`2d383ff`). Using the `Preview3.3.0` **binary runtime** inside `Tortoise WoW` requires an explicit opt-in choice (see owner decision pending: keep reproducible `r17` default vs. add opt-in `preview-3.3.0-fex` personal test DMG mode in `ci-macos.yml`, macOS 26.5+ only, `VanillaHelpers.dll` disabled by default).
 
 ## Inspected References
 

@@ -11,11 +11,13 @@ name: macOS CI (Build, Test & Unsigned DMG)
 on:
   push:
     branches:
+      - tortoise
       - main
       - 'stage*/**'
       - 'feat/**'
   pull_request:
     branches:
+      - tortoise
       - main
       - 'stage*/**'
   workflow_dispatch:
