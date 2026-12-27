@@ -1,5 +1,20 @@
 # Roadmap
 
+## Product releases (2026-12-28)
+
+These release milestones supplement the engineering stages below. Keep the UI small and make all client changes deliberate and reversible.
+
+| Release | Implementation and evidence required to advance |
+|---|---|
+| 0.1.0 baseline | Preserve the verified 93adaee DMG and checksum. Run 52176350147 passed 196 tests and mounted checks. No gameplay or M4 performance claim. |
+| 0.2.0 compatibility | [Required DLL trial](V0.2.0.md), verified loader backups, recovery, then last user-confirmed good set and per-DLL load evidence. Capture the owner's ordered list. Test both 7272 and 7979 on isolated r17 and r18 profiles with all required DLLs active. Exercise login, reload, helper-dependent addons, camera, combat and exit. Fail the affected combination if any required mod is skipped. |
+| 0.3.0 efficiency | Use the same full set, resolution, route, settings and power mode. Record idle and gameplay CPU, memory growth across launches, energy and thermal pressure on M4 Air. Reduce polling, redundant scans, retained tasks and idle work one change at a time. Repeat runs and reject regressions. |
+| 0.4.0 graphics | Compare Metal and DXVK with identical settings, foreground and background frame pacing, p95/p99 frame times, cursor, Retina, focus, sleep and external display recovery. Test one limiter at a time. Keep experimental graphics off until measured. |
+| 1.0.0 stable | Freeze the tested matrix. Require clean install, upgrade, backup restore, repeated launches and sustained M4 gameplay with every required DLL verified. Resolve blockers, review runtime source and notices, validate signing, mounted hashes and rollback. Obtain explicit release approval. |
+
+Next launch target: one approved native ARM64 test candidate, one isolated full-set end test and a written pass/fail report. CI alone cannot confirm a stable release.
+
+
 Working milestones for **Tortoise Silicon Mod**, a fork of `WoWSilicon/WoWSilicon` at `2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e` (zero drift from upstream at Stage 0). Validate every statement against the current checkout before implementation. **No calendar deadlines are set.** Progress is gated by evidence, not dates.
 
 Related documents: [TASKS.md](TASKS.md) (17 dependency-ordered tasks), [SOURCE-MAP.md](SOURCE-MAP.md) (pinned upstream/donor refs), [decisions/README.md](decisions/README.md) (ADR-001–ADR-006, all Proposed), [CURRENT-STATE.md](CURRENT-STATE.md), [TESTING.md](TESTING.md), [PERFORMANCE.md](PERFORMANCE.md), and [RELEASE.md](RELEASE.md).

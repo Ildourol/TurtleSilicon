@@ -6,11 +6,13 @@
 
 See [DLL manager and roadmap](V0.2.0.md). Local branch feat/0.2.0-dll-manager adds an inventory, import guards and root TortoiseCamera loader toggling. The DLL owns its INI. No launcher camera editor is planned. No new build or runtime validation yet.
 
-Next prompt: Implement TS-09 transactional loader list edits with synthetic rollback tests before enabling root DLL toggles. Keep VanillaHelpers blocked under FEX.
+2026-12-28: [Release plan](ROADMAP.md) and opt-in companion trial on top of 663af0380613165ddc54418c2101a6dcf43d86be. Requires both pinned DLLs and the user-owned INI. A listing is not proof of loading. No macOS validation yet.
+
+Next prompt: Confirm the required dlls.txt order, validate the trial against synthetic fixtures in approved macOS CI, then verify every required DLL together on isolated M4 profiles. Do not silently drop mods.
 
 ## TS-09 companion follow-up
 
-Base 93adaeeadd7ad1c9f46fc51c773a5b6d9033f371 passed 196 tests and mounted verification in run 52176350147. Commit ad7e306 adds read-only companion fingerprints and preserves root DLL placement. It is not in the DMG. VanillaHelpers v1.1.2 remains blocked under FEX. Camera and UnitXP interaction is untested. Windows verified three hashes and two i386 headers. No client or DLL execution.
+Base 93adaeeadd7ad1c9f46fc51c773a5b6d9033f371 passed 196 tests and mounted verification in run 52176350147. Commit ad7e306 adds read-only companion fingerprints and preserves root DLL placement. It is not in the DMG. The earlier blanket FEX block is now conditional on the explicit pinned trial. Camera and UnitXP interaction is untested. Windows verified three hashes and two i386 headers. No client or DLL execution.
 
 Pipeline and release records through 1b5f7b5 are integrated alongside the companion changes. Neither update is included in Preview 1.
 
