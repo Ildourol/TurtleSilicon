@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ModManagerView: View {
     @ObservedObject var viewModel: ModManagerViewModel
     let onClose: () -> Void
+    @State private var confirmTrial = false
     @State private var showLoader = false
     @State private var modPendingDeletion: ModInfo?
 
@@ -27,7 +28,7 @@ struct ModManagerView: View {
                 }
                 Spacer()
                 Button("Install DLL...") { installDLL() }
-                    .disabled(viewModel.isPerformingAction)
+                    .disabled(viewModel.isPerformingAction || viewModel.trialActive)
                 Button(action: viewModel.openModsDirectory) {
                     Image(systemName: "folder")
                 }
@@ -60,6 +61,19 @@ struct ModManagerView: View {
                 VStack(alignment: .leading) {
                     Text(viewModel.usesFEX ? "FEX - dlls.txt" : "Rosetta - dlls.txt").font(.headline)
                     Text("Listed order only. A present file may still fail to load.").font(.caption)
+                    Button(viewModel.trialActive ? "Restore pre-trial DLL list" : "Prepare required DLL trial") {
+                        confirmTrial = true
+                    }
+                    .disabled(viewModel.isPerformingAction)
+                    .confirmationDialog("Close the game first", isPresented: $confirmTrial, titleVisibility: .visible) {
+                        Button(viewModel.trialActive ? "Restore saved list" : "Back up and enable both") {
+                            viewModel.changeTrial()
+                        }
+                    } message: {
+                        Text(viewModel.trialActive
+                             ? "Restore dlls.txt to its pre-trial state. DLLs and camera settings are untouched."
+                             : "Use an isolated, patched client. Keep all listed DLLs and add the supplied VanillaHelpers 1.1.2 and TortoiseCamera if absent. FEX may crash. The trial locks loader edits until restored.")
+                    }
                     List(viewModel.loaderLines.indices, id: \.self) { index in
                         Text(viewModel.loaderLines[index]).textSelection(.enabled)
                     }
@@ -85,7 +99,7 @@ struct ModManagerView: View {
                                 set: { value in viewModel.toggle(mod: mod, enabled: value) }
                             ))
                             .toggleStyle(.switch)
-                            .disabled(mod.required || viewModel.isPerformingAction || (!mod.enabled && block != nil))
+                            .disabled(viewModel.trialActive || mod.required || viewModel.isPerformingAction || (!mod.enabled && block != nil))
 
                             Spacer()
                             Button(role: .destructive) {
@@ -96,7 +110,7 @@ struct ModManagerView: View {
                             }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
-                                .disabled(mod.required || mod.isCamera || viewModel.isPerformingAction)
+                                .disabled(viewModel.trialActive || mod.required || mod.isCamera || viewModel.isPerformingAction)
                                 .help("Delete mod")
                                 .accessibilityLabel("Delete mod")
                         }

@@ -45,12 +45,21 @@ enum PatchService {
             }
         }
         let report = LoaderDiagnostics.inspect(gameURL: gameURL, isARM64FEX: true)
-        if report.entries.contains(where: { $0.isFEXBlocker || ($0.normalizedPath as NSString).lastPathComponent == "winerosetta.dll" }) {
-            throw PatchServiceError.fileOperationFailed("Disable winerosetta.dll and VanillaHelpers.dll in the isolated client's dlls.txt before using FEX.")
+        if report.entries.contains(where: { ($0.normalizedPath as NSString).lastPathComponent == "winerosetta.dll" }) {
+            throw PatchServiceError.fileOperationFailed("WineRosetta needs the Rosetta runtime. The DLL list was left unchanged.")
+        }
+        if report.hasVanillaHelpersListed {
+            guard try CompanionTrial.active(gameURL) else {
+                throw PatchServiceError.fileOperationFailed("Use DLL load order to prepare the pinned VanillaHelpers and TortoiseCamera trial after patching.")
+            }
+            try CompanionTrial.validate(gameURL)
         }
     }
 
     static func applyGamePatch(for version: GameVersion) throws {
+        if let root = version.gameDirectoryURL, try CompanionTrial.active(root) {
+            throw ModServiceError.writeFailed("Restore the saved DLL list before changing this trial.")
+        }
         guard !version.profileKind.isUnknown else {
             throw PatchServiceError.fileOperationFailed("This profile uses an unsupported type (\(version.profileKind.rawValue)) and cannot be patched.")
         }
@@ -240,6 +249,9 @@ enum PatchService {
     }
 
     static func removeGamePatch(for version: GameVersion) throws {
+        if let root = version.gameDirectoryURL, try CompanionTrial.active(root) {
+            throw ModServiceError.writeFailed("Restore the saved DLL list before changing this trial.")
+        }
         guard !version.profileKind.isUnknown else {
             throw PatchServiceError.fileOperationFailed("This profile uses an unsupported type (\(version.profileKind.rawValue)) and cannot be unpatched.")
         }

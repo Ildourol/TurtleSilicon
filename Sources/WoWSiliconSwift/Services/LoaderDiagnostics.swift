@@ -39,12 +39,12 @@ struct LoaderDiagnosticsReport: Equatable, Sendable {
 
 enum LoaderDiagnostics {
     // Identification only. Never load a DLL or infer runtime compatibility from a digest.
-    static func companionSummary(in root: URL) -> [String] {
-        let pins = [
+    static let pins = [
             ("VanillaHelpers.dll", 254976, "1e74ddf6484c23482550d5f9e5f9d291085c4ac538d3b3ed9d87155521841196", "v1.1.2"),
             ("TortoiseCamera.dll", 211968, "34d353635489e5fd736aaef56f2f1e61bc3c242a66870a93167570845b09f254", "supplied build"),
             ("TortoiseCamera.ini", 1698, "e49eb02bb23ff08efeea39239f06812234d408191bac980269d0a789089d7ddf", "v0.3.0-r3 preset")
         ]
+    static func companionSummary(in root: URL) -> [String] {
         var lines: [String] = []
         for folder in [root, root.appendingPathComponent("mods")] {
             guard let info = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
@@ -156,7 +156,7 @@ enum LoaderDiagnostics {
             warnings.append("dlls.txt contains duplicate DLL entries (case-insensitive).")
         }
         if vanillaHelpersListed && isARM64FEX {
-            warnings.append("VanillaHelpers.dll is listed in dlls.txt and is a reported FEX launch blocker (ADR-002). Disable it before launching under FEX.")
+            warnings.append("VanillaHelpers.dll has reported FEX startup issues. Only the pinned companion trial permits it. In-game support is unverified.")
         }
         if hasVanillaFixesExe != hasVfPatcherDLL {
             warnings.append("Incomplete VanillaFixes pair detected (expected both VanillaFixes.exe and VfPatcher.dll).")

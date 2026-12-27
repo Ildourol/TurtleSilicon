@@ -189,8 +189,12 @@ final class LaunchService: @unchecked Sendable {
         let trimmedGame = version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedGame.isEmpty, let gameURL = version.gameDirectoryURL else { throw LaunchServiceError.gamePathMissing }
 
-        if BundledWineRuntime.usesFEX() && version.supportsDLLLoading {
-            try PatchService.checkFEXLoader(in: gameURL)
+        if version.supportsDLLLoading {
+            if try CompanionTrial.active(gameURL) {
+                try CompanionTrial.validate(gameURL)
+            } else if BundledWineRuntime.usesFEX() {
+                try PatchService.checkFEXLoader(in: gameURL)
+            }
         }
         let backend = BundledWineRuntime.effectiveX87(version.settings.x87Backend)
         let x87Runtime = BundledX87Runtime.resolve(backend)

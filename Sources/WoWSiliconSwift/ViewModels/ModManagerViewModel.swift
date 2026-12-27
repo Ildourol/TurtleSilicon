@@ -45,16 +45,40 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
             .appendingPathComponent("mods", isDirectory: true)
     }
 
+    @Published private(set) var trialActive = false
+
+    func changeTrial() {
+        guard supportsDLL, !version.profileKind.isUnknown, !isPerformingAction,
+              let root = version.gameDirectoryURL else { return }
+        let restore = trialActive
+        isPerformingAction = true
+        Task {
+            defer { isPerformingAction = false }
+            do {
+                try await Task.detached {
+                    try CompanionTrial.apply(root, restore: restore)
+                }.value
+                trialActive = !restore
+                refresh()
+            } catch {
+                alert = ManagerAlert(message: error.localizedDescription)
+                refresh()
+            }
+        }
+    }
+
     func refresh() {
         status = .loading("Scanning mods…")
         Task.detached { [weak self] in
             guard let self else { return }
             do {
                 let mods = try ModService.scanMods(version: self.version, supportsDLL: self.supportsDLL)
+                let active = try self.version.gameDirectoryURL.map { try CompanionTrial.active($0) } ?? false
                 let lines = self.version.gameDirectoryURL.map {
                     ModService.loaderSummary(in: $0, fex: self.usesFEX)
                 } ?? []
                 Task { @MainActor in
+                    self.trialActive = active
                     self.loaderLines = lines
                     self.mods = mods
                     self.status = .ready

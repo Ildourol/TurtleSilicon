@@ -72,7 +72,7 @@ enum ModService {
     static func activationBlock(_ name: String, fex: Bool) -> String? {
         guard fex else { return nil }
         switch name.lowercased() {
-        case "vanillahelpers.dll": return "VanillaHelpers is blocked under FEX pending Turtle client verification."
+        case "vanillahelpers.dll": return "Use the root VanillaHelpers v1.1.2 companion trial for FEX."
         case "winerosetta.dll": return "WineRosetta requires the Rosetta runtime."
         default: return nil
         }
@@ -86,7 +86,9 @@ enum ModService {
             else if !entry.fileExists { flags.append("missing") }
             if entry.isDuplicate { flags.append("duplicate") }
             let name = (entry.normalizedPath as NSString).lastPathComponent
-            if activationBlock(name, fex: fex) != nil { flags.append("blocked on FEX") }
+            if activationBlock(name, fex: fex) != nil {
+                flags.append(entry.normalizedPath == "vanillahelpers.dll" && entry.fileExists ? "FEX trial only" : "blocked on FEX")
+            }
             if flags.isEmpty { flags.append("present") }
             return "\(index + 1). \(entry.normalizedPath) - \(flags.joined(separator: ", "))"
         }
@@ -155,6 +157,9 @@ enum ModService {
     }
 
     static func installMod(from sourceURL: URL, version: GameVersion, supportsDLL: Bool) throws -> ModInfo {
+        if let root = version.gameDirectoryURL, try CompanionTrial.active(root) {
+            throw ModServiceError.writeFailed("Restore the saved DLL list before changing this trial.")
+        }
         guard supportsDLL, !version.profileKind.isUnknown else { throw ModServiceError.modsNotSupported }
         guard !version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let gameURL = version.gameDirectoryURL else {
@@ -207,6 +212,9 @@ enum ModService {
     }
 
     static func setMod(_ mod: ModInfo, enabled: Bool, version: GameVersion) throws -> ModInfo {
+        if let root = version.gameDirectoryURL, try CompanionTrial.active(root) {
+            throw ModServiceError.writeFailed("Restore the saved DLL list before changing this trial.")
+        }
         guard !mod.required else { return mod }
         guard !version.profileKind.isUnknown else { throw ModServiceError.modsNotSupported }
         guard !version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -244,6 +252,9 @@ enum ModService {
     }
 
     static func delete(mod: ModInfo, version: GameVersion) throws {
+        if let root = version.gameDirectoryURL, try CompanionTrial.active(root) {
+            throw ModServiceError.writeFailed("Restore the saved DLL list before changing this trial.")
+        }
         guard !mod.isCamera else { throw ModServiceError.protectedMod(mod.name) }
         guard !mod.required else { return }
         guard !version.profileKind.isUnknown else { throw ModServiceError.modsNotSupported }
