@@ -194,6 +194,15 @@ jobs:
             chmod +x .build/WoWSilicon.app/Contents/MacOS/WoWSilicon
             cp -R "$release_dir/Sparkle.framework" .build/WoWSilicon.app/Contents/Frameworks/
             cp -R "$release_dir/WoWSilicon-swift_WoWSiliconSwift.bundle" .build/WoWSilicon.app/Contents/Resources/
+            bundle=".build/WoWSilicon.app/Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle"
+            patches="$bundle/Contents/Resources/Patching"
+            if [ ! -d "$patches" ]; then patches="$bundle/Patching"; fi
+            test -d "$patches" || { find "$bundle" -type d; exit 1; }
+            echo "Staging Preview files in $patches"
+            for item in DllLoader/libDllLdr.dll dxvk-kosmickrisp/d3d9.dll libSiliconPatch/vanilla/libSiliconPatch.dll; do
+              mkdir -p "$patches/$(dirname "$item")"
+              cp "$PWD/Sources/WoWSiliconSwift/Resources/Patching/$item" "$patches/$item"
+            done
             cp -R "$PWD/.wine-runtime" .build/WoWSilicon.app/Contents/Resources/Wine
             mkdir -p .build/WoWSilicon.app/Contents/Resources/Audio
             cp .build/audio-helper/wowsilicon-audio.exe .build/WoWSilicon.app/Contents/Resources/Audio/
@@ -235,7 +244,10 @@ jobs:
             test "$(basename "$app_path")" = "Tortoise WoW.app"
             test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")" = "26.5"
             test -f "$app_path/Contents/Resources/Wine/share/wowsilicon/arm64-runtime-lock.json"
-            patches="$app_path/Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Contents/Resources/Patching"
+            bundle="$app_path/Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle"
+            patches="$bundle/Contents/Resources/Patching"
+            if [ ! -d "$patches" ]; then patches="$bundle/Patching"; fi
+            echo "Verifying mounted Preview files in $patches"
             for item in DllLoader/libDllLdr.dll dxvk-kosmickrisp/d3d9.dll libSiliconPatch/vanilla/libSiliconPatch.dll; do
               cmp "$PWD/Sources/WoWSiliconSwift/Resources/Patching/$item" "$patches/$item"
             done
