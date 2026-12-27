@@ -1,5 +1,11 @@
 # Current State â€” Tortoise Silicon Mod
 
+## TS-09 companion follow-up on feat/client-companions
+
+Base 93adaeeadd7ad1c9f46fc51c773a5b6d9033f371 passed 196 tests and mounted verification in run 52176350147. This local follow-up adds read-only companion fingerprints and preserves root DLL placement. It is not in the DMG. VanillaHelpers v1.1.2 remains blocked under FEX. Camera and UnitXP interaction is untested. Windows verified three hashes and two i386 headers. No client or DLL execution.
+
+Next prompt: Run the companion fixture tests on approved macOS CI, then plan isolated 7272 and 7979 checks before changing loader policy.
+
 **Updated:** 2026-12-27 (`tortoise` default branch: Preview 3.3.0 ARM64/FEX runtime support + `TS-09` + `TS-10` + privacy-safe shortcut logs)
 **Destination:** `<fork-root>` (`https://github.com/Ildourol/TurtleSilicon`)
 **Branches:**

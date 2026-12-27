@@ -2,6 +2,26 @@ import XCTest
 @testable import WoWSiliconSwift
 
 final class LoaderDiagnosticsTests: XCTestCase {
+    func testRootCompanionsStayInPlaceAndCustomINIIsPrivate() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let list = root.appendingPathComponent("dlls.txt")
+        let bytes = Data("TortoiseCamera.dll\nVanillaHelpers.dll\n".utf8)
+        try bytes.write(to: list)
+        for name in ["TortoiseCamera.dll", "VanillaHelpers.dll"] {
+            try Data("fixture".utf8).write(to: root.appendingPathComponent(name))
+        }
+        XCTAssertTrue(LoaderDiagnostics.companionSummary(in: root).contains { $0.contains("not found beside") })
+        try Data("private-setting".utf8).write(to: root.appendingPathComponent("TortoiseCamera.ini"))
+        try PatchService.normalizeRootDllMods(in: root)
+        XCTAssertEqual(try Data(contentsOf: list), bytes)
+        let lines = LoaderDiagnostics.companionSummary(in: root)
+        XCTAssertEqual(lines, ["VanillaHelpers.dll: unrecognized build", "TortoiseCamera.dll: unrecognized build",
+                               "TortoiseCamera.ini: custom or unknown preset"])
+    }
+
     func testDetectsBOMDuplicatesUnsafePathsAndVanillaHelpersFEXBlocker() throws {
         let gameURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("TortoiseLoaderDiag-\(UUID().uuidString)", isDirectory: true)

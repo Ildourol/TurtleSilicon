@@ -38,6 +38,35 @@ struct LoaderDiagnosticsReport: Equatable, Sendable {
 }
 
 enum LoaderDiagnostics {
+    // Identification only. Never load a DLL or infer runtime compatibility from a digest.
+    static func companionSummary(in root: URL) -> [String] {
+        let pins = [
+            ("VanillaHelpers.dll", 254976, "1e74ddf6484c23482550d5f9e5f9d291085c4ac538d3b3ed9d87155521841196", "v1.1.2"),
+            ("TortoiseCamera.dll", 211968, "34d353635489e5fd736aaef56f2f1e61bc3c242a66870a93167570845b09f254", "supplied build"),
+            ("TortoiseCamera.ini", 1698, "e49eb02bb23ff08efeea39239f06812234d408191bac980269d0a789089d7ddf", "v0.3.0-r3 preset")
+        ]
+        var lines: [String] = []
+        for folder in [root, root.appendingPathComponent("mods")] {
+            guard let info = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  info.isDirectory == true, info.isSymbolicLink == false else { continue }
+            let prefix = folder == root ? "" : "mods/"
+            var found = Set<String>()
+            for (name, size, digest, label) in pins {
+                let url = folder.appendingPathComponent(name)
+                guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+                      values.isRegularFile == true, values.isSymbolicLink == false else { continue }
+                found.insert(name)
+                let matches = values.fileSize == size && TurtleClientFingerprint.sha256Hex(of: url) == digest
+                let status = matches ? label : (name.hasSuffix(".ini") ? "custom or unknown preset" : "unrecognized build")
+                lines.append("\(prefix)\(name): \(status)")
+            }
+            if found.contains("TortoiseCamera.dll") && !found.contains("TortoiseCamera.ini") {
+                lines.append("TortoiseCamera.ini not found beside \(prefix)TortoiseCamera.dll")
+            }
+        }
+        return lines
+    }
+
     static let knownFEXBlockers: Set<String> = [
         "vanillahelpers.dll"
     ]

@@ -483,6 +483,9 @@ enum TroubleshootingService {
                 gameURL: gameURL,
                 isARM64FEX: BundledWineRuntime.rootURL().map { BundledWineRuntime.validateProvenance(rootURL: $0).isARM64FEX } ?? false
             )
+            for line in LoaderDiagnostics.companionSummary(in: gameURL) {
+                baseLog += "Companion: \(line)\n"
+            }
             if !loaderReport.warnings.isEmpty {
                 baseLog += "Loader warnings:\n"
                 for warning in loaderReport.warnings {
