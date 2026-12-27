@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "channel": "preview-3.3.0-fex",
+  "runtimeRevision": 18,
+  "releaseTag": "Preview3.3.0",
+  "asset": "WoWSilicon_3.3.0_Preview.zip",
+  "repository": "WoWSilicon/WoWSilicon",
+  "downloadUrl": "https://github.com/WoWSilicon/WoWSilicon/releases/download/Preview3.3.0/WoWSilicon_3.3.0_Preview.zip",
+  "sizeBytes": 199199827,
+  "sha256": "b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a",
+  "runtimeArch": "arm64",
+  "macOSMinimumVersion": "26.5",
+  "extractedStats": {
+    "wineDirectoryPath": "Contents/Resources/Wine",
+    "wineDirectoryBytes": 569826716,
+    "regularFiles": 1836,
+    "symlinks": 14
+  },
+  "wine": {
+    "version": "11.13",
+    "repository": "https://github.com/WineAndAqua/wine.git",
+    "branch": "wine-11.13-macos",
+    "commit": "37540b5d94ac1c86e2599ef55d7f3a15e3237ce8",
+    "patchCount": 16,
+    "fileHashCount": 1646,
+    "arm64RuntimeLockSha256": "4b47fbc1d15730e6df73f8726e7731558610e1695cb0d7f115e056c3598219ca",
+    "sourceAvailability": "incomplete: arm64-runtime-lock.json references 16 patches (0001, 0004-0018), while WoWSilicon-Preview3.3.0 source contains only patches 0001-0013"
+  },
+  "fex": {
+    "sourceCommit": "e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6",
+    "sourceRepository": "external fex-mac checkout; not vendored",
+    "darwinIntegration": true,
+    "reducedX87Default": true,
+    "sseDeferredMerge": true,
+    "afp": "disabled by launcher",
+    "artifactEvidence": "x87-compare-20261015",
+    "nativeHelpersDeploymentTarget": "26.5"
+  },
+  "mtld3d": {
+    "version": "v0.13.0",
+    "release": "https://github.com/athei/mtld3d/releases/tag/v0.13.0",
+    "archiveSha256": "1e57f0c4d86af7602518af9d0c0b43c6f17c0d8303ce3c16e3fa58e8e3369791"
+  },
+  "dxvk": {
+    "version": "3.1.1",
+    "resource": "Patching/dxvk-kosmickrisp/d3d9.dll",
+    "sha256": "2a8f5f76a0332665623c96bef0669f5a8ca2de55297f76cf0fcb00951f1ddfab",
+    "warmup": true,
+    "cursorScalePatch": true
+  },
+  "kosmickrisp": {
+    "sdk": "1.4.363.0",
+    "driver": "26.2.99"
+  },
+  "requiredExecutables": [
+    "bin/wine",
+    "bin/wineserver",
+    "bin/wowsilicon-launch"
+  ],
+  "requiredRuntimeFiles": [
+    "bin/wine",
+    "bin/wineserver",
+    "bin/wowsilicon-launch",
+    "share/wowsilicon/runtime-lock.json",
+    "share/wowsilicon/arm64-runtime-lock.json",
+    "share/wowsilicon/arm64-components.json",
+    "share/wowsilicon/arm64-pe-layout.json",
+    "lib/wine/aarch64-unix/libarm64ecfex_macos.so",
+    "lib/wine/aarch64-unix/libwow64fex_macos.so",
+    "lib/wine/aarch64-unix/mtld3d.so"
+  ],
+  "requiredLicenseEntries": [
+    "share/wowsilicon/licenses/DXVK-LICENSE",
+    "share/wowsilicon/licenses/FEX-LICENSE",
+    "share/wowsilicon/licenses/MTLD3D-LICENSE",
+    "share/wowsilicon/licenses/VulkanSDK-LICENSE.txt",
+    "share/wowsilicon/licenses/FEX-dependencies/External/cephes/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/fmt/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/fmt/doc/LICENSE-exception",
+    "share/wowsilicon/licenses/FEX-dependencies/External/range-v3/LICENSE.txt",
+    "share/wowsilicon/licenses/FEX-dependencies/External/rpmalloc/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/tiny-json/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/unordered_dense/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/xxhash/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/xxhash/cli/COPYING",
+    "share/wowsilicon/licenses/FEX-dependencies/External/xxhash/tests/bench/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/xxhash/tests/collisions/LICENSE"
+  ],
+  "dllBundleBasePath": "Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Contents/Resources/Patching",
+  "dllResources": [
+    {
+      "relativePath": "DllLoader/libDllLdr.dll",
+      "sizeBytes": 11776,
+      "sha256": "f7ac6193767e092bd6c972cd6203a08bd969275a5c19df3e243b76a7c6007acd"
+    },
+    {
+      "relativePath": "dxvk-kosmickrisp/d3d9.dll",
+      "sizeBytes": 20064716,
+      "sha256": "2a8f5f76a0332665623c96bef0669f5a8ca2de55297f76cf0fcb00951f1ddfab"
+    },
+    {
+      "relativePath": "libSiliconPatch/vanilla/libSiliconPatch.dll",
+      "sizeBytes": 373248,
+      "sha256": "1ec2b165160b43249f5c1376eaf79f877f9ca11cc9854f1b830ae4dc20248592"
+    }
+  ]
+}
