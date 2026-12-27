@@ -101,6 +101,7 @@ final class TroubleshootingServiceTests: XCTestCase {
         )
 
         XCTAssertTrue(result.full.contains("  WoW.exe"))
+        XCTAssertTrue(result.full.contains("Detected Client Build: Unknown client build"))
         XCTAssertTrue(result.full.contains("dlls.txt content:\nexample.dll"))
         XCTAssertTrue(result.full.contains("Config.wtf (WTF):\nSET gxApi metal"))
         XCTAssertTrue(result.full.contains("File: Error.txt"))

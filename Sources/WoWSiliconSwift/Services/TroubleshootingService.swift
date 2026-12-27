@@ -345,6 +345,11 @@ enum TroubleshootingService {
             baseLog += "Profile Type: \(version.profileKind.rawValue)\n"
             if version.isWorldOfWarcraft {
                 baseLog += "WoW Version: \(version.wowVersion)\n"
+                if let executableURL = version.gameExecutableURL,
+                   FileManager.default.fileExists(atPath: executableURL.path) {
+                    let build = TurtleClientFingerprint.identify(executableURL: executableURL)
+                    baseLog += "Detected Client Build: \(build.displayName)\n"
+                }
             }
             baseLog += "Game Path: \(version.gamePath)\n"
             baseLog += "Executable: \(version.executableName)\n"
@@ -405,6 +410,8 @@ enum TroubleshootingService {
         if let runtimeURL = BundledWineRuntime.rootURL() {
             baseLog += "Path: \(runtimeURL.path)\n"
             baseLog += "Wine executable: \(BundledWineRuntime.wineExecutableURL() == nil ? "Missing" : "Found")\n"
+            let provenance = BundledWineRuntime.validateProvenance(rootURL: runtimeURL)
+            baseLog += "Runtime provenance: \(provenance.isValid ? "Valid" : "Issues: " + provenance.issues.joined(separator: "; "))\n"
 
             let lockURL = runtimeURL
                 .appendingPathComponent("share", isDirectory: true)
