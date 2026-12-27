@@ -2,6 +2,33 @@ import XCTest
 @testable import WoWSiliconSwift
 
 final class PatchServiceTests: XCTestCase {
+    func testFEXListPreservesUnrelatedBytesAndNeverAddsRosetta() throws {
+        let folder = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let list = folder.appendingPathComponent("dlls.txt")
+        let original = Data([35, 32, 233, 13, 10]) + Data("other.dll\r\n\r\n".utf8)
+        try original.write(to: list)
+        try PatchService.updateFEXList(in: folder, enabled: true)
+        try PatchService.updateFEXList(in: folder, enabled: true)
+        XCTAssertEqual(try Data(contentsOf: list), original + Data("mods/libSiliconPatch.dll\r\n".utf8))
+        try PatchService.updateFEXList(in: folder, enabled: false)
+        XCTAssertEqual(try Data(contentsOf: list), original)
+    }
+
+    func testFEXGuardRefusesActiveLegacyDLLsWithoutEditing() throws {
+        let folder = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let list = folder.appendingPathComponent("dlls.txt")
+        for entry in ["mods\\WineRosetta.dll # legacy", "VanillaHelpers.dll"] {
+            let data = Data("ok.dll\r\n\(entry)\r\n".utf8)
+            try data.write(to: list)
+            XCTAssertThrowsError(try PatchService.checkFEXLoader(in: folder))
+            XCTAssertEqual(try Data(contentsOf: list), data)
+        }
+        try Data("# mods/winerosetta.dll\r\nok.dll\r\n".utf8).write(to: list)
+        XCTAssertNoThrow(try PatchService.checkFEXLoader(in: folder))
+    }
+
     func testWoWStatusDoesNotExposeMissingPatchArtifacts() throws {
         let gameDirectory = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: gameDirectory) }

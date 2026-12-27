@@ -162,6 +162,14 @@ jobs:
             test -d "$app/Contents/Resources/Wine"
             rm -rf "$PWD/.wine-runtime"
             cp -R "$app/Contents/Resources/Wine" "$PWD/.wine-runtime"
+            # Use only matching 1.12.1 resources from the same verified ZIP.
+            src="$app/Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Contents/Resources/Patching"
+            dst="$PWD/Sources/WoWSiliconSwift/Resources/Patching"
+            mkdir -p "$dst/DllLoader"
+            for item in DllLoader/libDllLdr.dll dxvk-kosmickrisp/d3d9.dll libSiliconPatch/vanilla/libSiliconPatch.dll; do
+              test -s "$src/$item"
+              cp "$src/$item" "$dst/$item"
+            done
             echo "Restored Preview3.3.0 ARM64/FEX runtime (r18, mtld3d v0.13.0, FEX e9c1034)."
           else
             tools/wine-runtime/restore.sh --repository WoWSilicon/WoWSilicon --runtime "$PWD/.wine-runtime"
@@ -227,6 +235,10 @@ jobs:
             test "$(basename "$app_path")" = "Tortoise WoW.app"
             test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")" = "26.5"
             test -f "$app_path/Contents/Resources/Wine/share/wowsilicon/arm64-runtime-lock.json"
+            patches="$app_path/Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Contents/Resources/Patching"
+            for item in DllLoader/libDllLdr.dll dxvk-kosmickrisp/d3d9.dll libSiliconPatch/vanilla/libSiliconPatch.dll; do
+              cmp "$PWD/Sources/WoWSiliconSwift/Resources/Patching/$item" "$patches/$item"
+            done
           fi
           test -f "$app_path/Contents/Resources/Audio/wowsilicon-audio.exe"
           echo "DMG verification passed: $(basename "$dmg_path")"

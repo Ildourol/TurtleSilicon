@@ -28,7 +28,7 @@
 
 ## Next Step
 
-Verify the latest manual build and tests before M4 end testing. Only the Preview runtime is extracted from the upstream app. Matching Preview patch resources and in-game operation remain unverified.
+Verify the latest manual build and tests before M4 end testing. The Preview workflow also stages the matching DllLoader, KosmicKrisp and vanilla libSiliconPatch resources from the verified ZIP. The FEX guard refuses active Rosetta and VanillaHelpers entries. End-to-end launch and patch behavior remain unverified.
 
 ## Inspected References
 

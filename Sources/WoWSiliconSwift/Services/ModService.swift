@@ -69,8 +69,7 @@ enum ModServiceError: LocalizedError {
 
 enum ModService {
     private static func getRequiredMods(for version: GameVersion) -> Set<String> {
-        let mods: Set<String> = ["winerosetta.dll"]
-        return mods
+        BundledWineRuntime.usesFEX() ? [] : ["winerosetta.dll"]
     }
 
     static func scanMods(version: GameVersion, supportsDLL: Bool) throws -> [ModInfo] {

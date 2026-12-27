@@ -97,11 +97,13 @@ enum PatchingStatusChecker {
 
         if version.usesRosettaPatching {
             var requiredFiles = [
-                gamePath.appendingPathComponent("mods/winerosetta.dll"),
                 gamePath.appendingPathComponent("d3d9.dll"),
                 gamePath.appendingPathComponent("mtld3d.conf"),
             ]
 
+            if !BundledWineRuntime.usesFEX() {
+                requiredFiles.append(gamePath.appendingPathComponent(dllsEntry))
+            }
             if version.supportsDLLLoading {
                 requiredFiles.append(gamePath.appendingPathComponent("libDllLdr.dll"))
                 requiredFiles.append(gamePath.appendingPathComponent("DivxDecoder.dll.bak"))
@@ -120,7 +122,7 @@ enum PatchingStatusChecker {
                 )
             }
 
-            if !dllRegistered(in: gamePath.appendingPathComponent("dlls.txt"), entry: dllsEntry) {
+            if !BundledWineRuntime.usesFEX() && !dllRegistered(in: gamePath.appendingPathComponent("dlls.txt"), entry: dllsEntry) {
                 return PatchStatusDescriptor(
                     applied: false,
                     text: "dlls.txt missing \(dllsEntry)",
@@ -230,7 +232,7 @@ enum PatchingStatusChecker {
                     relativePath: "libDllLdr.dll",
                     resourceName: "libDllLdr",
                     resourceExtension: "dll",
-                    resourceSubdirectory: "Patching/winerosetta",
+                    resourceSubdirectory: PatchService.loaderDirectory,
                     displayName: "libDllLdr.dll"
                 )
             )
@@ -248,7 +250,7 @@ enum PatchingStatusChecker {
             )
         }
 
-        return expectations
+        return expectations.filter { $0.relativePath != dllsEntry || !BundledWineRuntime.usesFEX() }
     }
 
     private static func fileChecksum(at url: URL) -> String? {

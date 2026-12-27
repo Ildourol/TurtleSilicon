@@ -83,7 +83,7 @@ enum LoaderDiagnostics {
         var entries: [LoaderDiagnosticEntry] = []
         var vanillaHelpersListed = false
 
-        for rawLine in text.components(separatedBy: "\n") {
+        for rawLine in text.split(whereSeparator: \.isNewline).map(String.init) {
             let line = rawLine.utf8.last == 0x0D ? String(rawLine.dropLast()) : rawLine
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { continue }

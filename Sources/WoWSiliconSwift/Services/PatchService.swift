@@ -28,6 +28,28 @@ enum PatchServiceError: LocalizedError {
 }
 
 enum PatchService {
+    static var loaderDirectory: String {
+        BundledWineRuntime.usesFEX() ? "Patching/DllLoader" : "Patching/winerosetta"
+    }
+
+    static func checkFEXLoader(in gameURL: URL) throws {
+        let list = gameURL.appendingPathComponent("dlls.txt")
+        if (try? FileManager.default.destinationOfSymbolicLink(atPath: list.path)) != nil {
+            throw PatchServiceError.fileOperationFailed("Refusing to use a linked dlls.txt for FEX.")
+        }
+        if FileManager.default.fileExists(atPath: list.path) {
+            let info = try list.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard info.isRegularFile == true, info.isSymbolicLink == false,
+                  FileManager.default.isReadableFile(atPath: list.path) else {
+                throw PatchServiceError.fileOperationFailed("Use a readable, regular dlls.txt for FEX.")
+            }
+        }
+        let report = LoaderDiagnostics.inspect(gameURL: gameURL, isARM64FEX: true)
+        if report.entries.contains(where: { $0.isFEXBlocker || ($0.normalizedPath as NSString).lastPathComponent == "winerosetta.dll" }) {
+            throw PatchServiceError.fileOperationFailed("Disable winerosetta.dll and VanillaHelpers.dll in the isolated client's dlls.txt before using FEX.")
+        }
+    }
+
     static func applyGamePatch(for version: GameVersion) throws {
         guard !version.profileKind.isUnknown else {
             throw PatchServiceError.fileOperationFailed("This profile uses an unsupported type (\(version.profileKind.rawValue)) and cannot be patched.")
@@ -47,10 +69,14 @@ enum PatchService {
             throw PatchServiceError.gameClientNotDetected
         }
 
+        let fex = BundledWineRuntime.usesFEX()
+        if fex { try checkFEXLoader(in: gameURL) }
         let modsURL = gameURL.appendingPathComponent("mods", isDirectory: true)
         try FileManager.default.createDirectory(at: modsURL, withIntermediateDirectories: true)
 
-        try copyResource(named: "winerosetta", extension: "dll", subdirectory: "Patching/winerosetta", to: modsURL.appendingPathComponent("winerosetta.dll"))
+        if !fex {
+            try copyResource(named: "winerosetta", extension: "dll", subdirectory: "Patching/winerosetta", to: modsURL.appendingPathComponent("winerosetta.dll"))
+        }
         try installD3D9DLL(for: version)
         guard let mtld3dConfigurationURL = BundledWineRuntime.mtld3dConfigurationURL() else {
             throw PatchServiceError.resourceMissing("mtld3d.conf")
@@ -67,7 +93,7 @@ enum PatchService {
         try removeIfExists(modsURL.appendingPathComponent("libDllLdr.dll"))
 
         if version.usesRosettaPatching && version.supportsDLLLoading {
-            try copyResource(named: "libDllLdr", extension: "dll", subdirectory: "Patching/winerosetta", to: gameURL.appendingPathComponent("libDllLdr.dll"))
+            try copyResource(named: "libDllLdr", extension: "dll", subdirectory: loaderDirectory, to: gameURL.appendingPathComponent("libDllLdr.dll"))
         } else {
             try removeIfExists(gameURL.appendingPathComponent("libDllLdr.dll"))
         }
@@ -84,10 +110,15 @@ enum PatchService {
             try copyItem(from: vanillaTweaksURL, to: destination)
         }
 
-        try removeIfExists(gameURL.appendingPathComponent("rosettax87", isDirectory: true))
+        if !fex { try removeIfExists(gameURL.appendingPathComponent("rosettax87", isDirectory: true)) }
 
-        try normalizeRootDllMods(in: gameURL)
-        try updateDllsTxt(in: gameURL, enableLibSiliconPatch: version.settings.enableLibSiliconPatch && version.libSiliconPatchSubdirectory != nil)
+        let siliconPatch = version.settings.enableLibSiliconPatch && version.libSiliconPatchSubdirectory != nil
+        if fex {
+            try updateFEXList(in: gameURL, enabled: siliconPatch)
+        } else {
+            try normalizeRootDllMods(in: gameURL)
+            try updateDllsTxt(in: gameURL, enableLibSiliconPatch: siliconPatch)
+        }
 
         if version.usesRosettaPatching && version.supportsDLLLoading {
             try patchDivxDecoder(gameURL: gameURL, customVariables: version.settings.environmentVariables)
@@ -433,9 +464,45 @@ enum PatchService {
         }
     }
 
+    // Leave all unrelated loader lines, comments, ordering and non-UTF8 bytes intact.
+    static func updateFEXList(in game: URL, enabled: Bool) throws {
+        let url = game.appendingPathComponent("dlls.txt")
+        try checkFEXLoader(in: game)
+        var data = Data()
+        if FileManager.default.fileExists(atPath: url.path) {
+            data = try Data(contentsOf: url)
+        }
+        let bom = Data([0xef, 0xbb, 0xbf])
+        let prefix = data.starts(with: bom) ? bom : Data()
+        var output = prefix
+        let body = data.dropFirst(prefix.count)
+        var found = false
+        var start = body.startIndex
+        while start < body.endIndex {
+            let end = body[start...].firstIndex(of: 10).map { $0 + 1 } ?? body.endIndex
+            let line = body[start..<end]
+            let name = String(decoding: line.prefix { $0 != 35 }, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                .replacingOccurrences(of: "\\", with: "/")
+            let managed = name == "mods/libsiliconpatch.dll" || name == "libsiliconpatch.dll"
+            if !managed || enabled { output.append(contentsOf: line) }
+            found = found || managed
+            start = end
+        }
+        if enabled && !found {
+            let newline = data.range(of: Data([13, 10])) == nil ? "\n" : "\r\n"
+            if !body.isEmpty && output.last != 10 { output.append(contentsOf: newline.utf8) }
+            output.append(contentsOf: ("mods/libSiliconPatch.dll" + newline).utf8)
+        }
+        if output != data { try output.write(to: url, options: .atomic) }
+    }
+
     private static func updateDllsTxt(in gameDirectory: URL, enableLibSiliconPatch: Bool) throws {
         let dllsURL = gameDirectory.appendingPathComponent("dlls.txt")
-        var content = (try? String(contentsOf: dllsURL)) ?? ""
+        var content = ""
+        if FileManager.default.fileExists(atPath: dllsURL.path) {
+            content = try String(contentsOf: dllsURL, encoding: .utf8)
+        }
 
         func ensureEntry(_ entry: String) {
             let lines = content
