@@ -68,6 +68,37 @@ enum ModServiceError: LocalizedError {
 }
 
 enum ModService {
+    static func activationBlock(_ name: String, fex: Bool) -> String? {
+        guard fex else { return nil }
+        switch name.lowercased() {
+        case "vanillahelpers.dll": return "VanillaHelpers is blocked under FEX pending Turtle client verification."
+        case "winerosetta.dll": return "WineRosetta requires the Rosetta runtime."
+        default: return nil
+        }
+    }
+
+    static func loaderSummary(in root: URL, fex: Bool) -> [String] {
+        let report = LoaderDiagnostics.inspect(gameURL: root, isARM64FEX: fex)
+        var lines = report.entries.enumerated().map { index, entry in
+            var flags: [String] = []
+            if entry.isUnsafePath { flags.append("unsafe path") }
+            else if !entry.fileExists { flags.append("missing") }
+            if entry.isDuplicate { flags.append("duplicate") }
+            let name = (entry.normalizedPath as NSString).lastPathComponent
+            if activationBlock(name, fex: fex) != nil { flags.append("blocked on FEX") }
+            if flags.isEmpty { flags.append("present") }
+            return "\(index + 1). \(entry.normalizedPath) - \(flags.joined(separator: ", "))"
+        }
+        if lines.isEmpty { lines.append("No active DLL entries found.") }
+        lines += LoaderDiagnostics.companionSummary(in: root)
+        lines += report.warnings
+        let active = Set(report.entries.map { ($0.normalizedPath as NSString).lastPathComponent })
+        if active.contains("tortoisecamera.dll") && active.contains("unitxp_sp3.dll") {
+            lines.append("Camera and UnitXP are both listed. Review respect_unitxp_offsets to avoid duplicate camera offsets.")
+        }
+        return lines
+    }
+
     private static func getRequiredMods(for version: GameVersion) -> Set<String> {
         BundledWineRuntime.usesFEX() ? [] : ["winerosetta.dll"]
     }
@@ -124,6 +155,15 @@ enum ModService {
 
         let requiredMods = getRequiredMods(for: version)
         let name = sourceURL.lastPathComponent
+        if let reason = activationBlock(name, fex: BundledWineRuntime.usesFEX()) {
+            throw ModServiceError.copyFailed(reason)
+        }
+        if name.caseInsensitiveCompare("VanillaHelpers.dll") == .orderedSame {
+            throw ModServiceError.copyFailed("VanillaHelpers must be installed separately in the client root. It is never enabled automatically.")
+        }
+        if name.caseInsensitiveCompare("TortoiseCamera.dll") == .orderedSame {
+            throw ModServiceError.copyFailed("Keep TortoiseCamera.dll and TortoiseCamera.ini together beside WoW.exe. Single-file import is unavailable.")
+        }
         guard !requiredMods.contains(name.lowercased()) else {
             throw ModServiceError.protectedMod(name)
         }
@@ -166,6 +206,9 @@ enum ModService {
         var enabledMods = enabledModSet(gamePath: version.gamePath, requiredMods: requiredMods)
 
         if enabled {
+            if let reason = activationBlock(mod.name, fex: BundledWineRuntime.usesFEX()) {
+                throw ModServiceError.writeFailed(reason)
+            }
             enabledMods.insert(normalizedDllEntry("mods/" + mod.name))
         } else {
             enabledMods.remove(normalizedDllEntry("mods/" + mod.name))

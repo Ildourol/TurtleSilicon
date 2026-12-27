@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ModManagerView: View {
     @ObservedObject var viewModel: ModManagerViewModel
     let onClose: () -> Void
+    @State private var showLoader = false
     @State private var modPendingDeletion: ModInfo?
 
     var body: some View {
@@ -44,12 +45,25 @@ struct ModManagerView: View {
                 Button("Close", action: onClose)
             }
 
+            Picker("DLL manager", selection: $showLoader) {
+                Text("Installed mods").tag(false)
+                Text("DLL load order").tag(true)
+            }
+            .pickerStyle(.segmented)
             Divider()
 
             if case .loading = viewModel.status {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if case .error(let message) = viewModel.status {
                 Text(message).foregroundColor(.red).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if showLoader {
+                VStack(alignment: .leading) {
+                    Text(viewModel.usesFEX ? "FEX - dlls.txt" : "Rosetta - dlls.txt").font(.headline)
+                    Text("Listed order only. A present file may still fail to load.").font(.caption)
+                    List(viewModel.loaderLines.indices, id: \.self) { index in
+                        Text(viewModel.loaderLines[index]).textSelection(.enabled)
+                    }
+                }
             } else {
                 List(viewModel.mods) { mod in
                     VStack(alignment: .leading, spacing: 4) {
@@ -60,6 +74,10 @@ struct ModManagerView: View {
                                 Text("Enabled").font(.caption2).padding(4).background(Color.green.opacity(0.2)).cornerRadius(4)
                             }
                         }
+                        let block = ModService.activationBlock(mod.name, fex: viewModel.usesFEX)
+                        if let block {
+                            Text(block).font(.caption).foregroundStyle(.orange)
+                        }
                         Text(mod.description).font(.caption).foregroundStyle(.secondary)
                         HStack(spacing: 12) {
                             Toggle("Enabled", isOn: Binding(
@@ -67,7 +85,7 @@ struct ModManagerView: View {
                                 set: { value in viewModel.toggle(mod: mod, enabled: value) }
                             ))
                             .toggleStyle(.switch)
-                            .disabled(mod.required || viewModel.isPerformingAction)
+                            .disabled(mod.required || viewModel.isPerformingAction || (!mod.enabled && block != nil))
 
                             Spacer()
                             Button(role: .destructive) {

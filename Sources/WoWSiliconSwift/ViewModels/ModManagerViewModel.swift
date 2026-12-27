@@ -12,6 +12,9 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
         case error(String)
     }
 
+    @Published private(set) var loaderLines: [String] = []
+    let usesFEX = BundledWineRuntime.usesFEX()
+
     @Published var mods: [ModInfo] = []
     @Published var status: Status = .idle
     @Published var alert: ManagerAlert?
@@ -43,12 +46,16 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
     }
 
     func refresh() {
-        status = .loading("Scanning mods…")
+        status = .loading("Scanning modsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦")
         Task.detached { [weak self] in
             guard let self else { return }
             do {
                 let mods = try ModService.scanMods(version: self.version, supportsDLL: self.supportsDLL)
+                let lines = self.version.gameDirectoryURL.map {
+                    ModService.loaderSummary(in: $0, fex: self.usesFEX)
+                } ?? []
                 Task { @MainActor in
+                    self.loaderLines = lines
                     self.mods = mods
                     self.status = .ready
                 }
@@ -73,6 +80,7 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
                         self.mods[index] = updated
                     }
                     self.isPerformingAction = false
+                    self.refresh()
                 }
             } catch {
                 Task { @MainActor in
@@ -86,16 +94,14 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
     func install(from sourceURL: URL) {
         guard !isPerformingAction else { return }
         isPerformingAction = true
-        status = .loading("Installing mod…")
+        status = .loading("Installing modÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦")
         Task.detached { [weak self] in
             guard let self else { return }
             do {
                 _ = try ModService.installMod(from: sourceURL, version: self.version, supportsDLL: self.supportsDLL)
-                let mods = try ModService.scanMods(version: self.version, supportsDLL: self.supportsDLL)
                 Task { @MainActor in
-                    self.mods = mods
-                    self.status = .ready
                     self.isPerformingAction = false
+                    self.refresh()
                 }
             } catch {
                 Task { @MainActor in
@@ -117,6 +123,7 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
                 Task { @MainActor in
                     self.mods.removeAll { $0 == mod }
                     self.isPerformingAction = false
+                    self.refresh()
                 }
             } catch {
                 Task { @MainActor in
