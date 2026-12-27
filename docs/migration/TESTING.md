@@ -157,7 +157,7 @@ For hardware, thermal, battery and soak procedures, use [PERFORMANCE.md](PERFORM
 | Stage 5 — atmosphere/MSAA | Authentic `depth:`/`water:` logs, Metal Validation, INTZ/D24S8/sample-zero/discard/stencil tests on real Apple GPU, performance impact vs stable baseline ([GRAPHICS.md](GRAPHICS.md)) | Linux cross-builds or unverified external binaries treated as hardware proof |
 | Release | Clean-machine smoke test, checksums, signing/notarization/stapling verification, license/notice audit, prior-release update and rollback, macOS test run and hardware evidence ([RELEASE.md](RELEASE.md)) | Green build alone; untested update feed; unapproved release actions |
 
-Record exact commands, exit codes, platform and skipped checks in the task/handoff (see [templates/handoff.md](templates/handoff.md) and [templates/PR-review.md](templates/PR-review.md)).
+Record exact commands, exit codes, platform and skipped checks in the task/handoff (see [templates/handoff.md](templates/handoff.md) and [templates/pr-review.md](templates/pr-review.md)).
 
 ## Skipped-Test Policy
 
