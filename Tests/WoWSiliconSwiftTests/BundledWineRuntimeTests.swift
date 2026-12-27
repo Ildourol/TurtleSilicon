@@ -212,4 +212,42 @@ final class BundledWineRuntimeTests: XCTestCase {
             configuration
         )
     }
+
+    func testValidateProvenanceAcceptsCompleteRuntimeLayout() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TortoiseRuntimeProv-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("lib"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("share/wowsilicon"), withIntermediateDirectories: true)
+
+        for name in ["wine", "wineserver"] {
+            let exe = root.appendingPathComponent("bin/\(name)")
+            try Data("#!/bin/sh\n".utf8).write(to: exe)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
+        }
+        try Data("# mtld3d\n".utf8).write(to: root.appendingPathComponent("lib/mtld3d.conf"))
+        try Data(#"{"runtimeRevision":"r17","wine":{"version":"11.13"},"mtld3d":{"version":"v0.7.0"}}"#.utf8)
+            .write(to: root.appendingPathComponent("share/wowsilicon/runtime-lock.json"))
+
+        let report = BundledWineRuntime.validateProvenance(rootURL: root)
+        XCTAssertTrue(report.isValid, report.issues.joined(separator: "; "))
+        XCTAssertEqual(report.runtimeRevision, "r17")
+        XCTAssertEqual(report.wineVersion, "11.13")
+        XCTAssertEqual(report.mtld3dVersion, "v0.7.0")
+    }
+
+    func testValidateProvenanceFailsClosedOnMissingLockOrExecutables() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TortoiseRuntimeProvFail-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+
+        let report = BundledWineRuntime.validateProvenance(rootURL: root)
+        XCTAssertFalse(report.isValid)
+        XCTAssertTrue(report.issues.contains(where: { $0.contains("bin/wine") }))
+        XCTAssertTrue(report.issues.contains(where: { $0.contains("bin/wineserver") }))
+        XCTAssertTrue(report.issues.contains(where: { $0.contains("mtld3d.conf") }))
+        XCTAssertTrue(report.issues.contains(where: { $0.contains("runtime-lock.json") }))
+    }
 }

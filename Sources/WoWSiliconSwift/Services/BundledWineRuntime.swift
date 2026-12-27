@@ -176,4 +176,84 @@ enum BundledWineRuntime {
         }
         return configurationURL
     }
+
+    struct RuntimeProvenanceReport: Equatable, Sendable {
+        let runtimeRevision: String?
+        let wineVersion: String?
+        let mtld3dVersion: String?
+        let issues: [String]
+
+        var isValid: Bool { issues.isEmpty }
+    }
+
+    /// Read-only, fail-closed integrity check for a bundled Wine runtime directory (TS-04).
+    /// Verifies executable entry points, `mtld3d.conf`, and `runtime-lock.json` metadata
+    /// without executing binaries or modifying the runtime.
+    static func validateProvenance(
+        rootURL: URL,
+        fileManager: FileManager = .default
+    ) -> RuntimeProvenanceReport {
+        var issues: [String] = []
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: rootURL.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            return RuntimeProvenanceReport(
+                runtimeRevision: nil,
+                wineVersion: nil,
+                mtld3dVersion: nil,
+                issues: ["Runtime directory missing at \(rootURL.path)."]
+            )
+        }
+
+        let wineURL = rootURL.appendingPathComponent("bin/wine", isDirectory: false)
+        if !fileManager.isExecutableFile(atPath: wineURL.path) {
+            issues.append("Missing or non-executable bin/wine.")
+        }
+
+        let wineserverURL = rootURL.appendingPathComponent("bin/wineserver", isDirectory: false)
+        if !fileManager.isExecutableFile(atPath: wineserverURL.path) {
+            issues.append("Missing or non-executable bin/wineserver.")
+        }
+
+        let mtld3dConfigURL = rootURL.appendingPathComponent("lib/mtld3d.conf", isDirectory: false)
+        var isConfigDir: ObjCBool = false
+        if !fileManager.fileExists(atPath: mtld3dConfigURL.path, isDirectory: &isConfigDir) || isConfigDir.boolValue {
+            issues.append("Missing lib/mtld3d.conf.")
+        }
+
+        let lockURL = rootURL.appendingPathComponent("share/wowsilicon/runtime-lock.json", isDirectory: false)
+        guard let lockData = try? Data(contentsOf: lockURL),
+              let lock = try? JSONSerialization.jsonObject(with: lockData) as? [String: Any] else {
+            issues.append("Missing or unreadable share/wowsilicon/runtime-lock.json.")
+            return RuntimeProvenanceReport(
+                runtimeRevision: nil,
+                wineVersion: nil,
+                mtld3dVersion: nil,
+                issues: issues
+            )
+        }
+
+        let revision = (lock["runtimeRevision"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let wineVersion = ((lock["wine"] as? [String: Any])?["version"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let mtld3dVersion = ((lock["mtld3d"] as? [String: Any])?["version"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if revision?.isEmpty != false {
+            issues.append("runtime-lock.json missing runtimeRevision.")
+        }
+        if wineVersion?.isEmpty != false {
+            issues.append("runtime-lock.json missing wine.version.")
+        }
+        if mtld3dVersion?.isEmpty != false {
+            issues.append("runtime-lock.json missing mtld3d.version.")
+        }
+
+        return RuntimeProvenanceReport(
+            runtimeRevision: revision,
+            wineVersion: wineVersion,
+            mtld3dVersion: mtld3dVersion,
+            issues: issues
+        )
+    }
 }
