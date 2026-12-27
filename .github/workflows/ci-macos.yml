@@ -104,7 +104,7 @@ jobs:
     name: Swift Build & Test (${{ inputs.runner || 'macos-26' }})
     needs: docs-and-static
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -133,17 +133,8 @@ jobs:
       - name: Run unit tests
         run: swift test
 
-  unsigned-test-dmg:
-    name: Build Unsigned Test DMG (No Publish)
-    needs: swift-build-and-test
-    if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
-    runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 45
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
       - name: Ensure mingw-w64 cross-compiler for Wine audio helper
+        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
         run: |
           if ! command -v i686-w64-mingw32-gcc >/dev/null 2>&1; then
             brew install mingw-w64
@@ -151,6 +142,7 @@ jobs:
           i686-w64-mingw32-gcc --version | head -n 1
 
       - name: Restore pinned Wine runtime (SHA-256 verified)
+        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
         env:
           RUNTIME_CHANNEL: ${{ inputs.runtime_channel || 'preview-3.3.0-fex' }}
         run: |
@@ -176,6 +168,7 @@ jobs:
           fi
 
       - name: Build ad-hoc signed test DMG (unnotarized)
+        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
         env:
           CODESIGN_IDENTITY: "-"
           RUNTIME_CHANNEL: ${{ inputs.runtime_channel || 'preview-3.3.0-fex' }}
@@ -200,7 +193,7 @@ jobs:
             xattr -cr .build/WoWSilicon.app
             codesign --force --deep --sign "-" .build/WoWSilicon.app
             rm -rf .build/dmg-staging && mkdir -p .build/dmg-staging .build/release-archives
-            cp -R .build/WoWSilicon.app .build/dmg-staging/
+            cp -R .build/WoWSilicon.app ".build/dmg-staging/Tortoise WoW.app"
             ln -s /Applications .build/dmg-staging/Applications
             rm -f .build/release-archives/TortoiseWoW-Preview3.3.0-FEX-test.dmg
             hdiutil create -volname "Tortoise WoW" -fs HFS+ -format UDZO -srcfolder .build/dmg-staging .build/release-archives/TortoiseWoW-Preview3.3.0-FEX-test.dmg >/dev/null
@@ -209,11 +202,12 @@ jobs:
           fi
 
       - name: Verify DMG contents, identity, and SHA-256
+        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
         run: |
           set -euo pipefail
           dmg_path="$(ls -1 .build/release-archives/*.dmg | head -n 1)"
           test -f "$dmg_path"
-          shasum -a 256 "$dmg_path" | tee "$dmg_path.sha256"
+          (cd "$(dirname "$dmg_path")" && shasum -a 256 "$(basename "$dmg_path")") | tee "$dmg_path.sha256"
 
           mount_dir="$(mktemp -d "${TMPDIR:-/tmp}/tortoise-dmg-check.XXXXXX")"
           trap 'hdiutil detach "$mount_dir" -quiet || true; rm -rf "$mount_dir"' EXIT
@@ -226,11 +220,19 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" | grep -Fx 'com.tortoisesilicon.mod'
           test "$(/usr/libexec/PlistBuddy -c 'Print :SUEnableAutomaticChecks' "$plist")" = "false"
           test -z "$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$plist")"
-          test -d "$app_path/Contents/Resources/Wine"
+          lipo "$app_path/Contents/MacOS/WoWSilicon" -verify_arch arm64
+          test -x "$app_path/Contents/Resources/Wine/bin/wine"
+          test -x "$app_path/Contents/Resources/Wine/bin/wineserver"
+          if [ "${{ inputs.runtime_channel }}" = "preview-3.3.0-fex" ]; then
+            test "$(basename "$app_path")" = "Tortoise WoW.app"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")" = "26.5"
+            test -f "$app_path/Contents/Resources/Wine/share/wowsilicon/arm64-runtime-lock.json"
+          fi
           test -f "$app_path/Contents/Resources/Audio/wowsilicon-audio.exe"
           echo "DMG verification passed: $(basename "$dmg_path")"
 
       - name: Upload unsigned test DMG artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true
         uses: actions/upload-artifact@v4
         with:
           name: TortoiseWoW-unsigned-test-dmg-${{ inputs.runtime_channel || 'preview-3.3.0-fex' }}-${{ inputs.runner || 'macos-26' }}
