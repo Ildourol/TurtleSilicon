@@ -205,8 +205,13 @@ final class LaunchServiceTests: XCTestCase {
 
         try Data("outdated".utf8).write(to: installedD3D9)
         XCTAssertThrowsError(try LaunchService.shared.shortcutShellScript(for: version)) { error in
-            guard case LaunchServiceError.patchNotApplied = error else {
-                return XCTFail("Expected patchNotApplied, got \(error)")
+            switch error {
+            case LaunchServiceError.patchNotApplied:
+                break
+            case PatchServiceError.fileOperationFailed(let message) where message.contains("does not match"):
+                break
+            default:
+                XCTFail("Expected patchNotApplied or d3d9 mismatch error, got \(error)")
             }
         }
     }

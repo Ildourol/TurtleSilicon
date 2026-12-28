@@ -51,8 +51,9 @@ final class RuntimeRegistryAndImportTests: XCTestCase {
         }
     }
 
-    func testRegistryRejectsIllegalTransition() {
+    func testRegistryRejectsIllegalTransition() throws {
         var registry = RuntimeRegistry.makeDefault()
+        try registry.recordTransition(id: StandardRuntime.rosetta.id, to: .available)
         XCTAssertThrowsError(try registry.recordTransition(id: StandardRuntime.rosetta.id, to: .active))
     }
 

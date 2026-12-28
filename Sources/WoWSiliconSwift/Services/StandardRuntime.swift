@@ -307,7 +307,11 @@ enum StandardRuntime {
             ),
         ],
         requiredPatchingFiles: [
-            FilePin(relativePath: "vanilla-tweaks/vanilla-tweaks.exe", sha256: "263126914eba9d921305173c0b512823611c71fb3d4a5d2c93a142a2bfcb7721"),
+            FilePin(
+                relativePath: "vanilla-tweaks/vanilla-tweaks.exe",
+                sha256: "263126914eba9d921305173c0b512823611c71fb3d4a5d2c93a142a2bfcb7721",
+                bytes: 5_920_384
+            ),
             FilePin(
                 relativePath: "d9vk/d3d9.dll",
                 sha256: "033cef34aafc409075c764684cd97751903f5850b4f8b9d9c09eb5b6e882045e",

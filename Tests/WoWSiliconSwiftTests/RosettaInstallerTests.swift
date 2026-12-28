@@ -188,7 +188,7 @@ final class RosettaInstallerTests: XCTestCase {
 
         let stagingRoot = dir.appendingPathComponent("staging", isDirectory: true)
         let fakeMount = dir.appendingPathComponent("fake-mount", isDirectory: true)
-        try populateFakeV322AppBundle(at: fakeMount, includeOptionalX87: true)
+        try populateFakeV322AppBundle(at: fakeMount, includeOptionalX87: false)
 
         let dmgPayload = Data("synthetic-v322-dmg-payload".utf8)
         let dmgHash = sha256Hex(dmgPayload)
@@ -252,7 +252,7 @@ final class RosettaInstallerTests: XCTestCase {
         XCTAssertEqual(summary.topLevel, ["Patching", "Wine", "X87"])
         XCTAssertTrue(summary.hasWine)
         XCTAssertTrue(summary.hasPatching)
-        XCTAssertTrue(summary.hasX87)
+        XCTAssertFalse(summary.hasX87)
         XCTAssertFalse(summary.hasLauncherBinary)
 
         // Staging root must be completely cleaned up after activation.

@@ -325,11 +325,13 @@ final class WowTurboServiceTests: XCTestCase {
         try makeSyntheticPE32DLL(payload: "root-only").write(to: gameDir.appendingPathComponent("wow_turbo.dll"))
         XCTAssertThrowsError(try WowTurboService.enable(in: gameDir, executableURL: exeURL, profiles: [verified], backupBase: backupBase))
 
-        // Unrecognized SHA in mods/wow_turbo.dll with no backup record rejected.
+        // After commit 35bb594 (all DLLs unblocked), an installed mods/wow_turbo.dll can be enabled directly.
         let modsDir = gameDir.appendingPathComponent("mods", isDirectory: true)
         try FileManager.default.createDirectory(at: modsDir, withIntermediateDirectories: true)
         try makeSyntheticPE32DLL(payload: "unknown").write(to: modsDir.appendingPathComponent("wow_turbo.dll"))
-        XCTAssertThrowsError(try WowTurboService.enable(in: gameDir, executableURL: exeURL, profiles: [verified], backupBase: backupBase))
+        XCTAssertNoThrow(try WowTurboService.enable(in: gameDir, executableURL: exeURL, profiles: [verified], backupBase: backupBase))
+        let dllsText = try String(contentsOf: gameDir.appendingPathComponent("dlls.txt"), encoding: .utf8)
+        XCTAssertTrue(dllsText.contains("mods/wow_turbo.dll"))
     }
 
     func testRollbackRejectsSwappedClientAndLexaraNameRecognized() throws {
