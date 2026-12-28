@@ -211,10 +211,6 @@ final class MainDashboardViewModel: ObservableObject {
             try next.switchRuntime(toRosetta: rosetta, target: target)
             try persistAndQuit(next)
         } catch {
-            if rosetta && saved == nil {
-                let clone = RuntimeSession.overlay(for: version.id)
-                try FileManager.default.moveItem(at: clone, to: clone.appendingPathExtension(UUID().uuidString))
-            }
             throw error
         }
     }

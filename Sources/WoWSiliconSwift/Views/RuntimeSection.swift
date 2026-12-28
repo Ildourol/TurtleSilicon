@@ -191,7 +191,7 @@ struct RuntimeSection: View {
             case .installAppleRosetta:
                 Text("Review Apple's softwareupdate prompt in Terminal, then re-check Apple Rosetta 2 availability.")
             case .switchProfile:
-                Text("Close every Wine app. First Rosetta use copies the selected client so changes stay isolated. Reopen Tortoise WoW after switching.")
+                Text("Close every Wine app. Both FEX and Rosetta use your selected game folder directly (no copy is created). Reopen Tortoise WoW after switching.")
             case .resetBottle, .restoreBottle:
                 Text("Only the active engine's Wine bottle changes. The previous bottle is preserved.")
             }

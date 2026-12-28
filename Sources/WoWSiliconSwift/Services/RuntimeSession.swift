@@ -261,11 +261,9 @@ enum RuntimeSession {
 
     static func validateClient(_ version: GameVersion) throws {
         guard standard, downloaded else { return }
-        guard let game = version.gameDirectoryURL,
-              game.standardizedFileURL.path == overlay(for: version.id).standardizedFileURL.path else {
-            throw fail("Rosetta requires its isolated client. Switch back to FEX to change the source.")
+        guard version.gameDirectoryURL != nil else {
+            throw fail("Choose a valid game folder before launching with Rosetta.")
         }
-        try validateManaged(game)
         try validateManaged(bottle)
     }
 
@@ -290,60 +288,16 @@ enum RuntimeSession {
         if state.failed { throw fail("Could not inspect every client file.") }
     }
 
-    /// Keep a private APFS copy. FileManager can fall back to copying on other volumes.
+    /// Uses the user's selected game folder directly for both FEX and Rosetta (no 16 GB copy).
+    /// Wine bottles remain separate per engine under Application Support.
     static func prepareRosettaClient(from original: GameVersion) throws -> GameVersion {
-        let fm = FileManager.default
-        guard original.isWorldOfWarcraft, original.wowVersion == "1.12.1",
-              let src = original.gameDirectoryURL?.resolvingSymlinksInPath(),
-              let exe = original.gameExecutableURL, exe.lastPathComponent.lowercased() == "wow.exe",
-              TurtleClientFingerprint.identify(executableURL: exe) != .unknown else {
-            throw fail("Choose an original Turtle WoW 7272 or 7979 WoW.exe first.")
+        guard original.gameDirectoryURL != nil else {
+            throw fail("Choose a valid game folder before switching to Rosetta.")
         }
-        let target = overlay(for: original.id)
-        try validateManaged(target)
-        guard !target.path.hasPrefix(src.path + "/"), !fm.fileExists(atPath: target.path) else {
-            throw fail("The isolated client location is occupied. Preserve the existing client and review the profile.")
-        }
-        try rejectLinkedFiles(src)
-        let parent = target.deletingLastPathComponent()
-        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
-        let stage = parent.appendingPathComponent(UUID().uuidString)
-        defer { if fm.fileExists(atPath: stage.path) { try? fm.removeItem(at: stage) } }
-        try fm.copyItem(at: src, to: stage)
-        try rejectLinkedFiles(stage)
-        var clone = original
-        clone.gamePath = stage.appendingPathComponent(exe.lastPathComponent).path
-        clone.launcherExePath = ""
-        clone.wantsLauncher = false
-        clone.settings.graphicsSettings.vulkanDriver = .moltenVK
-        let saved = stage.appendingPathComponent(".original-" + UUID().uuidString)
-        try fm.createDirectory(at: saved, withIntermediateDirectories: false)
-        for name in ["WoW_tweaked.exe", "mtld3d.conf", "dxvk.conf", "WoW.dxvk-cache", "mtld3d_shaders.bin", "mtld3d-logs"] {
-            let item = stage.appendingPathComponent(name)
-            if fm.fileExists(atPath: item.path) { try fm.moveItem(at: item, to: saved.appendingPathComponent(name)) }
-        }
-        if let entries = try? fm.contentsOfDirectory(at: stage, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
-            for entry in entries where entry.pathExtension.lowercased() == "dxvk-cache" {
-                try fm.moveItem(at: entry, to: saved.appendingPathComponent(entry.lastPathComponent))
-            }
-        }
-        let list = stage.appendingPathComponent("dlls.txt")
-        if fm.fileExists(atPath: list.path) {
-            try fm.copyItem(at: list, to: saved.appendingPathComponent("dlls.txt"))
-        }
-        try PatchService.applyGamePatch(for: clone)
-        if clone.settings.enableVanillaTweaks { try VanillaTweaksService.applyTweaks(version: clone) }
-        try GraphicsRuntime.check(clone)
-        guard PatchingStatusChecker.evaluateGamePatch(for: clone).applied,
-              let sha = TurtleClientFingerprint.sha256Hex(of: exe),
-              sha == TurtleClientFingerprint.sha256Hex(of: URL(fileURLWithPath: clone.gamePath)) else {
-            throw fail("The isolated game patch did not verify. Original profile retained.")
-        }
-        try Data((StandardRuntime.rosetta.id + " " + sha).utf8).write(to: saved.appendingPathComponent("source.txt"))
-        try Task.checkCancellation()
-        try fm.moveItem(at: stage, to: target)
-        clone.gamePath = target.appendingPathComponent(exe.lastPathComponent).path
-        return clone
+        var target = original
+        target.launcherExePath = ""
+        target.wantsLauncher = false
+        return target
     }
 }
 
