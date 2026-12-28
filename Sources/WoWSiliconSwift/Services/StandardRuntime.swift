@@ -92,6 +92,9 @@ enum StandardRuntime {
     }
 
     struct RuntimeDescriptor: Codable, Equatable, Sendable {
+        static var fex: Self { StandardRuntime.fex }
+        static var rosetta: Self { StandardRuntime.rosetta }
+
         var upstreamCommit: String {
             engine == .fex ? "2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e" : "5276d92627f26334f6580270eabadf22361d3717"
         }

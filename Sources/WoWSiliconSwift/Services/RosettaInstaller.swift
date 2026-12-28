@@ -1470,7 +1470,7 @@ enum RosettaInstaller {
     private static func isExecutable(_ url: URL) -> Bool {
         var statBuf = stat()
         guard stat(url.path, &statBuf) == 0 else { return false }
-        return (Int32(statBuf.st_mode) & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0
+        return (statBuf.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0
     }
 
     private static func isHexDigit(_ byte: UInt8) -> Bool {
