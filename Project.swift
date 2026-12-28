@@ -16,7 +16,7 @@ let project = Project(
     settings: .settings(
         base: [
             "MARKETING_VERSION": "0.2.0",
-            "CURRENT_PROJECT_VERSION": "30204",
+            "CURRENT_PROJECT_VERSION": "30205",
             "SWIFT_VERSION": "6.0",
             "MACOSX_DEPLOYMENT_TARGET": "14.0",
             "DEVELOPMENT_TEAM": "",
