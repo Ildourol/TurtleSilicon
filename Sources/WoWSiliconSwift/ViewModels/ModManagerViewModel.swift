@@ -118,11 +118,11 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
         guard !isPerformingAction else { return }
         let versionCopy = version
         let fex = usesFEX
-        Task.detached { [weak self] in
-            let report = MPQAndPatchInspector.inspect(version: versionCopy, isARM64FEX: fex)
-            Task { @MainActor in
-                self?.mpqPatchReport = report
-            }
+        Task { [weak self] in
+            let report = await Task.detached {
+                MPQAndPatchInspector.inspect(version: versionCopy, isARM64FEX: fex)
+            }.value
+            self?.mpqPatchReport = report
         }
     }
 
