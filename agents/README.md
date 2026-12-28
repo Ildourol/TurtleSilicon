@@ -13,10 +13,10 @@ For **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`), load the relevant role 
 | Role card | Owns / focus | Primary skills | Cross-review with |
 |---|---|---|---|
 | [lead](lead.md) | Integration, shared indexes, `AGENTS.md`, `TASKS.md`, `CURRENT-STATE.md`, ADRs | [upstream-audit](../.agents/skills/upstream-audit/SKILL.md), [session-handoff](../.agents/skills/session-handoff/SKILL.md) | `qa-security` |
-| [upstream](upstream.md) | Baselines, source drift, `BASELINES.md`, `UPSTREAM.md`, `SOURCE-MAP.md` | [upstream-audit](../.agents/skills/upstream-audit/SKILL.md), [migration-slice](../.agents/skills/migration-slice/SKILL.md) | `qa-security` |
+| [upstream](upstream.md) | Baselines, source drift, `BASELINES.md`, `UPSTREAM.md`, `SOURCE-MAP.md` | [upstream-audit](../.agents/skills/upstream-audit/SKILL.md), [upstream-sync](../.agents/skills/upstream-sync/SKILL.md), [migration-slice](../.agents/skills/migration-slice/SKILL.md) | `qa-security` |
 | [runtime](runtime.md) | Bottle and process ownership, launch lifecycle, `RUNTIME.md`, `ISOLATION.md` | [isolation-audit](../.agents/skills/isolation-audit/SKILL.md), [runtime-triage](../.agents/skills/runtime-triage/SKILL.md) | `qa-security` |
 | [graphics](graphics.md) | Display preferences, cursor and renderer backends, `GRAPHICS.md` | [graphics-audit](../.agents/skills/graphics-audit/SKILL.md), [performance-baseline](../.agents/skills/performance-baseline/SKILL.md) | `qa-security` |
-| [performance](performance.md) | Thermal, energy, frame time and memory evidence, `PERFORMANCE.md` | [performance-baseline](../.agents/skills/performance-baseline/SKILL.md), [memory-lifecycle](../.agents/skills/memory-lifecycle/SKILL.md) | `qa-security` |
+| [performance](performance.md) | Thermal, energy, frame time and memory evidence, `PERFORMANCE.md`, optimization registry | [optimization-audit](../.agents/skills/optimization-audit/SKILL.md), [performance-baseline](../.agents/skills/performance-baseline/SKILL.md), [memory-lifecycle](../.agents/skills/memory-lifecycle/SKILL.md) | `qa-security` |
 | [compatibility](compatibility.md) | Client profiles, DLL lists, server state, `COMPATIBILITY.md` | [client-preflight](../.agents/skills/client-preflight/SKILL.md), [migration-slice](../.agents/skills/migration-slice/SKILL.md) | `qa-security` |
 | [addons](addons.md) | Addon state, archive safety, addon recovery | [addon-safety](../.agents/skills/addon-safety/SKILL.md), [migration-slice](../.agents/skills/migration-slice/SKILL.md) | `qa-security` |
 | [macos-ui](macos-ui.md) | SwiftUI state, compact layout, accessibility, `650x600` window | [regression-review](../.agents/skills/regression-review/SKILL.md), [runtime-triage](../.agents/skills/runtime-triage/SKILL.md) | `qa-security` |
@@ -34,6 +34,7 @@ For **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`), load the relevant role 
 | [isolation-audit](../.agents/skills/isolation-audit/SKILL.md) | `read-only` | Check for cross-install writes and identity collisions |
 | [memory-lifecycle](../.agents/skills/memory-lifecycle/SKILL.md) | `needs separate authorization` | Investigate growth over repeated sessions, including leak/ASAN runs |
 | [migration-slice](../.agents/skills/migration-slice/SKILL.md) | `writes local files` (after scope approval) | Prepare one donor feature for a native service |
+| [optimization-audit](../.agents/skills/optimization-audit/SKILL.md) | `read-only` / `writes local files` (scoped) | Audit upstream Rosetta/FEX optimizations, update `optimization-registry.json`, verify env/DXVK/DLL parity |
 | [performance-baseline](../.agents/skills/performance-baseline/SKILL.md) | `needs separate authorization` | Compare candidates on Apple Silicon with matched conditions |
 | [regression-review](../.agents/skills/regression-review/SKILL.md) | `read-only` | Review one change for regressions and failure paths |
 | [release-readiness](../.agents/skills/release-readiness/SKILL.md) | `read-only` | Assess a proposed release without publishing |
@@ -41,6 +42,7 @@ For **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`), load the relevant role 
 | [session-handoff](../.agents/skills/session-handoff/SKILL.md) | `writes local files` (handoff/state docs only) | Prepare the next T3 session with evidence and a bounded next step |
 | [universal-runtime](../.agents/skills/universal-runtime/SKILL.md) | `read-only` / `writes local files` (scoped) | Audit or maintain on-demand FEX/Rosetta providers, manifests, downloader, extractors, import, and lightweight DMG |
 | [upstream-audit](../.agents/skills/upstream-audit/SKILL.md) | `read-only` | Compare pinned and current source without changing branches |
+| [upstream-sync](../.agents/skills/upstream-sync/SKILL.md) | `read-only` / `writes local files` (after approval) | Upstream synchronization gate updating `OPTIMIZATION_CHANGE_HISTORY.md` and `optimization-registry.json` |
 
 ## Sequential manual workflow for single-agent or non-auto-discovery providers
 

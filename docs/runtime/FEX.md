@@ -85,7 +85,7 @@ Preview 3.3.0 `bin/wine` is **not** a Mach-O binary. It is a **240-byte bash wra
 - Host compatibility: Apple Silicon + macOS **26.5+**.
 - Saved Vulkan driver resolves to `kosmicKrisp` at launch **without rewriting saved profile values**.
 - Saved x87 strategy resolves to `disabled` without rewriting saved profile values; no `rosettax87`/`x87sidecar` env injection.
-- `extraLaunchEnvironment()` is empty (no `MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS`/`DXVK_ASYNC` injection).
+- `extraLaunchEnvironment()` returns upstream Preview 3.3.0 `bin/wowsilicon-launch` defaults (`FEX_HOSTFEATURES=disableafp`, `FEX_STRICTINPROCESSSPLITLOCKS=0`, `FEX_SILENTLOG=1`, `WINEDEBUG=-all`) and is wired into `BundledWineRuntime` and `LaunchService`. Cross-runtime Rosetta keys (`MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS`, `DXVK_ASYNC`, `ROSETTA_X87_PATH`, `X87_SIDECAR_PATH`) are stripped on FEX.
 - Expected D3D9 hash is always `2a8f5f76…`; `RuntimeLaunchContext` rejects any other hash, any driver other than `kosmicKrisp`, any x87 strategy other than `disabled`, and any bottle name containing `rosetta`.
 - Bottle directory: `Bottles/fex-preview-3.3.0-r18`; client isolation: user-provided disposable client copy (`requiresIsolatedClientOverlay = false`).
 
@@ -97,7 +97,7 @@ Preview 3.3.0 `bin/wine` is **not** a Mach-O binary. It is a **240-byte bash wra
 
 **Fix at `6ccd9d7` (pending M4 verification):** `GraphicsRuntime` binds FEX to Preview DLL hash `2a8f5f76…`, validates the ARM runtime lock (`4b47fbc1…`), KosmicKrisp ICD, native libraries, and selected client DLL; `Repair Graphics` targets only `d3d9.dll`, preserving a differing original as `d3d9.dll.backup-UUID`. No automatic DXVK upgrade or mod removal. Actual loaded module path, Vulkan surface creation, Metal behavior, restart, and all nine mods remain **pending M4 hardware/in-game verification**. Test MTLD3D explicitly with `d3d9=b` if Vulkan still fails; no automatic retry. See [Troubleshooting](../build/TROUBLESHOOTING.md#fex-startup-failure-with-vk_khr_surface).
 
-Also verify the resolved `lib/wine/aarch64-unix/libvulkan.1.dylib` on macOS: Windows extraction shows a 0-byte entry while the lock expects `lib/external/libvulkan.1.dylib` (1,555,360 B, `2f2bacd1…`). Preview `bin/wowsilicon-launch` contains `VK_DRIVER_FILES` and `VK_ICD_FILENAMES` strings; static inspection only — actual execution order pending hardware verification.
+Verify the resolved `lib/wine/aarch64-unix/libvulkan.1.dylib` symlink on macOS: Windows extraction shows a 0-byte artifact because of symlink handling, while the authoritative ZIP contains a 32-byte relative symlink targeting `../../external/libvulkan.1.dylib` (1,555,360 B, `2f2bacd1…`). FEX core is statically linked inside `lib/wine/aarch64-windows/xtajit.dll` (5,259,264 B) and `xtajit64.dll` (5,844,992 B); `wine.app/Contents/Info.plist` sets `LSMinimumSystemVersion = 26.5`. Preview `bin/wowsilicon-launch` contains `VK_DRIVER_FILES`, `VK_ICD_FILENAMES`, `FEX_HOSTFEATURES=disableafp`, `FEX_STRICTINPROCESSSPLITLOCKS=0`, `FEX_SILENTLOG=1`, and `WINEDEBUG=-all` (static inspection only — actual execution order pending hardware verification).
 
 ## 6. Licensing and source availability
 

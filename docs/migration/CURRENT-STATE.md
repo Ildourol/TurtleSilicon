@@ -2,6 +2,21 @@
 
 **Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## Upstream Optimization Preservation, Rosetta Parity & Regression Prevention (feat/0.2.0-dll-manager)
+
+Completed full read-only DeepSeek V4.1 Flash specialist audits (A01–A08) across upstream WoWSilicon `v3.2.2` (`5276d926`), `Preview3.3.0` (`2d383ffa`), Tortoise-Mac (`74877eb`), OctoMac (`248bb41`), and both official runtime archives (`WoWSilicon-3.2.2.dmg` and `WoWSilicon_3.3.0_Preview.zip`).
+
+- **Permanent registry & CI gates:** Added `config/performance/optimization-registry.json` (31 entries), `scripts/ci/validate-optimization-registry.py`, `scripts/ci/tests/test_optimization_registry.py`, and wired into `check-linux-static.py` and `.github/workflows/ci-macos.yml` (`docs-and-static`).
+- **Verified bugs fixed & upstream parity restored:**
+  - `OPT-CPU-003`: Restored Preview 3.3.0 `wowsilicon-launch` FEX env defaults (`FEX_HOSTFEATURES=disableafp`, `FEX_STRICTINPROCESSSPLITLOCKS=0`, `FEX_SILENTLOG=1`, `WINEDEBUG=-all`) via `FEXRuntimeProvider.extraLaunchEnvironment()` wired into `LaunchService` and `BundledWineRuntime`; stripped cross-runtime env leakage (`FEX_*` on Rosetta; `MVK_*`, `DXVK_ASYNC`, x87 keys on FEX); deduplicated `lib/aarch64` in `DYLD_LIBRARY_PATH`.
+  - `OPT-CPU-007`: Replaced one-shot `RuntimeSession.trustedSession` boot latch (which blocked launching a newly installed runtime until app restart) with a lock-protected generation/stat-keyed verification cache + invalidation hooks in `UniversalRuntimeManager`.
+  - `OPT-GFX-005`: Exported `DXVK_STATE_CACHE_PATH` & `MESA_SHADER_CACHE_DIR` inside `makeShellCommand` (fixing Terminal/shortcut launches), created `<bottle>/graphics-cache`, and isolated `mtld3d_shaders.bin`, `mtld3d-logs`, and `*.dxvk-cache` in `prepareRosettaClient`.
+  - `OPT-DLL-001/002/003`: Protected `mods/libSiliconPatch.dll` as managed when enabled; made Rosetta `updateDllsTxt`/`removeDllEntries` byte-preserving (prepends `winerosetta.dll` only if absent); blocked `rosettax87`/`x87sidecar` in `checkFEXLoader`; aligned `PatchingStatusChecker` with `checkFEXLoader` and `activeProvider.expectedD3D9SHA256`.
+  - `OPT-EXE-001`: Fixed `MainDashboardViewModel.swift` (`gameDirectoryURL` instead of treating `WoW.exe` as directory) and backed up/restored `WoW_tweaked.exe` during regeneration.
+  - `OPT-DISPLAY-001` / `OPT-POWER-001`: Guarded `RetinaModeService.setRetinaMode` against live `wineserver` + UUID batch filename; replaced 1 s wake loop with single cancellable sleep (5 s active / 15 s idle); changed `ECOAnimationModifier` disabled animation from `.default` to `nil`; wired dead `RuntimeOnboardingView` callbacks in `MainDashboardView` to `UniversalRuntimeManager`.
+- **Profiles, diagnostics & benchmarks:** Added `PerformanceProfile.swift` (`upstreamReference`, `enhanced`, `safeMode`, `experimental`) persisted via `MainDashboardViewModel.performanceProfileBinding()` and selectable in `OptionsView`, plus `TemporaryOptionalDLLExclusion` (isolated-client-only byte-for-byte `dlls.txt` exclusion/restore, refusing non-isolated folders, symlinks, active `CompanionTrial`, and `Show Terminal`), `OptimizationDiagnostics.swift` (log-parsed loaded DXVK version vs installed hash, resolution/VSync/refresh, `UseGCMouse`/`RetinaMode`, env leaks, managed vs optional DLLs) wired into `TroubleshootingService`, `Tests/WoWSiliconSwiftTests/OptimizationProfileAndDiagnosticsTests.swift`, `docs/performance/{OPTIMIZATION_REGISTRY,ROSETTA_AND_UPSTREAM_PARITY,BENCHMARK_AND_PROFILES}.md`, `docs/upstream/OPTIMIZATION_CHANGE_HISTORY.md`, `docs/migration/templates/five-way-benchmark.csv`, and skills `.agents/skills/{optimization-audit,upstream-sync}/SKILL.md`.
+- **Verification (this slice):** Windows offline checks & `tree_sitter_swift` AST validation only (no Swift compilation, `swift test`, macOS CI dispatch, DMG build, push, or M4 gameplay benchmark yet).
+
 ## Universal On-Demand Runtime Architecture (feat/0.2.0-dll-manager)
 
 Supersedes the earlier bundled-FEX Standard layout: **both** FEX (`fex-preview-3.3.0-r18`, Preview 3.3.0 ZIP, `199,199,827` B, `b9d7c960...`, macOS **26.5+**) and Rosetta (`rosetta-v3.2.2-r17`, v3.2.2 DMG, `160,097,681` B, `53771ef7...`, conservative macOS **26.2+** / KosmicKrisp **26.5+**) are independently downloadable external runtime packages. Neither complete runtime is bundled in the default `lightweight` DMG (`TortoiseWoW-Lightweight-test.dmg`, estimated ~10–40 MB pending macOS build measurement).
@@ -12,7 +27,7 @@ Supersedes the earlier bundled-FEX Standard layout: **both** FEX (`fex-preview-3
   - Fixed dropped hex digit (`7`) in `Packaging/RuntimeManifests/rosetta-v3.2.2-r17.json` for `libvulkan_kosmickrisp.dylib`, verified against the extracted binary and `StandardRuntime.swift`.
   - Anchored `.gitignore` `upstream/` → `/upstream/` so `docs/upstream/INTEGRATION_LEDGER.md` is tracked while the root reference dir remains ignored.
 - **New/updated modules:** Declarative manifests (`Packaging/RuntimeManifests/*.json`), `RuntimeModels`, `RuntimeProvider`, `RuntimeDownloader`, `RuntimeArchiveExtractor`, `RuntimeRegistry`, `RuntimeImportService`, `UniversalRuntimeManager`, `RuntimeOnboardingView`, upgraded `RuntimeSection`, `StandardRuntime`, `RosettaInstaller`, `RuntimeSession`, `BundledWineRuntime`, `PatchService`, `LaunchService`, `scripts/ci/{lightweight_payload,validate-runtime-manifests}.py`, updated `package-dmg.sh` & `ci-macos.yml`, `.agents/skills/universal-runtime/SKILL.md`, 13 architecture/runtime/security/testing/ADR docs, Python & Swift tests.
-- **Status:** Offline validation only (Windows). No Swift compilation, `swift test`, macOS CI dispatch, DMG build, push, or M4 gameplay verification performed.
+- **Status (universal runtime slice):** Offline validation only (Windows). No Swift compilation, `swift test`, macOS CI dispatch, DMG build, push, or M4 gameplay verification performed for this slice (earlier Preview 1 run `52176350147` built at `93adaee`).
 
 Next prompt after approval: Dispatch one `macos-26` `ci-macos.yml` run with `mode=package` and `runtime_channel=lightweight` to compile, run all Swift tests (including the new universal runtime suites), verify the signed and mounted lightweight DMG with `lightweight_payload.py`, and measure actual `.app` and DMG sizes. Do not publish.
 
@@ -56,7 +71,7 @@ Pipeline and release records through 1b5f7b5 are integrated alongside the compan
 
 ## Candidate changes
 
-- 91fb94950ed246bf22bcd38f90ce11d228d78c06, Sources/WoWSiliconSwift/Services/BundledWineRuntime.swift:188-195 and Sources/WoWSiliconSwift/Services/LaunchService.swift:192-196 use effectiveX87 to skip Rosetta helpers on FEX without changing saved profiles.
+- `Sources/WoWSiliconSwift/Services/BundledWineRuntime.swift` and `Sources/WoWSiliconSwift/Services/LaunchService.swift` (integrated in `HEAD`) use `effectiveX87` / `PerformanceProfile.resolve` to skip Rosetta helpers on FEX without changing saved profiles.
 - Sources/WoWSiliconSwift/Services/WineOutputClassifier.swift:39,78-80,144-172,183-186 at eaee0c2d67b2eebe9e312fc068f045988af2dc31 adapts m4chin3/WoWSilicon a0ff803e148e998e75e3987df38d0513d6e466c7 (ten launch logs and runtime fault alerts) and izo/WoWSilicon-silo 51fb6b5979748f9376eb841d5d7a62b23997edf8 (fatal exception on clean exit). See Tests/WoWSiliconSwiftTests/WineOutputClassifierTests.swift:5-48.
 - 756f307f27f528234f9e7249e561f06b2faacc78, .github/workflows/ci-macos.yml:133-235 runs tests and manual DMG packaging on one runner. Preview stages Tortoise WoW.app separately from upstream. Never replace the upstream app or reuse its bottle.
 - 7f9e324 preserves backups on reset. e076383 adds starter catalog metadata only. Safe installation remains open.
@@ -71,7 +86,7 @@ Pipeline and release records through 1b5f7b5 are integrated alongside the compan
 
 - **Identity, isolation & UI (`Tortoise WoW`, `1.12.1`-only, builds `7272` & `7979`):** `AppIdentity`, `Info.plist`, Sparkle disabled, telemetry nil, `MigrationService` no-op, `TortoiseSiliconMod/` isolation, `2.4.3`/`3.3.5a` removed, `TurtleClientFingerprint.swift`.
 - **Fork ports (`izo-WoWSilicon-silo`, `m4chin3-WoWSilicon`, `tortoise-mac`):** `CorruptFileBackup`, `GameProfileKind.unknown`, `ConfigService` UTF-8/ISO-Latin-1/CRLF/symlink safety, `ModService` comment/order/CRLF/case-insensitive safety, bottle-scoped `forceQuitWine(bottle:)`, `WineOutputClassifier`, `LogRedactor`, `TS-04` runtime provenance (supports both `r17` Rosetta and `r18` ARM64/FEX), `TS-05` audio-busy timeout & protected env keys, `TS-09` `LoaderDiagnostics` (BOM/unsafe/duplicates/`VanillaFixes`/`VanillaHelpers.dll` FEX blocker), `TS-10` read-only `RealmAuditService`, privacy-safe shortcut log filenames (`m4chin3` `a2659f6`).
-- **CI:** non-publishing `.github/workflows/ci-macos.yml` on `macos-26` with `workflow_dispatch` `runtime_channel`: **`preview-3.3.0-fex`** (default, SHA-256 pinned `b9d7c960...`, `LSMinimumSystemVersion: 26.5`) or **`r17-rosetta`** (macOS 14+).
+- **CI:** non-publishing `.github/workflows/ci-macos.yml` on `macos-26` with `workflow_dispatch` `runtime_channel`: **`lightweight`** (default, no Wine bundled), **`preview-3.3.0-fex`** (opt-in integration, SHA-256 pinned `b9d7c960...`, `LSMinimumSystemVersion: 26.5`), or **`r17-rosetta`** (opt-in integration, conservative Wine Mach-O minos **26.2+** / KosmicKrisp **26.5+**).
 
 ## Next Step
 
@@ -138,4 +153,4 @@ Windows checks for this slice include `python scripts/check-migration-docs.py`, 
 
 **Copy-paste T3 prompt to continue**
 
-> After approval, validate tortoise with one macos-26 package dispatch using preview-3.3.0-fex. Check the companion fixture tests, runtime integrity, mounted DMG and timing report. Keep VanillaHelpers disabled pending isolated compatibility testing.
+> After approval, dispatch one `macos-26` `ci-macos.yml` run on `feat/0.2.0-dll-manager` with `mode=package` and `runtime_channel=lightweight`. Verify all Swift tests (including `OptimizationProfileAndDiagnosticsTests` and universal runtime suites), manifest/registry checks, and the signed + mounted lightweight DMG via `lightweight_payload.py`. Keep `VanillaHelpers.dll` disabled by default. Do not publish.
