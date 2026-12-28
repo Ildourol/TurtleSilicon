@@ -67,3 +67,7 @@ Before closing any task or stage:
 3. Run `python scripts/check-migration-docs.py` (or `python3`) and `git diff --check`.
 4. Confirm `git status --short` contains only intended files — no credentials, personal paths, binaries, or unrequested edits.
 5. Refresh [docs/migration/CURRENT-STATE.md](docs/migration/CURRENT-STATE.md) with risks, open decisions, and the next copy-paste T3 prompt.
+
+## Standard runtime checks
+
+Follow docs/build/STANDARD-STATUS.md. Record engine, bottle, loaded D3D9 path and hash. Verify the pinned ARM inventory before and after signing and on the mounted image. Keep r17 outside Standard, preserve private client copies and require approval for native builds.

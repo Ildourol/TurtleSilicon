@@ -2,6 +2,12 @@
 
 **Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## Standard preview
+
+Feature branch feat/0.2.0-dll-manager adds optional r17 at 5105794 and Standard packaging checks at 6172bb4. [Evidence, risks and rollback](../build/STANDARD-STATUS.md). No Mac build or gameplay verification yet.
+
+Next prompt after approval: Run one macos-26 Standard FEX package job for the reviewed feature SHA, inspect Swift tests and signed and mounted inventory checks, then report the verified artifact or first failure. Do not publish.
+
 ## FEX graphics follow-up
 
 TS-09 / TS-15 diagnostic follow-up at 6ccd9d7 on feat/0.2.0-dll-manager. [Evidence, component pins and recovery](../build/TROUBLESHOOTING.md#fex-startup-failure-with-vk_khr_surface). Windows offline checks only. The reported Mac module path, Vulkan surface creation and Metal fallback are unverified. No live client files touched.
@@ -43,7 +49,7 @@ Pipeline and release records through 1b5f7b5 are integrated alongside the compan
 
 ## Verified Local Upstream Reference (`upstream/`, gitignored)
 
-- `upstream/WoWSilicon_3.3.0_Preview.app`: ARM64 Wine `11.13` (`runtimeRevision: 18`, commit `37540b5d94ac1c86e2599ef55d7f3a15e3237ce8`, patches `0001`â€“`0018`, `macOSMinimumVersion: 26.5`), FEX `e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6`, `mtld3d v0.13.0`, DXVK `3.1.1` / KosmicKrisp `26.2.99`, full `share/wowsilicon/licenses/`.
+- `upstream/WoWSilicon_3.3.0_Preview.app`: ARM64 Wine `11.13` (`runtimeRevision: 18`, commit `37540b5d94ac1c86e2599ef55d7f3a15e3237ce8`, patches `0001`–`0018`, `macOSMinimumVersion: 26.5`), FEX `e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6`, `mtld3d v0.13.0`, DXVK `3.1.1` / KosmicKrisp `26.2.99`, full `share/wowsilicon/licenses/`.
 - `upstream/WoWSilicon-Preview3.3.0/`: verified **159/159 files byte-for-byte identical** (LF-normalized) to `main` (`2d383ff`).
 - `upstream/WoWSilicon-Preview3.3.0.tar`: `22,056,960` B, SHA-256 `bf635f1fb6c76e95589899f05bb398b7f512ce11255559b9ed7d6f1abfda79d9`.
 
@@ -89,16 +95,16 @@ Verify the latest manual build and tests before M4 end testing. The Preview work
 
 Both independent reviewers (Agy1 Gemini Helium 4 & OpenCode Go DeepSeek V4.1 Flash 1214) returned **Request Changes** on the first pass and independently caught:
 - **High (fixed):** Bundled Wine audio patch (`0007-winecoreaudio-add-spatialized-stereo.patch`) defaulted to `~/Library/Application Support/WoWSilicon/` without `WOWSILICON_SPATIAL_AUDIO_CONTROL` / `WOWSILICON_NORMALIZE_AUDIO_CONTROL`. Now passed in `LaunchService` and `AudioOutputService`.
-- **Medium (fixed):** `startWineProfileMigrationIfNeeded()` was not gated by `AppIdentity.legacyMigrationEnabled` â€” now gated.
-- **Medium (fixed):** `testUpdaterIsUnconfiguredWhenFeedAndKeyAreEmpty()` was vacuous under `swift test` â€” added direct `Packaging/Info.plist` test.
-- **Medium (fixed):** Telemetry consent prompt & raw `realmlist` capture â€” prompt gated and `realmlist` set to `nil`.
+- **Medium (fixed):** `startWineProfileMigrationIfNeeded()` was not gated by `AppIdentity.legacyMigrationEnabled` — now gated.
+- **Medium (fixed):** `testUpdaterIsUnconfiguredWhenFeedAndKeyAreEmpty()` was vacuous under `swift test` — added direct `Packaging/Info.plist` test.
+- **Medium (fixed):** Telemetry consent prompt & raw `realmlist` capture — prompt gated and `realmlist` set to `nil`.
 - **Medium (fixed):** Shortcut log & Terminal launch temp script names moved to `TortoiseSiliconMod`.
 
 ## Completed on `stage1/isolation` Batch 1 (Pending macOS CI Build/Test)
 
 Full plan in [STAGE1-FORK-FEATURES-PLAN.md](STAGE1-FORK-FEATURES-PLAN.md).
 
-1. **UI Rename â†’ `Tortoise WoW`:** Updated `AppIdentity.displayName`, `Packaging/Info.plist`, and user-facing strings across views, view models, and service errors (preserving `WoWSiliconSwift` module name and internal Wine env vars).
+1. **UI Rename → `Tortoise WoW`:** Updated `AppIdentity.displayName`, `Packaging/Info.plist`, and user-facing strings across views, view models, and service errors (preserving `WoWSiliconSwift` module name and internal Wine env vars).
 2. **1.12.1-Only Focus:** Removed `burningsilicon` (2.4.3) and `wrathsilicon` (3.3.5a) from `VersionManager.defaultOrder`/`defaultVersions`, `AddVersionSheet`, `GameVersion.libSiliconPatchSubdirectory`, and `ModService.descriptionForMod`; removed TBC+ `Projected Textures` toggle from `GraphicsSectionView`.
 3. **Corrupt JSON Protection (`izo-WoWSilicon-silo` `51e35ab`):** Added `CorruptFileBackup.swift`, `.corrupt-<timestamp>` preservation & `persistenceBlocked` guard in `VersionStore`/`UserPrefsStore`/`MainDashboardViewModel`, and tolerant `GameProfileKind.unknown(String)` (blocked from launch in `LaunchService`).
 4. **Debug Log Privacy (`m4chin3-WoWSilicon` `6b6550b`):** Added `TroubleshootingService.hidingAccountNames(in:)`, hid custom env-var values (keys only), and updated the copy notice in `TroubleshootingView`.

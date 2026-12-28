@@ -39,3 +39,7 @@ description: "Audit GitHub Actions macOS CI, caching, runtime pins, DMG staging,
 **Stop conditions:** Stop on any request to push tags, dispatch/cancel/rerun remote workflows without approval, run `make release` / signing / notarization, disable SHA-256 verification, skip mounted-DMG verification, or weaken `LSMinimumSystemVersion` for Preview 3.3.0 FEX.
 
 **Example invocation:** "Load ci-pipeline-audit and review `feat/ci-pipeline` against `93adaee`. Verify `release.yml` stays disabled, check archive-first SHA-256 pins and non-mutating DLL staging across both SwiftPM bundle layouts, separate queue wait from execution time, and report offline check exit codes with verdict."
+
+## Standard runtime checks
+
+Follow docs/build/STANDARD-STATUS.md. Record engine, bottle, loaded D3D9 path and hash. Verify the pinned ARM inventory before and after signing and on the mounted image. Keep r17 outside Standard, preserve private client copies and require approval for native builds.

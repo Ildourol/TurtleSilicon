@@ -10,6 +10,12 @@ Tortoise WoW is an Apple Silicon launcher for Turtle WoW. This fork of [WoWSilic
 - The separate r17 build uses Rosetta 2 and targets macOS 14 or later. Check the runtime channel before downloading. Compatibility testing is still in progress.
 - Your own writable copy of the game. The launcher recognizes Turtle WoW 1.18.1 builds 7272 and 7979 by size and SHA-256. Recognition alone does not confirm gameplay compatibility.
 
+## Standard preview on the feature branch
+
+Standard keeps FEX bundled. To try the optional WoWSilicon v3.2.2 Wine engine, open **Options > General > Runtime**, check Apple Rosetta 2, download Wine r17, then select Rosetta and reopen the launcher. Standard still requires macOS 26.5+. Use a disposable client copy. Each engine has a separate bottle and the first switch copies the game. Allow space for a second client. Select FEX to return.
+
+This change awaits native testing and is not included in earlier downloads. See [runtime verification and rollback](docs/build/STANDARD-STATUS.md).
+
 ## Install or update
 
 1. Download a test DMG and its checksum from this fork. For [GitHub Actions](https://github.com/Ildourol/TurtleSilicon/actions/workflows/ci-macos.yml), sign in, select a completed packaging run and unzip the DMG artifact. Static checks do not produce an installer.

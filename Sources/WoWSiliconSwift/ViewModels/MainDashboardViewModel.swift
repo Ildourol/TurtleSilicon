@@ -270,8 +270,8 @@ final class MainDashboardViewModel: ObservableObject {
         alert.alertStyle = .informational
         alert.messageText = "Choose an Installed Launcher"
         alert.informativeText = "Launcher Path is for the actual installed launcher .exe, not the installer file. If the launcher is not installed yet, use Install Launcher first."
-        alert.addButton(withTitle: "Choose Installed Launcherâ€¦")
-        alert.addButton(withTitle: "Install Launcherâ€¦")
+        alert.addButton(withTitle: "Choose Installed Launcher…")
+        alert.addButton(withTitle: "Install Launcher…")
         alert.addButton(withTitle: "Cancel")
 
         switch alert.runModal() {
@@ -557,7 +557,7 @@ final class MainDashboardViewModel: ObservableObject {
                 patchFeedback = PatchFeedback(title: "Migration Failed", message: error.localizedDescription, isError: true)
             }
         }
-        // Reload and persist regardless â€” either migrated data or defaults
+        // Reload and persist regardless — either migrated data or defaults
         let result = versionStore.loadVersionManager()
         versionManager = result.manager
         versionsPersistenceBlocked = result.persistenceBlocked
@@ -1328,7 +1328,7 @@ final class MainDashboardViewModel: ObservableObject {
 
         optionAsAltStatusRefreshID += 1
         isOptionAsAltBusy = true
-        optionAsAltStatus = .inProgress(enabled ? "Enablingâ€¦" : "Disablingâ€¦")
+        optionAsAltStatus = .inProgress(enabled ? "Enabling…" : "Disabling…")
         let customVariables = versionManager.currentVersion?.settings.environmentVariables ?? ""
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -1382,7 +1382,7 @@ final class MainDashboardViewModel: ObservableObject {
 
         retinaModeStatusRefreshID += 1
         isRetinaModeBusy = true
-        retinaModeStatus = .inProgress(enabled ? "Enablingâ€¦" : "Disablingâ€¦")
+        retinaModeStatus = .inProgress(enabled ? "Enabling…" : "Disabling…")
         let customVariables = versionManager.currentVersion?.settings.environmentVariables ?? ""
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in

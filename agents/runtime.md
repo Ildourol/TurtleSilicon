@@ -85,3 +85,7 @@ Load agents/runtime.md, .agents/skills/isolation-audit/SKILL.md and .agents/skil
 ## FEX startup checks
 
 Capture the first graphics error, actual module path, bottle origin and runtime lock. Distinguish built-in Metal from native DXVK. Never infer the cause from exit 3 alone. See [FEX recovery and rollback](../docs/build/TROUBLESHOOTING.md#fex-startup-failure-with-vk_khr_surface).
+
+## Standard runtime checks
+
+Follow docs/build/STANDARD-STATUS.md. Record engine, bottle, loaded D3D9 path and hash. Verify the pinned ARM inventory before and after signing and on the mounted image. Keep r17 outside Standard, preserve private client copies and require approval for native builds.

@@ -82,12 +82,12 @@ enum RosettaInstallerError: LocalizedError, Equatable {
 /// upstream WoWSilicon v3.2.2 Rosetta Wine runtime.
 ///
 /// Staged directory layout passed to `StandardRuntime.activate(stage:)`:
-/// - `Wine/` â€” Wine runtime (`bin/wine`, `bin/wineserver`, `lib/mtld3d.conf`,
+/// - `Wine/` — Wine runtime (`bin/wine`, `bin/wineserver`, `lib/mtld3d.conf`,
 ///   `lib/wine/{i386-windows,x86_64-windows,x86_64-unix}`, `lib/external/`,
 ///   `share/wowsilicon/runtime-lock.json`)
-/// - `Patching/` â€” Matching Rosetta patching payloads (`d9vk/`, `dxvk-kosmickrisp/`,
+/// - `Patching/` — Matching Rosetta patching payloads (`d9vk/`, `dxvk-kosmickrisp/`,
 ///   `winerosetta/`, `libSiliconPatch/`, optional `rosettax87/`, `x87sidecar/`, `vanilla-tweaks/`)
-/// - `X87/` â€” Optional top-level x87 directory, staged only if present in `Contents/Resources/X87`
+/// - `X87/` — Optional top-level x87 directory, staged only if present in `Contents/Resources/X87`
 enum RosettaInstaller {
     struct ArchiveSpec: Equatable, Sendable {
         let url: URL
