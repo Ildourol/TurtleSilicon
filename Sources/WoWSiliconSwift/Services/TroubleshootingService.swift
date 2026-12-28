@@ -459,19 +459,36 @@ enum TroubleshootingService {
         baseLog += "\n=== Patch Status ===\n"
         baseLog += "Game Patched: \(context.isGamePatched)\n"
 
+        let resolvedGameURL = context.gamePath.map { gameDirectoryURL(from: $0) }
+        let isARM64FEXForLoader = runtimeProvenance?.isARM64FEX ?? false
+        let precomputedLoaderReport = resolvedGameURL.map {
+            LoaderDiagnostics.inspect(gameURL: $0, isARM64FEX: isARM64FEXForLoader)
+        }
+        let precomputedConfigContent: String? = resolvedGameURL.flatMap {
+            let configURL = $0.appendingPathComponent("WTF", isDirectory: true).appendingPathComponent("Config.wtf")
+            return try? String(contentsOf: configURL)
+        }
+        let precomputedConfigValues: [String: String]? = precomputedConfigContent.map {
+            OptimizationDiagnostics.parseConfigWTFValues(from: $0)
+        }
+
         if let currentVersion = context.currentVersion {
             let logTail = OptimizationDiagnostics.latestLaunchLogTail(profileID: currentVersion.id)
+            let canReuseLoader = (resolvedGameURL == currentVersion.gameDirectoryURL)
+                && (isARM64FEXForLoader == BundledWineRuntime.usesFEX())
+            let canReuseConfig = (resolvedGameURL == currentVersion.gameDirectoryURL)
             let optReport = OptimizationDiagnostics.buildReport(
                 version: currentVersion,
                 bottleURL: wineBottleURL,
-                latestLaunchLogText: logTail
+                latestLaunchLogText: logTail,
+                precomputedConfigValues: canReuseConfig ? precomputedConfigValues : nil,
+                precomputedLoaderReport: canReuseLoader ? precomputedLoaderReport : nil
             )
             baseLog += "\n" + optReport.formattedText() + "\n"
         }
 
-        if let game = context.gamePath {
+        if let gameURL = resolvedGameURL {
             baseLog += "\n=== Game Files ===\n"
-            let gameURL = gameDirectoryURL(from: game)
             
             // Directory listing
             do {
@@ -491,9 +508,9 @@ enum TroubleshootingService {
                 baseLog += "Failed to list game directory: \(error.localizedDescription)\n\n"
             }
 
-            let loaderReport = LoaderDiagnostics.inspect(
+            let loaderReport = precomputedLoaderReport ?? LoaderDiagnostics.inspect(
                 gameURL: gameURL,
-                isARM64FEX: runtimeProvenance?.isARM64FEX ?? false
+                isARM64FEX: isARM64FEXForLoader
             )
             for line in LoaderDiagnostics.companionSummary(in: gameURL) {
                 baseLog += "Companion: \(line)\n"
@@ -517,8 +534,7 @@ enum TroubleshootingService {
             }
             let tweaked = gameURL.appendingPathComponent("WoW_tweaked.exe")
             baseLog += FileManager.default.fileExists(atPath: tweaked.path) ? "WoW_tweaked.exe: ✓ Found\n" : "WoW_tweaked.exe: Not found\n"
-            let config = gameURL.appendingPathComponent("WTF", isDirectory: true).appendingPathComponent("Config.wtf")
-            if let content = try? String(contentsOf: config) {
+            if let content = precomputedConfigContent {
                 baseLog += "Config.wtf (WTF):\n\(hidingAccountNames(in: content))\n"
             }
             

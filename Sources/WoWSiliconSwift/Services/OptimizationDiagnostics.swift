@@ -131,15 +131,8 @@ enum OptimizationDiagnostics {
         readMacDriverRegistryValues(named: [key], userRegURL: userRegURL)[key]
     }
 
-    /// Reads raw `SET <key> "<value>"` entries from `WTF/Config.wtf` without writing.
-    static func readConfigWTFValues(gameURL: URL) -> [String: String] {
-        let configURL = gameURL
-            .appendingPathComponent("WTF", isDirectory: true)
-            .appendingPathComponent("Config.wtf", isDirectory: false)
-        guard let data = try? Data(contentsOf: configURL) else { return [:] }
-        let content = String(data: data, encoding: .utf8)
-            ?? String(data: data, encoding: .isoLatin1)
-            ?? ""
+    /// Parses `SET <key> "<value>"` entries from `WTF/Config.wtf` text without touching disk.
+    static func parseConfigWTFValues(from content: String) -> [String: String] {
         var values: [String: String] = [:]
         guard let regex = try? NSRegularExpression(
             pattern: #"(?im)^[ \t]*SET[ \t]+([A-Za-z0-9_]+)[ \t]+"([^"]*)""#
@@ -158,12 +151,26 @@ enum OptimizationDiagnostics {
         return values
     }
 
+    /// Reads raw `SET <key> "<value>"` entries from `WTF/Config.wtf` without writing.
+    static func readConfigWTFValues(gameURL: URL) -> [String: String] {
+        let configURL = gameURL
+            .appendingPathComponent("WTF", isDirectory: true)
+            .appendingPathComponent("Config.wtf", isDirectory: false)
+        guard let data = try? Data(contentsOf: configURL) else { return [:] }
+        let content = String(data: data, encoding: .utf8)
+            ?? String(data: data, encoding: .isoLatin1)
+            ?? ""
+        return parseConfigWTFValues(from: content)
+    }
+
     /// Builds a complete read-only effective optimization report.
     static func buildReport(
         version: GameVersion,
         bottleURL: URL = WineRegistrySupport.winePrefixURL(),
         latestLaunchLogText: String? = nil,
-        isFEX: Bool = BundledWineRuntime.usesFEX()
+        isFEX: Bool = BundledWineRuntime.usesFEX(),
+        precomputedConfigValues: [String: String]? = nil,
+        precomputedLoaderReport: LoaderDiagnosticsReport? = nil
     ) -> OptimizationReport {
         let engine: StandardRuntime.RuntimeEngine = isFEX ? .fex : .rosetta
         let descriptor = engine == .fex ? StandardRuntime.fex : StandardRuntime.rosetta
@@ -206,9 +213,9 @@ enum OptimizationDiagnostics {
             tweakedPresent = FileManager.default.fileExists(
                 atPath: gameURL.appendingPathComponent("WoW_tweaked.exe").path
             )
-            configValues = readConfigWTFValues(gameURL: gameURL)
+            configValues = precomputedConfigValues ?? readConfigWTFValues(gameURL: gameURL)
 
-            let loader = LoaderDiagnostics.inspect(gameURL: gameURL, isARM64FEX: isFEX)
+            let loader = precomputedLoaderReport ?? LoaderDiagnostics.inspect(gameURL: gameURL, isARM64FEX: isFEX)
             let managedNames: Set<String> = [
                 "winerosetta.dll", "libsiliconpatch.dll", "libdllldr.dll", "d3d9.dll"
             ]
