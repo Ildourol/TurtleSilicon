@@ -83,7 +83,7 @@ final class WowTurboServiceTests: XCTestCase {
         XCTAssertTrue(findings.contains { $0.dllName == "nampower.dll" && $0.severity == .informational })
 
         let wrongOrder = WowTurboService.evaluateConflicts(activeEntries: ["mods/wow_turbo.dll", "SuperWoWhook.dll"])
-        XCTAssertFalse(wrongOrder.isLast)
+        XCTAssertFalse(wrongOrder.isLoadedLast)
         XCTAssertTrue(wrongOrder.findings.contains { $0.severity == .loadOrder })
     }
 
