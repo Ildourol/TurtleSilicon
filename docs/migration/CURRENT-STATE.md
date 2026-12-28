@@ -12,23 +12,28 @@ Branch `feat/0.3.0-runtime-efficiency` (on top of frozen `74423a4`; `feat/0.2.0-
 - `a594a63` — `RuntimeSection` (`Sources/WoWSiliconSwift/Views/RuntimeSection.swift:285,334`): deferred `RuntimeRegistry.storageSummary` until "Storage, import & diagnostics" is expanded, precomputed `isInstalled`/`hasRollback`/`compatibility` inside `refresh()` off the main thread, and skipped unchanged `@State` assignments.
 - `ab2d5dd` — `OptimizationDiagnostics` & `TroubleshootingService` (`Sources/WoWSiliconSwift/Services/OptimizationDiagnostics.swift:102,325`, `TroubleshootingService.swift:426,494`): added single-pass `readMacDriverRegistryValues` (reads `user.reg` once for `RetinaMode` + `UseGCMouse`), replaced full-file mmap tail read with `FileHandle` seek in `readFileTail`, reused `runtimeProvenance` inside `generateDebugLog`, and added unit tests (`Tests/WoWSiliconSwiftTests/OptimizationProfileAndDiagnosticsTests.swift`).
 
-**Deferred findings (not changed in this slice):**
-- Pre-existing test signature bug observed at `Tests/WoWSiliconSwiftTests/RuntimeRegistryAndImportTests.swift:94` (`RuntimeRegistry.storageSummary(storageBase: base, launcherAppURL: nil)` passes `nil` to non-optional `launcherAppURL: URL`). Left untouched as unrelated to this slice; fix before running macOS `swift test`.
-- `MainDashboardViewModel.refreshSnapshot()` synchronously calls `syncCursorSizeMultiplierFromConfig` (`dxvk.conf` read) and unconditionally resets patch status to `"Checking..."` on unrelated setting toggles; deferred for a dedicated UI-state change so play-button gating can be verified on macOS.
+- `4cf8865` — `AGENTS.md`: defaulted delegated tasks to AGY1 Gemini Helium Medium and documented `ci-macos.yml` DMG CI monitoring.
+- `7ffee80` — `Tests/WoWSiliconSwiftTests/RuntimeRegistryAndImportTests.swift:101`: passed non-optional `launcherAppURL` (`base.appendingPathComponent("Launcher.app", isDirectory: true)`) instead of `nil` (only `nil` call site found across `Sources/` and `Tests/`).
+- `f27d9d6` — `MainDashboardViewModel` (`Sources/WoWSiliconSwift/ViewModels/MainDashboardViewModel.swift`): added `CursorSyncKey` and `PatchCheckKey` with `refreshSnapshot(skipUnchangedChecks: Bool = false)`; `updateCurrentVersion(_:)` passes `true` to skip redundant synchronous `syncCursorSizeMultiplierFromConfig` (`dxvk.conf` read) and avoid resetting `gamePatchStatus` to `"Checking..."` on unrelated setting toggles when client/renderer/version/runtime inputs are unchanged.
+- `0f9fd28` — `OptimizationDiagnostics` & `TroubleshootingService` (`Sources/WoWSiliconSwift/Services/OptimizationDiagnostics.swift`, `TroubleshootingService.swift`): extracted `parseConfigWTFValues(from:)` and added optional `precomputedConfigValues` / `precomputedLoaderReport` parameters on `buildReport(...)` so `generateDebugLog()` reads `Config.wtf` and runs `LoaderDiagnostics.inspect` once without changing output format or privacy redaction.
+
+**Remaining deferred findings (not changed in this slice):**
+- `TroubleshootingService.generateDebugLog()` still reads raw `dlls.txt` separately (on-demand debug log only; `LoaderDiagnosticsReport` intentionally does not store raw file text).
 - `WineProcessMonitor.applicationProcessCount(inBottle:)` spawns a second `/bin/ps` when `bottlePIDs` is non-empty (idle path already returns `0` early); deferred pending macOS `ps -p` verification.
 - `WineProcessMonitor.processIDs(inBottle:)` line 69 runs `processIDs(in: envList, ...)` over the full `ps eww` output (including env values); deferred to avoid changing `lsof` candidate discovery without macOS testing.
-- `TroubleshootingService.generateDebugLog()` repeats `Config.wtf`/`dlls.txt`/`LoaderDiagnostics` reads after calling `OptimizationDiagnostics.buildReport`; deferred (debug-log-only, on-demand path).
 - `RuntimeDownloader`, `RuntimeArchiveExtractor`, and `RuntimeImportService` already clean up `stageDir`/`workDir` and detach mounted DMGs in `defer`/`catch` while intentionally preserving resumable `.part`/`.etag` and user-cleanable cached archives; no cleanup edits needed. Note: FEX ZIP extraction temporarily unpacks full archive + filtered staging before deleting `workDir`.
 
 **Offline verification (Windows — not macOS/GPU verification):**
 - `python scripts/check-migration-docs.py` — exit `0` (`Handbook OK. Tasks 17 test routes 105 skills 16`)
-- `python scripts/ci/check-linux-static.py` — exit `0` (`21 checks, 0 failed, 2 warning(s)`)
-- `python -m unittest discover -s scripts/ci/tests` — exit `0` (`Ran 68 tests in 3.928s`, `OK (skipped=1)`)
+- `python scripts/ci/check-linux-static.py` — exit `0` (`21 checks, 0 failed, 2 warning(s), 0 notice(s)`)
+- `python -m unittest discover -s scripts/ci/tests` — exit `0` (`Ran 68 tests in 3.996s`, `OK (skipped=1)`)
 - `git diff --check` — exit `0`
-- `tree_sitter_swift` unavailable in default Python (`ModuleNotFoundError`); ran a Python Swift delimiter/string/interpolation balance check on all 8 modified `.swift` files (8/8 `OK`).
+- Swift delimiter/comment/string/interpolation balance check on all 4 `.swift` files modified since `6e1c88f` — exit `0` (4/4 `OK`).
 - CPU, RSS, energy, thermal, and frame-pacing savings remain **unmeasured** (require macOS CI build/`swift test` + matched M4 Air runs).
 
-Next prompt: Fix the pre-existing `launcherAppURL: nil` call in `Tests/WoWSiliconSwiftTests/RuntimeRegistryAndImportTests.swift:94`, then run an approved `macos-26` CI build + `swift test` on `feat/0.3.0-runtime-efficiency` and compare idle launcher CPU/RSS, Options open latency, and matched M4 benchmarks against `74423a4` before promotion.
+**Status:** `feat/0.3.0-runtime-efficiency` offline preparation is complete and **ready to push for a lightweight macOS DMG CI build** (`ci-macos.yml`, `mode=package`, `runtime_channel=lightweight`), pending macOS compile, `swift test`, and matched M4 benchmarks against `74423a4`. Do not push tags or publish.
+
+Next prompt: Push `feat/0.3.0-runtime-efficiency` (with approval), dispatch one `macos-26` `ci-macos.yml` run with `mode=package` and `runtime_channel=lightweight`, monitor until completion, and compare idle launcher CPU/RSS, Options open latency, and matched M4 benchmarks against `74423a4` before promotion.
 
 ## V3.0 Official Full-Archive Runtime Distribution (feat/0.2.0-dll-manager, base `9813239`)
 
