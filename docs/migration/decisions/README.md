@@ -1,8 +1,10 @@
 # Decisions
 
-Architecture Decision Records (ADRs) for **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`, fork of `WoWSilicon/WoWSilicon` at `2d383ff`). All six ADRs are **Proposed** as of Stage 0: they record the recommended default and evidence, but no decision here is implemented or accepted as shipped behavior. Use the [decision template](../templates/decision.md) for new or amended records; supersede an ADR with a new record if constraints change instead of silently rewriting history.
+[Tortoise WoW installation and update instructions](../../../README.md#install-or-update)
 
-Status vocabulary matches [ROADMAP.md](../ROADMAP.md): documented, implemented, tested on macOS, verified in game, and released are separate claims. None of these ADRs is implemented, tested on macOS, verified in game, or released.
+Architecture Decision Records (ADRs) for **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`, fork of `WoWSilicon/WoWSilicon` at `2d383ff`). All six ADRs are **Proposed** as of Stage 0: they record the recommended default and evidence, and describe the original proposals. Use the [decision template](../templates/decision.md) for new or amended records; supersede an ADR with a new record if constraints change instead of silently rewriting history.
+
+Status vocabulary matches [ROADMAP.md](../ROADMAP.md): documented, implemented, tested on macOS, verified in game, and released are separate claims. See [current status](../CURRENT-STATE.md) for implementation and verification since Stage 0.
 
 | ADR | Decision | Status | Primary tasks | Related evidence |
 |---|---|---|---|---|
