@@ -139,7 +139,13 @@ struct GraphicsSectionView: View {
     }
 
     private func vulkanDriverLabel(_ driver: VulkanDriver) -> String {
-        driver.isSupportedOnCurrentMacOS ? driver.displayName : "\(driver.displayName) (macOS 26+)"
+        if !driver.isSupportedOnCurrentMacOS {
+            return "\(driver.displayName) (macOS 26+)"
+        }
+        if !isVulkanDriverAvailable(driver) {
+            return "\(driver.displayName) (unavailable)"
+        }
+        return driver.displayName
     }
 
     private func isVulkanDriverAvailable(_ driver: VulkanDriver) -> Bool {
