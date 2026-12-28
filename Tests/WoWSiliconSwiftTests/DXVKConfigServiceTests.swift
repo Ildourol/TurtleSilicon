@@ -129,6 +129,61 @@ final class DXVKConfigServiceTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: configURL, encoding: .utf8), original)
     }
 
+    func testSetCursorSizeMultiplierRejectsSymlinkedDXVKConfig() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let externalURL = try makeTemporaryDirectory()
+        let externalConfig = externalURL.appendingPathComponent("dxvk.conf")
+        let original = "d3d9.enlargeHardwareCursor = 2\n"
+        try original.write(to: externalConfig, atomically: true, encoding: .utf8)
+
+        let symlinkURL = gameURL.appendingPathComponent("dxvk.conf")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: externalConfig)
+
+        XCTAssertNil(DXVKConfigService.cursorSizeMultiplier(gamePath: gameURL.path))
+        XCTAssertThrowsError(try DXVKConfigService.setCursorSizeMultiplier(gamePath: gameURL.path, multiplier: 4)) { error in
+            guard case DXVKConfigServiceError.writeFailed = error else {
+                return XCTFail("Expected writeFailed, got \(error)")
+            }
+        }
+        XCTAssertEqual(try String(contentsOf: externalConfig, encoding: .utf8), original)
+    }
+
+    func testSetCursorSizeMultiplierRejectsDanglingSymlinkedDXVKConfig() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let externalURL = try makeTemporaryDirectory()
+        let missingTarget = externalURL.appendingPathComponent("missing-dxvk.conf")
+        let symlinkURL = gameURL.appendingPathComponent("dxvk.conf")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: missingTarget)
+
+        XCTAssertThrowsError(try DXVKConfigService.setCursorSizeMultiplier(gamePath: gameURL.path, multiplier: 4)) { error in
+            guard case DXVKConfigServiceError.writeFailed = error else {
+                return XCTFail("Expected writeFailed, got \(error)")
+            }
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missingTarget.path))
+        let attributes = try FileManager.default.attributesOfItem(atPath: symlinkURL.path)
+        XCTAssertEqual(attributes[.type] as? FileAttributeType, .typeSymbolicLink)
+    }
+
+    func testSetCursorSizeMultiplierRejectsSymlinkedMtld3dConfig() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let externalURL = try makeTemporaryDirectory()
+        let externalMtld3d = externalURL.appendingPathComponent("mtld3d.conf")
+        let original = "cursor.scale = 1\n"
+        try original.write(to: externalMtld3d, atomically: true, encoding: .utf8)
+
+        let symlinkURL = gameURL.appendingPathComponent("mtld3d.conf")
+        try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: externalMtld3d)
+
+        XCTAssertThrowsError(try DXVKConfigService.setCursorSizeMultiplier(gamePath: gameURL.path, multiplier: 4)) { error in
+            guard case DXVKConfigServiceError.writeFailed = error else {
+                return XCTFail("Expected writeFailed, got \(error)")
+            }
+        }
+        XCTAssertEqual(try String(contentsOf: externalMtld3d, encoding: .utf8), original)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: gameURL.appendingPathComponent("dxvk.conf").path))
+    }
+
     private func makeTemporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("WoWSiliconSwiftTests-\(UUID().uuidString)", isDirectory: true)

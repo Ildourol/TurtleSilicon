@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 enum ConfigServiceError: LocalizedError {
@@ -101,7 +102,14 @@ struct ConfigService {
 
     static func applyMtld3dSettings(for version: GameVersion) throws {
         guard let gameURL = version.gameDirectoryURL else { return }
-        let configURL = gameURL.appendingPathComponent("mtld3d.conf", isDirectory: false).resolvingSymlinksInPath()
+        let rawConfigURL = gameURL.appendingPathComponent("mtld3d.conf", isDirectory: false)
+        if isSymlink(at: rawConfigURL) {
+            throw ConfigServiceError.writeFailed("mtld3d.conf at \(rawConfigURL.path) is a symlink and was left untouched.")
+        }
+        guard isContained(rawConfigURL, inside: gameURL) else {
+            throw ConfigServiceError.writeFailed("mtld3d.conf resolves outside the game directory and was left untouched.")
+        }
+        let configURL = rawConfigURL.resolvingSymlinksInPath()
         guard FileManager.default.fileExists(atPath: configURL.path) else { return }
 
         do {
@@ -318,11 +326,28 @@ struct ConfigService {
 
     // MARK: - File helpers
 
+    private static func isSymlink(at url: URL) -> Bool {
+        var statBuf = stat()
+        guard lstat(url.path, &statBuf) == 0 else { return false }
+        return (Int32(statBuf.st_mode) & Int32(S_IFMT)) == Int32(S_IFLNK)
+    }
+
+    private static func isContained(_ candidate: URL, inside gameURL: URL) -> Bool {
+        let rootPath = gameURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        let resolvedPath = candidate.resolvingSymlinksInPath().standardizedFileURL.path
+        return resolvedPath.hasPrefix(prefix)
+    }
+
     private static func existingConfigFileURL(for version: GameVersion) -> URL? {
         let trimmed = version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let gameURL = version.gameDirectoryURL else { return nil }
-        let wtfDir = gameURL.appendingPathComponent("WTF", isDirectory: true).resolvingSymlinksInPath()
-        let configURL = wtfDir.appendingPathComponent("Config.wtf", isDirectory: false).resolvingSymlinksInPath()
+        let rawWTFDir = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        guard !isSymlink(at: rawWTFDir), isContained(rawWTFDir, inside: gameURL) else { return nil }
+        let wtfDir = rawWTFDir.resolvingSymlinksInPath()
+        let rawConfigURL = wtfDir.appendingPathComponent("Config.wtf", isDirectory: false)
+        guard !isSymlink(at: rawConfigURL), isContained(rawConfigURL, inside: gameURL) else { return nil }
+        let configURL = rawConfigURL.resolvingSymlinksInPath()
         guard FileManager.default.fileExists(atPath: configURL.path) else { return nil }
         return configURL
     }
@@ -331,15 +356,28 @@ struct ConfigService {
         let trimmed = version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let gameURL = version.gameDirectoryURL else { throw ConfigServiceError.gamePathMissing }
 
-        // Resolve symlinked WTF/ and Config.wtf before creating directories or writing atomically.
-        let wtfDir = gameURL.appendingPathComponent("WTF", isDirectory: true).resolvingSymlinksInPath()
+        let rawWTFDir = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        if isSymlink(at: rawWTFDir) {
+            throw ConfigServiceError.writeFailed("WTF directory at \(rawWTFDir.path) is a symlink and was left untouched.")
+        }
+        guard isContained(rawWTFDir, inside: gameURL) else {
+            throw ConfigServiceError.writeFailed("WTF directory resolves outside the game directory and was left untouched.")
+        }
+        let wtfDir = rawWTFDir.resolvingSymlinksInPath()
         do {
             try FileManager.default.createDirectory(at: wtfDir, withIntermediateDirectories: true)
         } catch {
             throw ConfigServiceError.unableToCreateDirectories(error.localizedDescription)
         }
 
-        return wtfDir.appendingPathComponent("Config.wtf", isDirectory: false).resolvingSymlinksInPath()
+        let rawConfigURL = wtfDir.appendingPathComponent("Config.wtf", isDirectory: false)
+        if isSymlink(at: rawConfigURL) {
+            throw ConfigServiceError.writeFailed("Config.wtf at \(rawConfigURL.path) is a symlink and was left untouched.")
+        }
+        guard isContained(rawConfigURL, inside: gameURL) else {
+            throw ConfigServiceError.writeFailed("Config.wtf resolves outside the game directory and was left untouched.")
+        }
+        return rawConfigURL.resolvingSymlinksInPath()
     }
 
     private static func readConfigText(from configURL: URL, label: String = "Config.wtf") throws -> (String, String.Encoding) {

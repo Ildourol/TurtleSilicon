@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 enum DXVKConfigServiceError: LocalizedError {
@@ -29,9 +30,24 @@ enum DXVKConfigService {
         return url.pathExtension.lowercased() == "exe" ? url.deletingLastPathComponent() : url
     }
 
+    private static func isSymlink(at url: URL) -> Bool {
+        var statBuf = stat()
+        guard lstat(url.path, &statBuf) == 0 else { return false }
+        return (Int32(statBuf.st_mode) & Int32(S_IFMT)) == Int32(S_IFLNK)
+    }
+
+    private static func isContained(_ candidate: URL, inside gameDirURL: URL) -> Bool {
+        let rootPath = gameDirURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        let resolvedPath = candidate.resolvingSymlinksInPath().standardizedFileURL.path
+        return resolvedPath.hasPrefix(prefix)
+    }
+
     static func cursorSizeMultiplier(gamePath: String) -> Int? {
         guard let gameDirURL = gameDirectoryURL(from: gamePath) else { return nil }
-        let url = gameDirURL.appendingPathComponent("dxvk.conf", isDirectory: false).resolvingSymlinksInPath()
+        let rawURL = gameDirURL.appendingPathComponent("dxvk.conf", isDirectory: false)
+        guard !isSymlink(at: rawURL), isContained(rawURL, inside: gameDirURL) else { return nil }
+        let url = rawURL.resolvingSymlinksInPath()
         guard let (content, _) = try? readTextPreservingEncoding(from: url, label: "dxvk.conf") else { return nil }
         let lines = content.split(whereSeparator: { $0.isNewline })
         for rawLine in lines {
@@ -53,7 +69,14 @@ enum DXVKConfigService {
 
     static func setCursorSizeMultiplier(gamePath: String, multiplier: Int) throws {
         guard let gameDirURL = gameDirectoryURL(from: gamePath) else { throw DXVKConfigServiceError.gamePathMissing }
-        let url = gameDirURL.appendingPathComponent("dxvk.conf", isDirectory: false).resolvingSymlinksInPath()
+        let rawURL = gameDirURL.appendingPathComponent("dxvk.conf", isDirectory: false)
+        if isSymlink(at: rawURL) {
+            throw DXVKConfigServiceError.writeFailed("dxvk.conf at \(rawURL.path) is a symlink and was left untouched.")
+        }
+        guard isContained(rawURL, inside: gameDirURL) else {
+            throw DXVKConfigServiceError.writeFailed("dxvk.conf resolves outside the game directory and was left untouched.")
+        }
+        let url = rawURL.resolvingSymlinksInPath()
         let existedBefore = FileManager.default.fileExists(atPath: url.path)
         let originalData: Data?
         let content: String
@@ -84,20 +107,39 @@ enum DXVKConfigService {
         do {
             try updateMtld3dCursorSize(gameURL: gameDirURL, multiplier: multiplier)
         } catch {
+            var rollbackNote = ""
             if let originalData {
-                try? originalData.write(to: url, options: .atomic)
+                do {
+                    try originalData.write(to: url, options: .atomic)
+                } catch let rollbackError {
+                    rollbackNote = " (Rollback failed: \(rollbackError.localizedDescription))"
+                }
             } else {
-                try? FileManager.default.removeItem(at: url)
+                do {
+                    try FileManager.default.removeItem(at: url)
+                } catch let rollbackError {
+                    rollbackNote = " (Rollback failed: \(rollbackError.localizedDescription))"
+                }
             }
             if let serviceError = error as? DXVKConfigServiceError {
-                throw serviceError
+                if rollbackNote.isEmpty {
+                    throw serviceError
+                }
+                throw DXVKConfigServiceError.writeFailed(serviceError.localizedDescription + rollbackNote)
             }
-            throw DXVKConfigServiceError.writeFailed(error.localizedDescription)
+            throw DXVKConfigServiceError.writeFailed(error.localizedDescription + rollbackNote)
         }
     }
 
     private static func updateMtld3dCursorSize(gameURL: URL, multiplier: Int) throws {
-        let configURL = gameURL.appendingPathComponent("mtld3d.conf", isDirectory: false).resolvingSymlinksInPath()
+        let rawConfigURL = gameURL.appendingPathComponent("mtld3d.conf", isDirectory: false)
+        if isSymlink(at: rawConfigURL) {
+            throw DXVKConfigServiceError.writeFailed("mtld3d.conf at \(rawConfigURL.path) is a symlink and was left untouched.")
+        }
+        guard isContained(rawConfigURL, inside: gameURL) else {
+            throw DXVKConfigServiceError.writeFailed("mtld3d.conf resolves outside the game directory and was left untouched.")
+        }
+        let configURL = rawConfigURL.resolvingSymlinksInPath()
         guard FileManager.default.fileExists(atPath: configURL.path) else { return }
 
         let loaded = try readConfigPreservingEncoding(from: configURL, label: "mtld3d.conf")

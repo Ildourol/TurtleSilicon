@@ -213,6 +213,65 @@ final class ConfigServiceTests: XCTestCase {
         XCTAssertEqual(finalMtld3d, "# mtld3d comment\r\ncolor.hdr.enable = false\r\nother.key = 1\r\n")
     }
 
+    func testApplyGraphicsSettingsRejectsSymlinkedWTFDirectory() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let externalURL = try makeTemporaryDirectory()
+        let wtfSymlink = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: wtfSymlink, withDestinationURL: externalURL)
+        let version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path)
+
+        XCTAssertEqual(ConfigService.readGraphicsSettings(for: version), GraphicsSettings())
+        XCTAssertThrowsError(try ConfigService.applyGraphicsSettings(for: version)) { error in
+            guard case ConfigServiceError.writeFailed = error else {
+                return XCTFail("Expected writeFailed, got \(error)")
+            }
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: externalURL.appendingPathComponent("Config.wtf").path))
+    }
+
+    func testApplyGraphicsSettingsRejectsDanglingSymlinkedConfigWTF() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let externalURL = try makeTemporaryDirectory()
+        let wtfURL = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        try FileManager.default.createDirectory(at: wtfURL, withIntermediateDirectories: true)
+        let missingTarget = externalURL.appendingPathComponent("missing-Config.wtf")
+        let configSymlink = wtfURL.appendingPathComponent("Config.wtf")
+        try FileManager.default.createSymbolicLink(at: configSymlink, withDestinationURL: missingTarget)
+        let version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path)
+
+        XCTAssertThrowsError(try ConfigService.applyGraphicsSettings(for: version)) { error in
+            guard case ConfigServiceError.writeFailed = error else {
+                return XCTFail("Expected writeFailed, got \(error)")
+            }
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missingTarget.path))
+        let attributes = try FileManager.default.attributesOfItem(atPath: configSymlink.path)
+        XCTAssertEqual(attributes[.type] as? FileAttributeType, .typeSymbolicLink)
+    }
+
+    func testApplyMtld3dSettingsRejectsSymlinkedMtld3dConf() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let externalURL = try makeTemporaryDirectory()
+        let externalMtld3d = externalURL.appendingPathComponent("mtld3d.conf")
+        let original = "color.hdr.enable = false\n"
+        try original.write(to: externalMtld3d, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            at: gameURL.appendingPathComponent("mtld3d.conf"),
+            withDestinationURL: externalMtld3d
+        )
+        var settings = GraphicsSettings()
+        settings.backend = .mtld3d
+        settings.hdrEnabled = true
+        let version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path, settings: settings)
+
+        XCTAssertThrowsError(try ConfigService.applyMtld3dSettings(for: version)) { error in
+            guard case ConfigServiceError.writeFailed = error else {
+                return XCTFail("Expected writeFailed, got \(error)")
+            }
+        }
+        XCTAssertEqual(try String(contentsOf: externalMtld3d, encoding: .utf8), original)
+    }
+
     private func makeVersion(
         wowVersion: String,
         gamePath: String,
