@@ -1,14 +1,14 @@
 # Tortoise WoW
 
-**Tortoise WoW v1.1.0** is an Apple Silicon launcher for Turtle WoW. Built as a fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon), it uses a **universal on-demand runtime architecture**: both FEX and Rosetta integration providers are compiled into one lightweight **Tortoise WoW.app**, while the complete official Wine runtime archives are downloaded independently (or imported locally) outside the app bundle.
+**Tortoise WoW** is an Apple Silicon launcher for Turtle WoW, built as a fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon). It uses a **universal on-demand runtime architecture**: both Rosetta 2 and FEX providers live inside one lightweight **Tortoise WoW.app**, while the official unmodified Wine runtime archives are downloaded independently (or imported locally) outside the app bundle.
 
-[Install or update](#install-or-update) | [Test builds](https://github.com/Ildourol/TurtleSilicon/actions/workflows/ci-macos.yml) | [Releases](https://github.com/Ildourol/TurtleSilicon/releases) | [Engineering handbook](docs/migration/README.md)
+[Install or update](#install-or-update) | [Releases](https://github.com/Ildourol/TurtleSilicon/releases) | [Build CI](https://github.com/Ildourol/TurtleSilicon/actions/workflows/ci-macos.yml) | [Engineering handbook](docs/migration/README.md)
 
 ## Requirements
 
 - **Apple Silicon Mac** (arm64).
-- **FEX — Next Generation (WoWSilicon Preview 3.3.0, r18):** **macOS 26.5 or later** (~199 MB ZIP download, ~570 MB extracted). Uses ARM64 Wine 11.13, DXVK 3.1.1 / KosmicKrisp, or MTLD3D v0.13.0.
-- **Rosetta 2 — Compatibility (WoWSilicon v3.2.2, r17):** **macOS 26.2 or later** for the verified v3.2.2 DMG Wine binaries (~160 MB DMG download; ~408 MB+ extracted), plus **Apple Rosetta 2** installed via Apple `softwareupdate`. KosmicKrisp inside r17 requires **macOS 26.5+**. *(Note: although the lightweight launcher binary itself targets macOS 14.0, measured Mach-O `LC_BUILD_VERSION` minimums in the v3.2.2 DMG are `bin/wine` & `bin/wineserver` **26.2**, `mtld3d.so` **15.0**, `libMoltenVK.dylib` **11.0**, and `libvulkan_kosmickrisp.dylib` **26.5**.)*
+- **Rosetta 2 — Recommended (WoWSilicon v3.2.2, r17):** **macOS 26.2 or later** for the verified v3.2.2 Wine binaries (~160 MB DMG download; ~408 MB+ extracted), plus **Apple Rosetta 2** installed via `softwareupdate`. Uses x86_64 Wine 11.13 with `MTLd3D v0.7.0` (Metal) or `DXVK 3.1`. KosmicKrisp inside r17 requires **macOS 26.5+**. *(Note: although the lightweight launcher binary targets macOS 14.0, measured Mach-O `LC_BUILD_VERSION` minimums in the v3.2.2 DMG are `bin/wine` & `bin/wineserver` **26.2**, `mtld3d.so` **15.0**, `libMoltenVK.dylib` **11.0**, and `libvulkan_kosmickrisp.dylib` **26.5**.)*
+- **FEX — Preview / Next Generation (WoWSilicon Preview 3.3.0, r18):** **macOS 26.5 or later** (~199 MB ZIP download, ~570 MB extracted). Uses ARM64 Wine 11.13 with `MTLd3D v0.13.0` (Metal) or `DXVK 3.1.1` / KosmicKrisp.
 - Your own writable copy of the game. The launcher recognizes Turtle WoW 1.18.1 builds `7272` and `7979` by size and SHA-256. Recognition alone does not confirm gameplay compatibility.
 
 ## What Lightweight Means
@@ -21,7 +21,7 @@ Keep an older bundled app available until you finish importing its runtime.
 
 On first launch, if no verified runtime is installed, **Tortoise WoW** opens the runtime setup screen:
 
-- **Download and Install** either **FEX Preview 3.3.0** (~199 MB ZIP) or **Rosetta Compatibility v3.2.2** (~160 MB DMG) from pinned official upstream GitHub releases. Both runtimes are verified by exact byte size and SHA-256 before activation.
+- **Download and Install** either **Rosetta 2 (Recommended)** (`v3.2.2`, ~160 MB DMG) or **FEX Preview** (`3.3.0`, ~199 MB ZIP) from pinned official upstream GitHub releases. Both runtimes are verified by exact byte size and SHA-256 before activation.
 - **Import Existing Runtime** if you already have a compatible previously bundled TurtleSilicon / Tortoise WoW installation (avoids re-downloading; keeps the source app untouched).
 - **Install from Local Archive** to import an official verified `.zip` or `.dmg` offline with the exact same integrity checks.
 - **Set Up Later / Open Settings** to inspect options before installing.
@@ -30,13 +30,11 @@ Installed runtimes live under `~/Library/Application Support/TortoiseSiliconMod/
 
 ## Features
 
-- **Universal on-demand runtimes:** Download or import official **FEX Preview 3.3.0 (r18)** and **Rosetta v3.2.2 (r17)** runtimes independently, verified by byte size and SHA-256, with separate Wine bottles per engine
+- **Universal on-demand runtimes:** Download or import official **Rosetta v3.2.2 (r17)** (recommended) and **FEX Preview 3.3.0 (r18)** independently, verified by byte size and SHA-256, using your selected game folder directly with automatic `d3d9.dll` / `winerosetta.dll` syncing on switch and separate Wine bottles & shader caches per engine
 - **Client profiles:** Dedicated support for Turtle WoW `1.12.1` / `1.18.1` (builds `7272` & `7979`) and other 32-bit Direct3D 9 games
-- **Unblocked DLL & mod manager (Root + `mods/`):** Install and toggle any DLL — both inside `mods/` and beside `WoW.exe` (labeled with a `Root` badge, including `actioncamera.dll`, `twow-voice-bridge.dll`, `nampower.dll`, `VanillaHelpers.dll`, etc.) — on both FEX and Rosetta with advisory compatibility warnings, order-preserving `dlls.txt` edits, and companion trial backup/restore
-- **One-click `MTLD3D_CONFIG` controls:** Set `color.space` (`accurate` / `passthrough`) and `present.maxFps` cap directly from Graphics settings (applied only on `.mtld3d`, respecting user overrides)
-- **Actionable runtime-switch diagnostics:** Clear exact-reason messages if switching between FEX and Rosetta is blocked by running Wine processes or background checks
-- **`wow_turbo` status & overlap helper:** Dedicated status card in **DLL load order** with conflict warnings (`UnitXP_SP3.dll`, `libSiliconPatch.dll`, `transmogfix.dll`, `weirdperformance.dll`), one-click **Disable overlapping DLLs** (preserves `VanillaHelpers.dll`), and rollback via `Backups/WowTurbo`
-- **Read-only MPQ & patch inspection:** **Inspect (RO)** tab parses `Data/*.mpq` headers (bounded 64-byte read), client fingerprint, patch status, and `dlls.txt` diagnostics with zero client writes
+- **Unblocked DLL & mod manager (Root + `mods/`):** Install and toggle any DLL — both inside `mods/` and beside `WoW.exe` (`Root` badge) — on both Rosetta and FEX with advisory compatibility warnings, order-preserving `dlls.txt` edits, and backup/restore
+- **Graphics & `MTLD3D_CONFIG` controls:** Switch between native Metal (`MTLd3D`) and `DXVK` per runtime, tune `color.space` and `present.maxFps`, with `RetinaMode` **OFF by default** (opt-in under **Options → General → High Resolution Mode**)
+- **Runtime diagnostics & `wow_turbo` helper:** Actionable runtime-switch errors, dedicated `wow_turbo` status card with overlap warnings (preserving `VanillaHelpers.dll`) and rollback, plus read-only **Inspect (RO)** MPQ/patch inspection
 - **Performance profiles & upstream parity:** Selectable `upstreamReference`, `enhanced`, `safeMode`, and `experimental` profiles, shader cache isolation, cross-runtime env leak stripping, and automated `optimization-registry.json` validation
 - **Addons & display tools:** Addon installation from Git URLs, updates, bulk import/export, realm audit, Retina mode (fail-closed process guard), cursor scaling, Option-as-Alt, and Metal HUD
 - **Isolation & privacy:** Dedicated `~/Library/Application Support/TortoiseSiliconMod/` and `~/TortoiseSiliconMod/` paths, Sparkle auto-update and telemetry disabled, bottle-scoped Wine shutdown, symlink rejection in config/DLL paths, and redacted diagnostics
