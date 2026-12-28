@@ -38,7 +38,7 @@ SWIFT_PLATFORM_FLAGS = --sdk "$(MACOS_SDK_PATH)" -Xlinker -platform_version -Xli
 SWIFT_BUILD = $(SWIFT_ENV) swift build $(SWIFT_COMMON_FLAGS) $(SWIFT_PLATFORM_FLAGS)
 
 WINE_RUNTIME_DIR ?= $(CURDIR)/.wine-runtime
-RUNTIME_CHANNEL ?= r17-rosetta
+RUNTIME_CHANNEL ?= lightweight
 VERIFY_BUNDLE_SCRIPT ?= scripts/ci/verify-bundle-dlls.py
 VERIFY_PYTHON ?= python3
 AUDIO_HELPER_SRC := tools/wine-audio-helper/wowsilicon-audio.c
@@ -190,6 +190,7 @@ dmg: bundle
 # publish to WoWSilicon/wowsilicon.github.io; kept only to preserve the
 # inherited Makefile contract until fork-owned signing/keys/feed are approved.
 appcast: dmg
+	@echo "ERROR: appcast publishing is disabled on Ildourol/TurtleSilicon (TS-02 / ADR-005)." >&2; exit 1
 	@echo "Generating Sparkle appcast..."
 	@test -x "$(SPARKLE_GENERATE_APPCAST)" || (echo "Sparkle generate_appcast not found. Run swift build first." >&2; exit 1)
 	@rm -rf "$(APPCAST_DIR)"

@@ -522,7 +522,7 @@ final class MainDashboardViewModel: ObservableObject {
         refreshVisualCppRuntimeStatus()
         refreshWineMonoStatus()
         refreshGitStatus()
-        refreshRosettaStatus(promptIfMissing: !BundledWineRuntime.usesFEX())
+        refreshRosettaStatus(promptIfMissing: RuntimeSession.isActiveRuntimeInstalled() && !BundledWineRuntime.usesFEX())
     }
 
     func completeOptionsSession() {
@@ -608,6 +608,7 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     func retryWineProfileMigration() {
+        guard AppIdentity.legacyMigrationEnabled else { return }
         let bottleURL = WineBottleService.currentBottleURL(prefs: userPrefs)
         let blocked = shouldShowMigrationPrompt || shouldShowWineBottleMigrationPrompt
         let task = wineMigration.retryProfileMigration(

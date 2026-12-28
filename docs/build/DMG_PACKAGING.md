@@ -2,7 +2,7 @@
 
 Tortoise WoW packages unsigned (ad-hoc signed, unnotarized) test DMGs through a reusable, fail-closed 12-stage script: [package-dmg.sh](../../scripts/ci/package-dmg.sh), backed by the Python 3.9+ stdlib verifier [verify-bundle-dlls.py](../../scripts/ci/verify-bundle-dlls.py).
 
-> **Note:** Ad-hoc signing (`CODESIGN_IDENTITY="-"`) produces an **unnotarized** test DMG for end testing on Apple Silicon. Never treat it as a signed public release or run `make dmg`/`make release` against upstream targets.
+> **Default packaging channel (V3.0):** The default channel is **`lightweight`** ([LIGHTWEIGHT_PACKAGING.md](LIGHTWEIGHT_PACKAGING.md)) — no Wine runtime bundled, verified by `scripts/ci/lightweight_payload.py`, `scripts/ci/validate-runtime-manifests.py`, and `scripts/ci/validate-optimization-registry.py`. `preview-3.3.0-fex` and `r17-rosetta` below are opt-in integration channels only. Ad-hoc signing (`CODESIGN_IDENTITY="-"`) produces an **unnotarized** test DMG for end testing on Apple Silicon. Never treat it as a signed public release or run `make dmg`/`make release` against upstream targets.
 
 ## 12-Stage Pipeline
 
@@ -11,7 +11,7 @@ Tortoise WoW packages unsigned (ad-hoc signed, unnotarized) test DMGs through a 
 | 1 | `validate-runtime` | Validate restored `.wine-runtime` | `bin/wine` & `bin/wineserver` executable; Preview requires `arm64-runtime-lock.json` + `preview-runtime-lock.json`; `r17-rosetta` runs `tools/wine-runtime/validate.sh` |
 | 2 | `validate-dll-source` | Validate `--dll-source-dir` before building | `verify-bundle-dlls.py --mode source` checks every `dllResources` entry size/SHA-256 (or checks no Preview contamination for `r17-rosetta`) |
 | 3 | `build-artifacts` | Build app, audio helper, and icon | `make build audio_helper app_icon`; queries matching `--show-bin-path` |
-| 4 | `construct-app-bundle` | Assemble `.app` skeleton | Copies `Packaging/Info.plist`, sets `LSMinimumSystemVersion` (`26.5` Preview / `14.0` r17), binary, `Sparkle.framework`, resource bundle |
+| 4 | `construct-app-bundle` | Assemble `.app` skeleton | Copies `Packaging/Info.plist`, sets `LSMinimumSystemVersion` (`14.0` lightweight launcher / `26.5` Preview / `26.2` r17 Wine Mach-O), binary, `Sparkle.framework`, resource bundle |
 | 5 | `stage-resources` | Stage pinned DLLs & runtime | Calls `resolve-layout`, copies pinned DLLs into the resolved `Patching/` path (no mutation of `Sources/`), copies Wine runtime, audio helper, `turtle.icns` |
 | 6 | `pre-sign-verify` | **Gate 1 (before signing & DMG)** | Verifies `Info.plist` identity/Sparkle/`LSMinimumSystemVersion`, `lipo -verify_arch arm64`, runtime locks/executables, audio helper, and `verify-bundle-dlls.py --mode pre-sign --write-manifest` |
 | 7 | `codesign-app` | Strip xattrs & sign `.app` | `xattr -cr`, `codesign --force --deep --sign <identity>` (default `-`, recorded as `ad-hoc-unnotarized`) |
@@ -89,9 +89,9 @@ bash scripts/ci/package-dmg.sh \
 | `schemaVersion` | Integer (`1`) |
 | `commitSha`, `branch` | Git HEAD SHA and branch name |
 | `runnerLabel` | CI runner identifier (e.g., `macos-26`) |
-| `channel` | `preview-3.3.0-fex` or `r17-rosetta` |
+| `channel` | `lightweight` (default), `preview-3.3.0-fex`, or `r17-rosetta` |
 | `appName`, `bundleIdentifier` | `Tortoise WoW` / `com.tortoisesilicon.mod` |
-| `minimumMacOSVersion` | `26.5` (Preview) or `14.0` (r17) |
+| `minimumMacOSVersion` | `14.0` (lightweight launcher), `26.5` (Preview), or `26.2` (r17 Wine Mach-O; KosmicKrisp `26.5`) |
 | `codesignIdentity`, `signingStatus` | Identity string and `ad-hoc-unnotarized` / `signed-unnotarized` |
 | `dmgFilename`, `dmgBytes`, `dmgSha256` | Output archive metadata |
 | `bundleLayout`, `patchingRelativePath` | `flat` (`Patching`) or `xcode` (`Contents/Resources/Patching`) |

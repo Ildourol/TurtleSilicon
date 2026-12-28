@@ -790,6 +790,27 @@ def check_optimization_registry(root: Path, report: CheckReport) -> None:
         report.add_ok(cid, f"config/performance/optimization-registry.json validated ({count} entries)")
 
 
+def check_makefile_guards(root: Path, report: CheckReport) -> None:
+    cid = "makefile-guards"
+    makefile_path = root / "Makefile"
+    if not makefile_path.is_file():
+        report.add_notice(cid, "Makefile not present")
+        return
+    text = makefile_path.read_text(encoding="utf-8")
+    errors: List[str] = []
+    if "RUNTIME_CHANNEL ?= lightweight" not in text:
+        errors.append("Makefile should default RUNTIME_CHANNEL ?= lightweight")
+    appcast_idx = text.find("\nappcast:")
+    if appcast_idx != -1:
+        snippet = text[appcast_idx : appcast_idx + 260]
+        if "exit 1" not in snippet:
+            errors.append("Makefile appcast target must abort with exit 1 while publishing is disabled")
+    if errors:
+        report.add_error(cid, "; ".join(errors))
+    else:
+        report.add_ok(cid, "Makefile defaults to lightweight and guards disabled appcast target")
+
+
 def run_checks(repo_root: Path, allow_missing_optional: bool = False) -> CheckReport:
     report = CheckReport(repo_root)
     check_info_plist(repo_root, report)
@@ -801,6 +822,7 @@ def run_checks(repo_root: Path, allow_missing_optional: bool = False) -> CheckRe
     check_swift_package(repo_root, report, allow_missing_optional)
     check_release_workflow(repo_root, report)
     check_ci_macos_workflow(repo_root, report, allow_missing_optional)
+    check_makefile_guards(repo_root, report)
     check_shell_scripts(repo_root, report)
     check_sparkle_local_test_script(repo_root, report)
     check_swift_test_count(repo_root, report, allow_missing_optional)

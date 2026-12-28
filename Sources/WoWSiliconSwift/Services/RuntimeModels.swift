@@ -91,7 +91,7 @@ enum RuntimeLifecycleState: String, Codable, CaseIterable, Equatable, Sendable {
         if self == next { return true }
         switch self {
         case .notInstalled, .removed:
-            return [.available, .checkingCompatibility, .incompatible, .installed, .ready, .active].contains(next)
+            return [.available, .checkingCompatibility, .verifyingArchive, .incompatible, .installed, .ready, .active].contains(next)
         case .available:
             return [.checkingCompatibility, .downloading, .verifyingArchive, .incompatible, .notInstalled].contains(next)
         case .checkingCompatibility:
@@ -113,21 +113,21 @@ enum RuntimeLifecycleState: String, Codable, CaseIterable, Equatable, Sendable {
         case .installing:
             return [.installed, .installationFailed].contains(next)
         case .installed:
-            return [.checkingCompatibility, .initializing, .ready, .active, .repairRequired, .updateAvailable, .removing].contains(next)
+            return [.checkingCompatibility, .initializing, .ready, .active, .repairRequired, .updateAvailable, .removing, .verifyingArchive, .downloading].contains(next)
         case .initializing:
             return [.ready, .active, .repairRequired, .installationFailed].contains(next)
         case .ready:
-            return [.active, .repairRequired, .updateAvailable, .removing, .checkingCompatibility, .initializing].contains(next)
+            return [.active, .repairRequired, .updateAvailable, .removing, .checkingCompatibility, .initializing, .verifyingArchive, .downloading, .installed].contains(next)
         case .active:
-            return [.ready, .repairRequired, .updateAvailable, .checkingCompatibility, .initializing].contains(next)
+            return [.ready, .repairRequired, .updateAvailable, .checkingCompatibility, .initializing, .verifyingArchive, .downloading, .installed].contains(next)
         case .updateAvailable:
-            return [.downloading, .checkingCompatibility, .ready, .active, .repairRequired, .removing].contains(next)
+            return [.downloading, .verifyingArchive, .checkingCompatibility, .ready, .active, .repairRequired, .removing].contains(next)
         case .repairRequired:
             return [.checkingCompatibility, .downloading, .verifyingArchive, .ready, .installed, .removing, .installationFailed].contains(next)
         case .incompatible:
             return [.checkingCompatibility, .available, .notInstalled, .removing].contains(next)
         case .installationFailed:
-            return [.available, .checkingCompatibility, .downloading, .verifyingArchive, .repairRequired, .notInstalled].contains(next)
+            return [.available, .checkingCompatibility, .downloading, .verifyingArchive, .repairRequired, .ready, .installed, .notInstalled].contains(next)
         case .removing:
             return [.removed, .notInstalled, .repairRequired].contains(next)
         }
@@ -241,6 +241,14 @@ struct RuntimeReleaseManifest: Codable, Equatable, Sendable {
         let sourceAvailabilityNote: String
     }
 
+    struct RecoverySource: Codable, Equatable, Sendable {
+        let kind: String
+        let url: URL?
+        let expectedBytes: Int64
+        let sha256: String
+        let requiresApproval: Bool
+    }
+
     let schemaVersion: Int
     let id: String
     let family: StandardRuntime.RuntimeEngine
@@ -259,9 +267,17 @@ struct RuntimeReleaseManifest: Codable, Equatable, Sendable {
     let expectedArchiveBytes: Int64
     let archiveSHA256: String
     let extractedWineBytes: Int64
+    let extractedWineRegularBytes: Int64?
+    let extractedWineSymlinkBytes: Int64?
+    let extractedPatchingBytes: Int64?
     let extractionLayout: ExtractionLayout
     let supportedHostArchitectures: [StandardRuntime.RuntimeArchitecture]
+    let guestArchitectures: [String]?
     let minimumMacOSVersion: String
+    let signingRequirement: String?
+    let recoverySources: [RecoverySource]?
+    let pinnedSymlinkTargets: [String: String]?
+    let requiredLicenseEntries: [String]?
     let requiredSystemComponents: [String]
     let graphicsCapabilities: GraphicsCapabilities
     let supportedX87Strategies: [X87Backend]
@@ -276,6 +292,19 @@ struct RuntimeReleaseManifest: Codable, Equatable, Sendable {
     let minimumLauncherVersion: String
     let maximumLauncherVersion: String?
     let licenseAttribution: LicenseAttribution
+}
+
+/// Comparison report proving equivalence (or listing exact differences) between two
+/// staged/installed runtime trees (e.g., official network download vs local archive import).
+struct RuntimeEquivalenceReport: Equatable, Sendable {
+    let runtimeID: String
+    let checkedFiles: Int
+    let checkedSymlinks: Int
+    let mismatches: [String]
+
+    var isEquivalent: Bool {
+        mismatches.isEmpty
+    }
 }
 
 /// Persisted state entry inside `RuntimeRegistry`.

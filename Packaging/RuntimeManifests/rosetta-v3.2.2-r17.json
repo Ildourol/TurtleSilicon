@@ -16,17 +16,24 @@
   "archiveFilename": "WoWSilicon-3.2.2.dmg",
   "expectedArchiveBytes": 160097681,
   "archiveSHA256": "53771ef7595371cdd31db1a1269df481750c4e33f479ad862bb94376427d894c",
-  "extractedWineBytes": 427819008,
+  "extractedWineBytes": 407600841,
+  "extractedWineRegularBytes": 407600761,
+  "extractedWineSymlinkBytes": 80,
+  "extractedPatchingBytes": 19132099,
   "extractionLayout": {
     "archiveRootApp": "WoWSilicon.app",
     "wineSourceRelativePath": "Contents/Resources/Wine",
-    "patchingSourceRelativePath": "Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Contents/Resources/Patching",
+    "patchingSourceRelativePath": "Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Patching",
     "stagedWineDirectory": "Wine",
     "stagedPatchingDirectory": "Patching",
-    "optionalX87SourceRelativePath": "Contents/Resources/X87"
+    "optionalX87SourceRelativePath": null
   },
   "supportedHostArchitectures": [
     "arm64"
+  ],
+  "guestArchitectures": [
+    "i386",
+    "x86_64"
   ],
   "minimumMacOSVersion": "26.2",
   "measuredBinaryMinOS": {
@@ -35,8 +42,49 @@
     "lib/wine/x86_64-unix/mtld3d.so": "15.0.0",
     "lib/external/libMoltenVK.dylib": "11.0.0",
     "lib/external/libvulkan_kosmickrisp.dylib": "26.5.0",
-    "note": "Parsed from actual v3.2.2 DMG Mach-O LC_BUILD_VERSION platform 1. Do not equate launcher deployment target macOS 14.0 with r17 Wine binary compatibility."
+    "lib/external/libvulkan.1.dylib": "26.0.0",
+    "lib/external/libgmp.10.dylib": "26.0.0",
+    "Patching/rosettax87/rosettax87": "26.0.0",
+    "Patching/x87sidecar/x87sidecar": "14.0.0",
+    "note": "Parsed from actual v3.2.2 DMG Mach-O LC_BUILD_VERSION platform 1. Do not equate launcher deployment target macOS 14.0 with r17 Wine binary compatibility. DMG uses flat bundle layout Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Patching (self-contained; includes Wine r17, graphics backends, winerosetta, libSiliconPatch, vanilla-tweaks, rosettax87, and x87sidecar v1.7.0)."
   },
+  "signingRequirement": "Upstream DMG binaries are retained unmodified; do not strip, recompile, or alter signatures to reduce size. lib/external/libvulkan.1.dylib carries Homebrew LC_ID_DYLIB (/usr/local/opt/vulkan-loader/lib/libvulkan.1.dylib) and is resolved via relative symlink lib/wine/x86_64-unix/libvulkan.1.dylib.",
+  "recoverySources": [
+    {
+      "kind": "official_release_archive",
+      "url": "https://github.com/WoWSilicon/WoWSilicon/releases/download/v3.2.2/WoWSilicon-3.2.2.dmg",
+      "expectedBytes": 160097681,
+      "sha256": "53771ef7595371cdd31db1a1269df481750c4e33f479ad862bb94376427d894c",
+      "requiresApproval": false
+    },
+    {
+      "kind": "local_archive",
+      "url": null,
+      "expectedBytes": 160097681,
+      "sha256": "53771ef7595371cdd31db1a1269df481750c4e33f479ad862bb94376427d894c",
+      "requiresApproval": false
+    }
+  ],
+  "pinnedSymlinkTargets": {
+    "bin/msidb": "wine",
+    "bin/msiexec": "wine",
+    "bin/notepad": "wine",
+    "bin/regedit": "wine",
+    "bin/regsvr32": "wine",
+    "bin/wineboot": "wine",
+    "bin/winecfg": "wine",
+    "bin/wineconsole": "wine",
+    "bin/winedbg": "wine",
+    "bin/winefile": "wine",
+    "bin/winemine": "wine",
+    "bin/winepath": "wine",
+    "lib/wine/x86_64-unix/libvulkan.1.dylib": "../../external/libvulkan.1.dylib"
+  },
+  "requiredLicenseEntries": [
+    "Patching/d9vk/LICENSE",
+    "Patching/vanilla-tweaks/LICENSE",
+    "Patching/x87sidecar/LICENSE"
+  ],
   "requiredSystemComponents": [
     "apple-rosetta-2"
   ],
@@ -179,10 +227,114 @@
     {
       "relativePath": "lib/external/libMoltenVK.dylib",
       "sha256": "db1a839363fd92d0ca002b2c229469710fff105583594f03066e30a9b21926b7",
-      "bytes": null,
+      "bytes": 5514336,
       "isExecutable": false,
       "requiredArch": "x86_64",
       "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libSDL2-2.0.0.dylib",
+      "sha256": "443e677dccb485b427b5a2252461ca81aebaaf00f6ef3594b32acff5982913f4",
+      "bytes": 1530704,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libfreetype.6.dylib",
+      "sha256": "2980d8899432e746602f6990bc57981d747ea5180bd7dc32e7221f1b46ee627f",
+      "bytes": 635168,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libgmp.10.dylib",
+      "sha256": "1c996fa58eac75de4022c1a324e36c7fb3d04e39012cdaa0210185a87b0a4377",
+      "bytes": 424760,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libgnutls.30.dylib",
+      "sha256": "ebf3fb20fe9ff0731c724e57710b891710d32fee521e6a52db8f2deb6e9cb2a5",
+      "bytes": 1997368,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libhogweed.6.dylib",
+      "sha256": "0fc8f19aea5b6a1352ead2a000a4f89f5cb4f93c3ae5c7e4a86f637a8992a327",
+      "bytes": 267496,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libidn2.0.dylib",
+      "sha256": "8d588802b401059cc8d64d4845ca154806f98447990c5d6c1214decb0b3deb9a",
+      "bytes": 210624,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libintl.8.dylib",
+      "sha256": "8915ffc68ff111a56ac3c0da138823bf2fb898af09329c300447d8ecaf57efcf",
+      "bytes": 189872,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libnettle.8.dylib",
+      "sha256": "a34914a2829a6e7ac0aa64f4d908adc50428d6f76b997ada335b5a7f8627c703",
+      "bytes": 295728,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libp11-kit.0.dylib",
+      "sha256": "4ba447ce08b3287249c935ffbde40daf55af82c3bed5edfa5d58cf9334dc3f55",
+      "bytes": 1431184,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libpng16.16.dylib",
+      "sha256": "130da76cce17abc7b75b73df49a3f433bb9fe731a5248305bf839ed8620b5ed2",
+      "bytes": 172744,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libtasn1.6.dylib",
+      "sha256": "f4afa379a06a14277e6496a15e423220dde7422460ad928f5ec9e6e2f3826e6c",
+      "bytes": 68800,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libunistring.5.dylib",
+      "sha256": "1c6ad5ca707d27a1a87e0dd351898366bff69a43b4cb86e1c41d66299fc29f40",
+      "bytes": 2026992,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/x86_64-unix/libvulkan.1.dylib",
+      "sha256": "028ae4b064efa4bef93ff421905fa1a30d6d994ec0d0a662459042201b72244f",
+      "bytes": 588912,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": true
     }
   ],
   "requiredPatchingFiles": [
@@ -233,6 +385,30 @@
       "isExecutable": false,
       "requiredArch": null,
       "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "rosettax87/rosettax87",
+      "sha256": "67cbdd70e2edb0866f9e8356c257eb3cad826205cbb729e59f8964b1858cd790",
+      "bytes": 343984,
+      "isExecutable": true,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "rosettax87/libRuntimeRosettax87",
+      "sha256": "d5f065eb9c25481e060631d5681ed068db39d5365a4ad8fb1f9872839ea98cd2",
+      "bytes": 302712,
+      "isExecutable": true,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "x87sidecar/x87sidecar",
+      "sha256": "30c151a7f5b583ca2a2b51f57b1b52d5ad3a3ede7b87d782c27c950486e9a10f",
+      "bytes": 527344,
+      "isExecutable": true,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
     }
   ],
   "forbiddenPatchingEntries": [
@@ -253,8 +429,13 @@
       "KosmicKrisp (MIT)",
       "DXVK / d9vk (zlib/libpng)",
       "mtld3d v0.7.0 (see license)",
-      "vanilla-tweaks (MIT)"
+      "vanilla-tweaks (MIT)",
+      "x87sidecar v1.7.0 (MIT)",
+      "rosettax87 (verify upstream license)",
+      "winerosetta (verify upstream license)",
+      "libSiliconPatch (verify upstream license)",
+      "Bundled external dylibs: SDL2, FreeType, GMP, GnuTLS, Hogweed, Nettle, libidn2, libintl, p11-kit, libpng16, libtasn1, libunistring, Vulkan-Loader"
     ],
-    "sourceAvailabilityNote": "Verified v3.2.2 release DMG (160,097,681 bytes). Apple Rosetta 2 is NOT redistributed and must be installed through Apple softwareupdate."
+    "sourceAvailabilityNote": "Verified self-contained v3.2.2 release DMG (160,097,681 bytes). Only 3 license files ship inside the DMG (d9vk/LICENSE, vanilla-tweaks/LICENSE, x87sidecar/LICENSE); Wine/WoWSilicon/external-dylib license texts must be verified before public redistribution. Apple Rosetta 2 is NOT redistributed and must be installed through Apple softwareupdate."
   }
 }

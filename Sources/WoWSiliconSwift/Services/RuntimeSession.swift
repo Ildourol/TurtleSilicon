@@ -91,7 +91,10 @@ enum RuntimeSession {
 
     private static func currentStamp(for descriptor: StandardRuntime.RuntimeDescriptor) -> VerificationStamp? {
         let root = StandardRuntime.installedRoot(descriptor: descriptor, storageBase: home)
-        let wineBin = root.appendingPathComponent("Wine/bin/wine")
+        let wineBinPath = descriptor.engine == .fex
+            ? "Wine/lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine"
+            : "Wine/bin/wine"
+        let wineBin = root.appendingPathComponent(wineBinPath)
         let lockName = descriptor.engine == .fex ? "arm64-runtime-lock.json" : "runtime-lock.json"
         let lockFile = root.appendingPathComponent("Wine/share/wowsilicon/\(lockName)")
         let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]

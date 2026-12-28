@@ -855,6 +855,9 @@ enum RuntimeImportService {
                     throw RuntimeImportError.unsafePath("Unable to inspect '\(relativePath)'.")
                 }
                 let fileType = Int32(st.st_mode) & Int32(S_IFMT)
+                guard (Int(st.st_mode) & 0o6000) == 0 else {
+                    throw RuntimeImportError.unsafePath("Setuid/setgid bit rejected on '\(relativePath)'.")
+                }
                 let sanitizedMode = Int(st.st_mode) & 0o755
 
                 switch fileType {

@@ -25,7 +25,7 @@ Both packages are **inspected in the official upstream archive** on Windows; nei
 | Upstream | `WoWSilicon/WoWSilicon` `Preview3.3.0` (`2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e`) | `WoWSilicon/WoWSilicon` `v3.2.2` (`5276d92627f26334f6580270eabadf22361d3717`) |
 | Runtime revision | 18 | 17 |
 | Archive | `WoWSilicon_3.3.0_Preview.zip`, **199,199,827 B**, SHA-256 `b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a` | `WoWSilicon-3.2.2.dmg`, **160,097,681 B**, SHA-256 `53771ef7595371cdd31db1a1269df481750c4e33f479ad862bb94376427d894c` |
-| Extracted Wine | 569,826,843 B across 1,850 entries (14 relative symlinks, 0 special files; 2,083 total ZIP entries) | 427,819,008 B (`extractedWineBytes` in manifest) |
+| Extracted Wine | `569,826,716` B regular + `127` B symlink targets = `569,826,843` B across `1,835` regular + `15` relative symlinks (`2,083` total ZIP entries); `Patching/` `27,144,355` B | `407,600,761` B regular (`Wine/`, `1,813` regular + `13` relative symlinks) + `19,132,099` B (`Patching/`, `14` regular) = `426,732,860` B |
 | Host architecture | `arm64` | `arm64` (runs x86_64 Wine via Apple Rosetta 2) |
 | Wine | 11.13, commit `37540b5d94ac1c86e2599ef55d7f3a15e3237ce8` | 11.13, commit `37540b5d94ac1c86e2599ef55d7f3a15e3237ce8` |
 | Translation layer | FEX `e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6` | Apple Rosetta 2 (not redistributed; `requiredSystemComponents: ["apple-rosetta-2"]`) |
@@ -45,10 +45,10 @@ Both packages are **inspected in the official upstream archive** on Windows; nei
 | Layer | Responsibility | Current evidence |
 |---|---|---|
 | Launcher UI / session state | Runtime selection, install/verify/repair/remove controls, status display | Observed in source (`RuntimeSection.swift`, `RuntimeSession`); UI integration pending macOS review |
-| Provider contract | Engine-specific compatibility, graphics, x87, DLL loader, launch environment, verification rules | Observed in source ([`RuntimeProvider.swift`](../../Sources/WoWSiliconSwift/Services/RuntimeProvider.swift), [`RuntimeModels.swift`](../../Sources/WoWSiliconSwift/Services/RuntimeModels.swift), working tree `dde4d33c7f8cea46dcb0aea2c62f87441b2dae53`, untracked/pending review) |
-| Declarative manifests | Pinned archive/file identity, extraction layout, forbidden entries, provenance | Present in [`Packaging/RuntimeManifests/`](../../Packaging/RuntimeManifests); offline-checked on Windows; macOS decode/tests pending |
+| Provider contract | Engine-specific compatibility, graphics, x87, DLL loader, launch environment, verification rules | Observed in source ([`RuntimeProvider.swift`](../../Sources/WoWSiliconSwift/Services/RuntimeProvider.swift), [`RuntimeModels.swift`](../../Sources/WoWSiliconSwift/Services/RuntimeModels.swift)); tracked in Git, pending macOS CI compilation/tests |
+| Declarative manifests | Pinned archive/file identity, extraction layout, symlink targets, forbidden entries, license/signing provenance | Present in [`Packaging/RuntimeManifests/`](../../Packaging/RuntimeManifests); V3.0 version-lock verified offline on Windows; macOS decode/tests pending |
 | Storage | `Runtimes/<id>/{current,previous}`, staging, per-runtime bottles and client overlays | Observed in source (`StandardRuntime.swift`, `RuntimeSession.swift`); pending macOS CI tests |
-| Lifecycle | Download, verify, extract, activate, rollback, uninstall, import/migration contract | Observed for Rosetta r17 (`RosettaInstaller.swift`, `StandardRuntime.swift`); generic FEX/import flows modeled but pending implementation/tests |
+| Lifecycle | Download, verify, extract, activate, equivalence check, rollback, uninstall, import/migration contract | Tracked in Git (`RosettaInstaller`, `StandardRuntime`, `RuntimeDownloader`, `RuntimeArchiveExtractor`, `RuntimeImportService`, `RuntimeRegistry`, `UniversalRuntimeManager`); pending macOS CI tests |
 | Client isolation | Private per-runtime client overlays, DLL loader ownership, graphics isolation | Observed in source (`RuntimeSession.swift`, `PatchService`, `ModService`, `GraphicsRuntime.swift`); pending M4 verification |
 | Supply chain | Pinned checksums, host allow-list, symlink containment, license/source review | Offline-checked on Windows; source availability gaps open; pending macOS tests |
 
@@ -81,7 +81,7 @@ Full runbooks: [Runtime Lifecycle](../runtime/RUNTIME_LIFECYCLE.md), [Runtime Ma
 
 | Claim class | Status in this documentation set |
 |---|---|
-| Observed in source | Provider, lifecycle, storage, isolation, and manifest schema facts are cited to repo files; new provider files are untracked in the current working tree |
+| Observed in source | Provider, lifecycle, storage, isolation, V3.0 version-lock, and manifest schema facts are cited to repo files tracked on `feat/0.2.0-dll-manager` |
 | Inspected in official archive | Runtime hashes, sizes, Mach-O minimum macOS values, wrapper details, archive inventory, and licenses were inspected offline on Windows |
 | Offline-checked on Windows | Documentation/link checks and static script checks only; no Swift compilation or macOS runtime behavior |
 | Pending macOS CI compilation/tests | `swift build`, `swift test` (including 27 new runtime cases reported in [STANDARD-STATUS](../build/STANDARD-STATUS.md)), ad hoc DMG packaging and mounted verification |

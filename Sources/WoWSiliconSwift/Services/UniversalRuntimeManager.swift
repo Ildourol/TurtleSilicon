@@ -198,7 +198,39 @@ enum UniversalRuntimeManager {
             let loaded = RuntimeRegistry.load(storageBase: storageBase)
             var registry = loaded.registry
             let canPersist = !loaded.persistenceBlocked
+            let previousRecord = registry.records[descriptor.id]
+            let wasUsable = previousRecord?.isUsable == true
+            func saveIfAllowed() {
+                if canPersist {
+                    try? RuntimeRegistry.save(registry, storageBase: storageBase)
+                }
+            }
 
+            let provider = RuntimeProviders.provider(for: descriptor.engine)
+            let appleRosettaOK = descriptor.engine == .rosetta ? await RosettaInstaller.appleAvailable() : false
+            let compat = provider.checkHostCompatibility(
+                currentMacOS: ProcessInfo.processInfo.operatingSystemVersion,
+                isARM64Host: RuntimeHostProbe.isARM64Host(),
+                isAppleRosettaInstalled: appleRosettaOK
+            )
+            guard compat.isSupported else {
+                if !wasUsable {
+                    try? registry.recordTransition(
+                        id: descriptor.id,
+                        to: .incompatible,
+                        failureStage: "checking_compatibility",
+                        failureReason: compat.reasons.first ?? compat.summary
+                    )
+                    saveIfAllowed()
+                }
+                throw RosettaInstallerError.unsupportedHost(compat.reasons.first ?? compat.summary)
+            }
+            if descriptor.engine == .rosetta && !compat.missingSystemDependencies.isEmpty {
+                throw RosettaInstallerError.appleRosettaMissing
+            }
+
+            try? registry.recordTransition(id: descriptor.id, to: .verifyingArchive)
+            saveIfAllowed()
             progress(InstallProgress(
                 runtimeID: descriptor.id,
                 stage: .verifyingArchive,
@@ -208,35 +240,56 @@ enum UniversalRuntimeManager {
                 detail: "Verifying local archive checksum and size…"
             ))
 
-            let installedRoot = try await RuntimeArchiveExtractor.installLocalArchive(
-                at: archiveURL,
-                descriptor: descriptor,
-                storageBase: storageBase
-            ) { frac in
-                progress(InstallProgress(
-                    runtimeID: descriptor.id,
-                    stage: frac < 0.9 ? .extracting : .installing,
-                    fraction: min(max(frac, 0), 1),
-                    bytesPerSecond: nil,
-                    estimatedRemainingSeconds: nil,
-                    detail: "Installing from local archive…"
-                ))
-            }
-            RuntimeSession.invalidateVerificationCache(for: descriptor.id)
+            do {
+                let installedRoot = try await RuntimeArchiveExtractor.installLocalArchive(
+                    at: archiveURL,
+                    descriptor: descriptor,
+                    storageBase: storageBase
+                ) { frac in
+                    let stage: RuntimeLifecycleState = frac < 0.15 ? .verifyingArchive : (frac < 0.7 ? .extracting : (frac < 0.9 ? .verifyingComponents : .installing))
+                    progress(InstallProgress(
+                        runtimeID: descriptor.id,
+                        stage: stage,
+                        fraction: min(max(frac, 0), 1),
+                        bytesPerSecond: nil,
+                        estimatedRemainingSeconds: nil,
+                        detail: frac < 0.15 ? "Verifying local archive checksum and size…" : "Installing from local archive…"
+                    ))
+                }
+                RuntimeSession.invalidateVerificationCache(for: descriptor.id)
 
-            let record = try registry.recordTransition(
-                id: descriptor.id,
-                to: .installed,
-                installedPath: installedRoot.path,
-                installedBytes: RuntimeSession.installedSize(for: descriptor),
-                sourceKind: .localArchive,
-                lastVerifiedAt: Date(),
-                fingerprint: descriptor.sha256
-            )
-            if canPersist {
-                try? RuntimeRegistry.save(registry, storageBase: storageBase)
+                try? registry.recordTransition(id: descriptor.id, to: .verifyingComponents)
+                try? registry.recordTransition(id: descriptor.id, to: .installing)
+                let record = try registry.recordTransition(
+                    id: descriptor.id,
+                    to: .installed,
+                    installedPath: installedRoot.path,
+                    installedBytes: RuntimeSession.installedSize(for: descriptor),
+                    sourceKind: .localArchive,
+                    lastVerifiedAt: Date(),
+                    fingerprint: descriptor.sha256
+                )
+                saveIfAllowed()
+                return record
+            } catch {
+                // Preserve an already working installation if local reinstall fails before activation.
+                if wasUsable, let prev = previousRecord {
+                    var preserved = prev
+                    preserved.failureStage = "local_archive"
+                    preserved.failureReason = error.localizedDescription
+                    preserved.updatedAt = Date()
+                    registry.records[descriptor.id] = preserved
+                } else {
+                    try? registry.recordTransition(
+                        id: descriptor.id,
+                        to: .installationFailed,
+                        failureStage: registry.records[descriptor.id]?.state.rawValue ?? "local_archive",
+                        failureReason: error.localizedDescription
+                    )
+                }
+                saveIfAllowed()
+                throw error
             }
-            return record
         }
     }
 
@@ -369,6 +422,34 @@ enum UniversalRuntimeManager {
                 return .unsupportedOS
             case .invalidRuntime, .checksumMismatch, .sizeMismatch, .missingComponent, .unsafeArchiveEntry:
                 return .invalidRuntime
+            default:
+                return .unknown
+            }
+        }
+        if let downloader = error as? RuntimeDownloaderError {
+            switch downloader {
+            case .archiveMissing:
+                return .missingRuntime
+            case .sizeMismatch, .checksumMismatch, .invalidDescriptor:
+                return .invalidRuntime
+            case .storageFailed, .invalidDownloadDirectory:
+                return .permissionFailure
+            default:
+                return .unknown
+            }
+        }
+        if let extractor = error as? RuntimeArchiveExtractorError {
+            switch extractor {
+            case .archiveMissing:
+                return .missingRuntime
+            case .sizeMismatch, .checksumMismatch, .verificationFailed, .invalidArchive,
+                 .zip64Unsupported, .entryLimitExceeded, .uncompressedSizeLimitExceeded,
+                 .compressionRatioExceeded, .unsafeArchiveEntry, .missingExpectedEntry,
+                 .missingComponent, .appBundleNotFound, .invalidStage, .archiveFormatMismatch,
+                 .unsupportedArchiveFormat, .invalidDescriptor:
+                return .invalidRuntime
+            case .stagingFailed, .activationFailed:
+                return .permissionFailure
             default:
                 return .unknown
             }

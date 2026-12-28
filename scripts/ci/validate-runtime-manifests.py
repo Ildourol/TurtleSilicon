@@ -91,6 +91,11 @@ EXPECTED_PIN_SHA256: Dict[str, Dict[str, str]] = {
         "lib/wine/aarch64-unix/libvulkan.1.dylib": "2f2bacd1f5d3dcc3b7103801bd9371b5b40fbe0cf68869ed419dc77ab380233c",
         "lib/external/libvulkan.1.dylib": "2f2bacd1f5d3dcc3b7103801bd9371b5b40fbe0cf68869ed419dc77ab380233c",
         "lib/external/libvulkan_kosmickrisp.dylib": "52d7b68364e19d744882533d663d69b898bfd294f4248b3313785ad801e23e58",
+        "lib/aarch64/libSDL2-2.0.0.dylib": "f0266a223087f736ed95c723a5b4cbcf6b8d310e5d800f21758862411321f8b9",
+        "lib/aarch64/libfreetype.6.dylib": "375c531879dbacd2cf0426b29b5d3f8277c2a48ca80cec2fe4a4864ca05a649b",
+        "lib/aarch64/libgmp.10.dylib": "2c80c0a5b0458556e2816fffb9c669bfdf48d89ed511c11f25f2ecd1b94b1492",
+        "lib/aarch64/libgnutls.30.dylib": "195a685517d5900725e72f45f61a7a92c391794b6fe9f6354646e8d3943afdcd",
+        "lib/aarch64/libinotify.0.dylib": "0b91f2b25942aedccdddefe6120aa40bc2aa0198ed9f4040f005ff7dbb4cb68d",
         "DllLoader/libDllLdr.dll": "f7ac6193767e092bd6c972cd6203a08bd969275a5c19df3e243b76a7c6007acd",
         "dxvk-kosmickrisp/d3d9.dll": "2a8f5f76a0332665623c96bef0669f5a8ca2de55297f76cf0fcb00951f1ddfab",
         "libSiliconPatch/vanilla/libSiliconPatch.dll": "1ec2b165160b43249f5c1376eaf79f877f9ca11cc9854f1b830ae4dc20248592",
@@ -109,12 +114,28 @@ EXPECTED_PIN_SHA256: Dict[str, Dict[str, str]] = {
         "lib/wine/i386-windows/mtld3d.dll": "19ae5c0a90dba32c8faf1543c80e521737677b3401499282a090e26af27d24cd",
         "lib/wine/x86_64-unix/mtld3d.so": "6f7ec6e4d000c25000ac114c80d90dae86a75aeef3057c0d43590ee6c51de982",
         "lib/external/libMoltenVK.dylib": "db1a839363fd92d0ca002b2c229469710fff105583594f03066e30a9b21926b7",
+        "lib/external/libSDL2-2.0.0.dylib": "443e677dccb485b427b5a2252461ca81aebaaf00f6ef3594b32acff5982913f4",
+        "lib/external/libfreetype.6.dylib": "2980d8899432e746602f6990bc57981d747ea5180bd7dc32e7221f1b46ee627f",
+        "lib/external/libgmp.10.dylib": "1c996fa58eac75de4022c1a324e36c7fb3d04e39012cdaa0210185a87b0a4377",
+        "lib/external/libgnutls.30.dylib": "ebf3fb20fe9ff0731c724e57710b891710d32fee521e6a52db8f2deb6e9cb2a5",
+        "lib/external/libhogweed.6.dylib": "0fc8f19aea5b6a1352ead2a000a4f89f5cb4f93c3ae5c7e4a86f637a8992a327",
+        "lib/external/libidn2.0.dylib": "8d588802b401059cc8d64d4845ca154806f98447990c5d6c1214decb0b3deb9a",
+        "lib/external/libintl.8.dylib": "8915ffc68ff111a56ac3c0da138823bf2fb898af09329c300447d8ecaf57efcf",
+        "lib/external/libnettle.8.dylib": "a34914a2829a6e7ac0aa64f4d908adc50428d6f76b997ada335b5a7f8627c703",
+        "lib/external/libp11-kit.0.dylib": "4ba447ce08b3287249c935ffbde40daf55af82c3bed5edfa5d58cf9334dc3f55",
+        "lib/external/libpng16.16.dylib": "130da76cce17abc7b75b73df49a3f433bb9fe731a5248305bf839ed8620b5ed2",
+        "lib/external/libtasn1.6.dylib": "f4afa379a06a14277e6496a15e423220dde7422460ad928f5ec9e6e2f3826e6c",
+        "lib/external/libunistring.5.dylib": "1c6ad5ca707d27a1a87e0dd351898366bff69a43b4cb86e1c41d66299fc29f40",
+        "lib/wine/x86_64-unix/libvulkan.1.dylib": "028ae4b064efa4bef93ff421905fa1a30d6d994ec0d0a662459042201b72244f",
         "vanilla-tweaks/vanilla-tweaks.exe": "263126914eba9d921305173c0b512823611c71fb3d4a5d2c93a142a2bfcb7721",
         "d9vk/d3d9.dll": "033cef34aafc409075c764684cd97751903f5850b4f8b9d9c09eb5b6e882045e",
         "dxvk-kosmickrisp/d3d9.dll": "61fb0493fff3ece22496a905c7cf56e4b0ee8b04cb145b487aea51866068a7aa",
         "winerosetta/libDllLdr.dll": "ff9955bdd994c27afcca4d319d6a41c6a5bac6091eacae5fd86a58148a1492c3",
         "winerosetta/winerosetta.dll": "6178fac1e7b00ce67b3fa9868b577789bb8d2911d97836b2bd06168cb1b6ec29",
         "libSiliconPatch/vanilla/libSiliconPatch.dll": "1ec2b165160b43249f5c1376eaf79f877f9ca11cc9854f1b830ae4dc20248592",
+        "rosettax87/rosettax87": "67cbdd70e2edb0866f9e8356c257eb3cad826205cbb729e59f8964b1858cd790",
+        "rosettax87/libRuntimeRosettax87": "d5f065eb9c25481e060631d5681ed068db39d5365a4ad8fb1f9872839ea98cd2",
+        "x87sidecar/x87sidecar": "30c151a7f5b583ca2a2b51f57b1b52d5ad3a3ede7b87d782c27c950486e9a10f",
     },
 }
 
@@ -878,6 +899,112 @@ def validate_manifest(
         expected_pins,
     )
 
+    # Optional V3.0 version-lock inventory fields.
+    if "guestArchitectures" in manifest:
+        _check(
+            manifest,
+            "guestArchitectures",
+            lambda value: isinstance(value, list)
+            and bool(value)
+            and all(item in ("i386", "x86_64", "arm64") for item in value),
+            "a non-empty list of 'i386'/'x86_64'/'arm64'",
+            "$",
+            prefix,
+            errors,
+        )
+    for size_key in (
+        "extractedWineRegularBytes",
+        "extractedWineSymlinkBytes",
+        "extractedPatchingBytes",
+    ):
+        if size_key in manifest:
+            _check(
+                manifest,
+                size_key,
+                lambda value: _is_int(value) and value >= 0,
+                "a non-negative integer",
+                "$",
+                prefix,
+                errors,
+            )
+    if "signingRequirement" in manifest:
+        _check(
+            manifest,
+            "signingRequirement",
+            _is_nonempty_str,
+            "a non-empty string",
+            "$",
+            prefix,
+            errors,
+        )
+    if "requiredLicenseEntries" in manifest:
+        lic_entries = manifest.get("requiredLicenseEntries")
+        if not _is_str_list(lic_entries):
+            errors.append(f"{prefix}: $.requiredLicenseEntries must be a list of strings")
+        else:
+            for index, lic_path in enumerate(lic_entries):
+                if not _is_safe_relative_path(lic_path):
+                    errors.append(
+                        f"{prefix}: $.requiredLicenseEntries[{index}] is unsafe: {lic_path!r}"
+                    )
+    if "pinnedSymlinkTargets" in manifest:
+        symlinks = manifest.get("pinnedSymlinkTargets")
+        if not isinstance(symlinks, dict) or not symlinks:
+            errors.append(f"{prefix}: $.pinnedSymlinkTargets must be a non-empty object")
+        else:
+            for link_path, link_target in symlinks.items():
+                if not isinstance(link_path, str) or not _is_safe_relative_path(link_path):
+                    errors.append(
+                        f"{prefix}: $.pinnedSymlinkTargets key is unsafe: {link_path!r}"
+                    )
+                    continue
+                if not isinstance(link_target, str) or not link_target or link_target.startswith("/") or "\\" in link_target or "\x00" in link_target:
+                    errors.append(
+                        f"{prefix}: $.pinnedSymlinkTargets[{link_path!r}] must be a safe relative target"
+                    )
+                    continue
+                # Verify target stays inside the runtime root (no escaping '..').
+                parent_parts = link_path.split("/")[:-1]
+                resolved_parts = list(parent_parts)
+                escaped = False
+                for seg in link_target.split("/"):
+                    if seg in ("", "."):
+                        continue
+                    if seg == "..":
+                        if not resolved_parts:
+                            escaped = True
+                            break
+                        resolved_parts.pop()
+                    else:
+                        resolved_parts.append(seg)
+                if escaped or not resolved_parts:
+                    errors.append(
+                        f"{prefix}: $.pinnedSymlinkTargets[{link_path!r}] escapes or resolves to runtime root: {link_target!r}"
+                    )
+    if "recoverySources" in manifest:
+        recovery = manifest.get("recoverySources")
+        if not isinstance(recovery, list) or not recovery:
+            errors.append(f"{prefix}: $.recoverySources must be a non-empty list")
+        else:
+            for index, src in enumerate(recovery):
+                ctx = f"$.recoverySources[{index}]"
+                if not isinstance(src, dict):
+                    errors.append(f"{prefix}: {ctx} must be an object")
+                    continue
+                kind = src.get("kind")
+                if kind not in ("official_release_archive", "local_archive", "approved_supplement"):
+                    errors.append(f"{prefix}: {ctx}.kind is invalid: {kind!r}")
+                _check(src, "expectedBytes", _is_positive_int, "a positive integer", ctx, prefix, errors)
+                _check_sha(src, "sha256", ctx, prefix, errors)
+                _check(src, "requiresApproval", _is_bool, "a boolean", ctx, prefix, errors)
+                src_url = src.get("url")
+                if kind == "official_release_archive":
+                    _validate_download_url(src_url, archive_format, archive_filename, prefix, errors)
+                elif src_url is not None and not _is_nonempty_str(src_url):
+                    errors.append(f"{prefix}: {ctx}.url must be null or a non-empty string")
+                elif isinstance(src_url, str) and not src_url.startswith("https://"):
+                    errors.append(f"{prefix}: {ctx}.url must use https://")
+
     if manifest_id == "fex-preview-3.3.0-r18":
         _check_fex_exact_pins(manifest, prefix, errors)
     elif manifest_id == "rosetta-v3.2.2-r17":
@@ -887,8 +1014,11 @@ def validate_manifest(
 
 
 _DESCRIPTOR_RE = re.compile(
-    r"static\s+let\s+(\w+)\s*=\s*RuntimeDescriptor\((.*?)\n\s*\)",
+    r"static\s+let\s+(\w+)\s*=\s*RuntimeDescriptor\((.*?)\n    \)",
     re.DOTALL,
+)
+_FILE_PIN_RE = re.compile(
+    r'FilePin\(\s*relativePath:\s*"([^"]+)"\s*,\s*sha256:\s*"([0-9a-fA-F]{64})"',
 )
 
 
@@ -904,19 +1034,58 @@ def _parse_standard_runtime_descriptors(
         descriptor_id = id_match.group(1)
         sha_match = re.search(r'sha256:\s*"([0-9a-fA-F]{64})"', block)
         bytes_match = re.search(r"bytes:\s*([0-9][0-9_]*)", block)
+        rev_match = re.search(r"runtimeRevision:\s*(\d+)", block)
+        url_match = re.search(r'URL\(string:\s*"([^"]+)"\)', block)
+        wine_commit_match = re.search(r'wineCommit:\s*"([0-9a-fA-F]{40})"', block)
+        fex_commit_match = re.search(r'fexCommit:\s*(?:"([0-9a-fA-F]{40})"|nil)', block)
+        fmt_match = re.search(r'archiveFormat:\s*\.(\w+)', block)
         min_match = re.search(r'minimumMacOSVersion:\s*"([^"]+)"', block)
         min_wine_match = re.search(
             r'minimumWineMacOSVersion\s*=\s*"([^"]+)"', block
         )
+        wine_pins_block = re.search(r"requiredWineFiles:\s*\[(.*?)\]", block, re.DOTALL)
+        patch_pins_block = re.search(r"requiredPatchingFiles:\s*\[(.*?)\]", block, re.DOTALL)
+        x87_pins_block = re.search(r"optionalX87Files:\s*\[(.*?)\]", block, re.DOTALL)
+        forbidden_block = re.search(r"forbiddenPatchingEntries:\s*\[(.*?)\]", block, re.DOTALL)
+        symlink_block = re.search(r"pinnedSymlinkTargets:\s*\[(.*?)\]", block, re.DOTALL)
+        symlink_targets = {
+            m.group(1): m.group(2)
+            for m in re.finditer(r'"([^"]+)"\s*:\s*"([^"]+)"', symlink_block.group(1) if symlink_block else "")
+        }
+
+        wine_pins = {
+            m.group(1): m.group(2).lower()
+            for m in _FILE_PIN_RE.finditer(wine_pins_block.group(1) if wine_pins_block else "")
+        }
+        patch_pins = {
+            m.group(1): m.group(2).lower()
+            for m in _FILE_PIN_RE.finditer(patch_pins_block.group(1) if patch_pins_block else "")
+        }
+        x87_pins = {
+            m.group(1): m.group(2).lower()
+            for m in _FILE_PIN_RE.finditer(x87_pins_block.group(1) if x87_pins_block else "")
+        }
+        forbidden_entries = re.findall(r'"([^"]+)"', forbidden_block.group(1)) if forbidden_block else []
+
         descriptors[descriptor_id] = {
             "sha256": sha_match.group(1).lower() if sha_match else None,
             "bytes": int(bytes_match.group(1).replace("_", ""))
             if bytes_match
             else None,
+            "runtimeRevision": int(rev_match.group(1)) if rev_match else None,
+            "url": url_match.group(1) if url_match else None,
+            "wineCommit": wine_commit_match.group(1).lower() if wine_commit_match else None,
+            "fexCommit": fex_commit_match.group(1).lower() if (fex_commit_match and fex_commit_match.group(1)) else None,
+            "archiveFormat": fmt_match.group(1) if fmt_match else None,
             "minimumMacOSVersion": min_match.group(1) if min_match else None,
             "minimumWineMacOSVersion": min_wine_match.group(1)
             if min_wine_match
             else None,
+            "requiredWineFiles": wine_pins,
+            "requiredPatchingFiles": patch_pins,
+            "optionalX87Files": x87_pins,
+            "forbiddenPatchingEntries": forbidden_entries,
+            "pinnedSymlinkTargets": symlink_targets,
         }
     return descriptors
 
@@ -995,6 +1164,85 @@ def _cross_check_standard_runtime(
                 f"StandardRuntime.swift: descriptor {manifest_id} "
                 f"minimumMacOSVersion {descriptor_min!r} does not match manifest "
                 f"{manifest_min!r}"
+            )
+
+        if descriptor.get("runtimeRevision") != manifest.get("runtimeRevision"):
+            errors.append(
+                f"StandardRuntime.swift: descriptor {manifest_id} runtimeRevision "
+                f"{descriptor.get('runtimeRevision')!r} does not match manifest "
+                f"{manifest.get('runtimeRevision')!r}"
+            )
+        if descriptor.get("url") != manifest.get("downloadURL"):
+            errors.append(
+                f"StandardRuntime.swift: descriptor {manifest_id} url "
+                f"{descriptor.get('url')!r} does not match manifest "
+                f"{manifest.get('downloadURL')!r}"
+            )
+        if descriptor.get("wineCommit") != manifest.get("wineCommitSHA"):
+            errors.append(
+                f"StandardRuntime.swift: descriptor {manifest_id} wineCommit "
+                f"{descriptor.get('wineCommit')!r} does not match manifest "
+                f"{manifest.get('wineCommitSHA')!r}"
+            )
+        if descriptor.get("fexCommit") != manifest.get("fexCommitSHA"):
+            errors.append(
+                f"StandardRuntime.swift: descriptor {manifest_id} fexCommit "
+                f"{descriptor.get('fexCommit')!r} does not match manifest "
+                f"{manifest.get('fexCommitSHA')!r}"
+            )
+        if descriptor.get("archiveFormat") != manifest.get("archiveFormat"):
+            errors.append(
+                f"StandardRuntime.swift: descriptor {manifest_id} archiveFormat "
+                f"{descriptor.get('archiveFormat')!r} does not match manifest "
+                f"{manifest.get('archiveFormat')!r}"
+            )
+
+        # Cross-check per-file Wine and Patching pins 1:1 (including Rosetta optionalX87Files).
+        manifest_wine = {
+            item["relativePath"]: item["sha256"].lower()
+            for item in manifest.get("requiredWineFiles", [])
+            if isinstance(item, dict) and isinstance(item.get("relativePath"), str) and isinstance(item.get("sha256"), str)
+        }
+        desc_wine = descriptor.get("requiredWineFiles", {})
+        if desc_wine and manifest_wine != desc_wine:
+            only_manifest = sorted(set(manifest_wine) - set(desc_wine))
+            only_desc = sorted(set(desc_wine) - set(manifest_wine))
+            mismatched = sorted(k for k in set(manifest_wine) & set(desc_wine) if manifest_wine[k] != desc_wine[k])
+            errors.append(
+                f"StandardRuntime.swift: descriptor {manifest_id} requiredWineFiles drift "
+                f"(only_manifest={only_manifest}, only_descriptor={only_desc}, mismatched={mismatched})"
+            )
+
+        manifest_patch = {
+            item["relativePath"]: item["sha256"].lower()
+            for item in manifest.get("requiredPatchingFiles", [])
+            if isinstance(item, dict) and isinstance(item.get("relativePath"), str) and isinstance(item.get("sha256"), str)
+        }
+        desc_patch = dict(descriptor.get("requiredPatchingFiles", {}))
+        desc_patch.update(descriptor.get("optionalX87Files", {}))
+        if desc_patch and manifest_patch != desc_patch:
+            only_manifest = sorted(set(manifest_patch) - set(desc_patch))
+            only_desc = sorted(set(desc_patch) - set(manifest_patch))
+            mismatched = sorted(k for k in set(manifest_patch) & set(desc_patch) if manifest_patch[k] != desc_patch[k])
+            errors.append(
+                f"StandardRuntime.swift: descriptor {manifest_id} requiredPatchingFiles drift "
+                f"(only_manifest={only_manifest}, only_descriptor={only_desc}, mismatched={mismatched})"
+            )
+
+        manifest_forbidden = manifest.get("forbiddenPatchingEntries", [])
+        desc_forbidden = descriptor.get("forbiddenPatchingEntries", [])
+        if desc_forbidden and set(manifest_forbidden) != set(desc_forbidden):
+            errors.append(
+                f"StandardRuntime.swift: descriptor {manifest_id} forbiddenPatchingEntries "
+                f"{desc_forbidden!r} does not match manifest {manifest_forbidden!r}"
+            )
+
+        manifest_symlinks = manifest.get("pinnedSymlinkTargets")
+        desc_symlinks = descriptor.get("pinnedSymlinkTargets", {})
+        if isinstance(manifest_symlinks, dict) and desc_symlinks != manifest_symlinks:
+            errors.append(
+                f"StandardRuntime.swift: descriptor {manifest_id} pinnedSymlinkTargets "
+                "does not match manifest"
             )
 
 

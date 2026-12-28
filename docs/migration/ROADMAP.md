@@ -12,6 +12,16 @@ These release milestones supplement the engineering stages below. Keep the UI sm
 | 0.4.0 graphics | Compare Metal and DXVK with identical settings, foreground and background frame pacing, p95/p99 frame times, cursor, Retina, focus, sleep and external display recovery. Test one limiter at a time. Keep experimental graphics off until measured. |
 | 1.0.0 stable | Freeze the tested matrix. Require clean install, upgrade, backup restore, repeated launches and sustained M4 gameplay with every required DLL verified. Resolve blockers, review runtime source and notices, validate signing, mounted hashes and rollback. Obtain explicit release approval. |
 
+### 0.3.0 Efficiency Stage Plan (Post-V3.0 Verified Distribution)
+
+Prerequisite: V3.0 official full-archive lightweight DMG verified on M4 (both `rosetta-v3.2.2-r17` and `fex-preview-3.3.0-r18` cold download, local-archive import equivalence, offline switching, and isolated full-set DLL compatibility). Keep `WowTurbo` disabled and keep zero bundled runtime payloads.
+
+1. **Matched M4 baseline (no tuning changes yet):** Run `scripts/ci/compare_benchmark.py` and `docs/migration/templates/five-way-benchmark.csv` using identical client build, resolution, route, graphics settings, DLL list, and power mode. Capture idle launcher CPU/RSS, active gameplay CPU/RSS, repeated-launch memory delta (5 launches), energy impact, thermal state, p95/p99 frame times, and cold/warm launch times.
+2. **Launcher idle & polling efficiency (one change at a time):** Profile `WineProcessMonitor`, `RuntimeSession` warm-launch verification stamp (inner `wine.app` binary on FEX), dashboard refresh timers, and retained async tasks. Eliminate redundant filesystem scans and background polling while idle without loosening isolation or safety checks.
+3. **Storage & cache hygiene (no compact repacks):** Measure real disk footprint of launcher `.app`/DMG, cold downloads (`160.10 MB` Rosetta / `199.20 MB` FEX), extracted runtimes (`407.60 MB` Wine + `19.13 MB` Patching for Rosetta; `569.83 MB` Wine + `27.14 MB` Patching for FEX), peak staging headroom, bottles, and shader caches. Verify safe cleanup of completed downloads/staging without ever deleting installed runtimes, bottles, or client data.
+4. **Targeted regression gate:** Re-run identical matched M4 measurements after each single change; reject any regression in FPS, 1% lows, p95/p99 frame pacing, startup time, thermal throttling, or DLL compatibility. Record measured vs pending numbers strictly — never fabricate performance claims.
+5. **Exit criteria:** Reproducible matched before/after benchmark tables, verified zero memory leak growth across repeated launches, zero disabled upstream optimizations in `config/performance/optimization-registry.json`, and explicit owner sign-off before advancing to `0.4.0 graphics`.
+
 Next launch target: one approved native ARM64 test candidate, one isolated full-set end test and a written pass/fail report. CI alone cannot confirm a stable release.
 
 

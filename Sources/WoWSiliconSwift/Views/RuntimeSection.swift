@@ -237,8 +237,10 @@ struct RuntimeSection: View {
                     if !isActive {
                         Button("Select") { confirmation = .switchProfile }
                     }
-                    if !isActive {
+                    if !isActive || stateLabel == RuntimeLifecycleState.repairRequired.displayName {
                         Button("Repair...") { confirmation = .download(descriptor) }
+                    }
+                    if !isActive {
                         if hasRollback { Button("Roll Back...") { confirmation = .rollback(descriptor) } }
                         Button("Uninstall...") { confirmation = .uninstall(descriptor) }
                     }
@@ -323,7 +325,10 @@ struct RuntimeSection: View {
                     let sink: @MainActor @Sendable (UniversalRuntimeManager.InstallProgress) -> Void = { p in
                         activeProgress = p
                     }
-                    _ = try await UniversalRuntimeManager.install(descriptor: descriptor) { progress in
+                    _ = try await UniversalRuntimeManager.install(
+                        descriptor: descriptor,
+                        forceRedownload: StandardRuntime.isInstalled(descriptor: descriptor, storageBase: RuntimeSession.home)
+                    ) { progress in
                         Task { @MainActor in sink(progress) }
                     }
                     statusMessage = "\(descriptor.releaseTag) installed and verified."

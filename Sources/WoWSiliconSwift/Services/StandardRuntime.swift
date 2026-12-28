@@ -121,6 +121,59 @@ enum StandardRuntime {
         let requiredPatchingFiles: [FilePin]
         let optionalX87Files: [FilePin]
         let forbiddenPatchingEntries: [String]
+        let pinnedSymlinkTargets: [String: String]
+
+        init(
+            schemaVersion: Int,
+            id: String,
+            displayName: String,
+            engine: RuntimeEngine,
+            releaseTag: String,
+            url: URL,
+            sha256: String,
+            bytes: Int64,
+            runtimeRevision: Int,
+            wineVersion: String,
+            wineCommit: String,
+            fexCommit: String?,
+            mtld3dVersion: String,
+            minimumMacOSVersion: String,
+            architecture: RuntimeArchitecture,
+            archiveFormat: RuntimeArchiveFormat,
+            lockFileRelativePath: String,
+            arm64LockFileRelativePath: String?,
+            requiredWineDirectories: [String],
+            requiredWineFiles: [FilePin],
+            requiredPatchingFiles: [FilePin],
+            optionalX87Files: [FilePin],
+            forbiddenPatchingEntries: [String],
+            pinnedSymlinkTargets: [String: String] = [:]
+        ) {
+            self.schemaVersion = schemaVersion
+            self.id = id
+            self.displayName = displayName
+            self.engine = engine
+            self.releaseTag = releaseTag
+            self.url = url
+            self.sha256 = sha256
+            self.bytes = bytes
+            self.runtimeRevision = runtimeRevision
+            self.wineVersion = wineVersion
+            self.wineCommit = wineCommit
+            self.fexCommit = fexCommit
+            self.mtld3dVersion = mtld3dVersion
+            self.minimumMacOSVersion = minimumMacOSVersion
+            self.architecture = architecture
+            self.archiveFormat = archiveFormat
+            self.lockFileRelativePath = lockFileRelativePath
+            self.arm64LockFileRelativePath = arm64LockFileRelativePath
+            self.requiredWineDirectories = requiredWineDirectories
+            self.requiredWineFiles = requiredWineFiles
+            self.requiredPatchingFiles = requiredPatchingFiles
+            self.optionalX87Files = optionalX87Files
+            self.forbiddenPatchingEntries = forbiddenPatchingEntries
+            self.pinnedSymlinkTargets = pinnedSymlinkTargets
+        }
     }
 
     /// Authoritative pinned Rosetta compatibility runtime (WoWSilicon v3.2.2 DMG, standalone r17).
@@ -246,6 +299,12 @@ enum StandardRuntime {
                 sha256: "1c6ad5ca707d27a1a87e0dd351898366bff69a43b4cb86e1c41d66299fc29f40",
                 requiredArch: .x86_64
             ),
+            FilePin(
+                relativePath: "lib/wine/x86_64-unix/libvulkan.1.dylib",
+                sha256: "028ae4b064efa4bef93ff421905fa1a30d6d994ec0d0a662459042201b72244f",
+                requiredArch: .x86_64,
+                allowRelativeSymlink: true
+            ),
         ],
         requiredPatchingFiles: [
             FilePin(relativePath: "vanilla-tweaks/vanilla-tweaks.exe", sha256: "263126914eba9d921305173c0b512823611c71fb3d4a5d2c93a142a2bfcb7721"),
@@ -297,6 +356,21 @@ enum StandardRuntime {
         ],
         forbiddenPatchingEntries: [
             "DllLoader",
+        ],
+        pinnedSymlinkTargets: [
+            "bin/msidb": "wine",
+            "bin/msiexec": "wine",
+            "bin/notepad": "wine",
+            "bin/regedit": "wine",
+            "bin/regsvr32": "wine",
+            "bin/wineboot": "wine",
+            "bin/winecfg": "wine",
+            "bin/wineconsole": "wine",
+            "bin/winedbg": "wine",
+            "bin/winefile": "wine",
+            "bin/winemine": "wine",
+            "bin/winepath": "wine",
+            "lib/wine/x86_64-unix/libvulkan.1.dylib": "../../external/libvulkan.1.dylib",
         ]
     )
 
@@ -426,6 +500,36 @@ enum StandardRuntime {
                 bytes: 15_453_184,
                 requiredArch: .arm64
             ),
+            FilePin(
+                relativePath: "lib/aarch64/libSDL2-2.0.0.dylib",
+                sha256: "f0266a223087f736ed95c723a5b4cbcf6b8d310e5d800f21758862411321f8b9",
+                bytes: 1_252_816,
+                requiredArch: .arm64
+            ),
+            FilePin(
+                relativePath: "lib/aarch64/libfreetype.6.dylib",
+                sha256: "375c531879dbacd2cf0426b29b5d3f8277c2a48ca80cec2fe4a4864ca05a649b",
+                bytes: 691_600,
+                requiredArch: .arm64
+            ),
+            FilePin(
+                relativePath: "lib/aarch64/libgmp.10.dylib",
+                sha256: "2c80c0a5b0458556e2816fffb9c669bfdf48d89ed511c11f25f2ecd1b94b1492",
+                bytes: 462_336,
+                requiredArch: .arm64
+            ),
+            FilePin(
+                relativePath: "lib/aarch64/libgnutls.30.dylib",
+                sha256: "195a685517d5900725e72f45f61a7a92c391794b6fe9f6354646e8d3943afdcd",
+                bytes: 2_505_824,
+                requiredArch: .arm64
+            ),
+            FilePin(
+                relativePath: "lib/aarch64/libinotify.0.dylib",
+                sha256: "0b91f2b25942aedccdddefe6120aa40bc2aa0198ed9f4040f005ff7dbb4cb68d",
+                bytes: 87_632,
+                requiredArch: .arm64
+            ),
         ],
         requiredPatchingFiles: [
             FilePin(
@@ -450,6 +554,23 @@ enum StandardRuntime {
             "d9vk",
             "rosettax87",
             "x87sidecar",
+        ],
+        pinnedSymlinkTargets: [
+            "bin/msidb": "wine",
+            "bin/msiexec": "wine",
+            "bin/notepad": "wine",
+            "bin/regedit": "wine",
+            "bin/regsvr32": "wine",
+            "bin/wineboot": "wine",
+            "bin/winecfg": "wine",
+            "bin/wineconsole": "wine",
+            "bin/winedbg": "wine",
+            "bin/winefile": "wine",
+            "bin/winemine": "wine",
+            "bin/winepath": "wine",
+            "lib/aarch64/libfreetype.dylib": "libfreetype.6.dylib",
+            "lib/wine/aarch64-unix/libvulkan.1.dylib": "../../external/libvulkan.1.dylib",
+            "lib/wine/aarch64-unix/wine": "wine.app/Contents/MacOS/wine",
         ]
     )
 
@@ -932,6 +1053,19 @@ enum StandardRuntime {
             try verifyFilePin(pin, under: wineRoot, labelPrefix: "Wine/", fileManager: fileManager)
         }
 
+        // Validate pinned relative symlink targets when present.
+        for (relativeLink, expectedTarget) in descriptor.pinnedSymlinkTargets.sorted(by: { $0.key < $1.key }) {
+            let linkURL = wineRoot.appendingPathComponent(relativeLink, isDirectory: false)
+            if isSymbolicLink(linkURL, fileManager: fileManager) {
+                let actualTarget = try fileManager.destinationOfSymbolicLink(atPath: linkURL.path)
+                guard actualTarget == expectedTarget else {
+                    throw StandardRuntimeError.unsafeSymlink(
+                        "Wine/\(relativeLink) target \(actualTarget) != expected \(expectedTarget)"
+                    )
+                }
+            }
+        }
+
         // FEX additionally requires a valid KosmicKrisp Vulkan ICD manifest.
         if descriptor.engine == .fex {
             try verifyKosmicKrispManifest(in: wineRoot, fileManager: fileManager)
@@ -1021,8 +1155,16 @@ enum StandardRuntime {
             try verifyFilePin(pin, under: wineRoot, labelPrefix: "Wine/", fileManager: fileManager)
             let data = try Data(contentsOf: wineRoot.appendingPathComponent(path))
             guard let inventory = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let invSchema = inventory["schemaVersion"] as? Int, invSchema == 1,
                   let files = inventory["files"] as? [String: String], !files.isEmpty else {
-                throw StandardRuntimeError.invalidLock("Missing ARM64 inventory.")
+                throw StandardRuntimeError.invalidLock("Missing or invalid ARM64 inventory.")
+            }
+            if let invWine = inventory["wine"] as? [String: Any],
+               let commit = invWine["commit"] as? String, commit != descriptor.wineCommit {
+                throw StandardRuntimeError.invalidLock("ARM64 inventory wine.commit mismatch.")
+            }
+            if let invMinOS = inventory["macOSMinimumVersion"] as? String, invMinOS != descriptor.minimumMacOSVersion {
+                throw StandardRuntimeError.invalidLock("ARM64 inventory macOSMinimumVersion mismatch.")
             }
             for (file, hash) in files {
                 try verifyFilePin(FilePin(relativePath: file, sha256: hash, allowRelativeSymlink: true),
@@ -1494,5 +1636,68 @@ enum StandardRuntime {
     private static func isRealRegularFile(_ url: URL, fileManager: FileManager) -> Bool {
         guard let attrs = try? fileManager.attributesOfItem(atPath: url.path) else { return false }
         return (attrs[.type] as? FileAttributeType) == .typeRegular
+    }
+
+    /// Compares two staged or installed runtime roots (e.g. network download vs local archive import)
+    /// across all required Wine/Patching hashes, execute bits, and pinned relative symlink targets.
+    static func verifyInstalledEquivalence(
+        first: URL,
+        second: URL,
+        descriptor: RuntimeDescriptor,
+        fileManager: FileManager = .default
+    ) -> RuntimeEquivalenceReport {
+        var mismatches: [String] = []
+        var checkedFiles = 0
+        var checkedSymlinks = 0
+
+        let firstWine = first.appendingPathComponent("Wine", isDirectory: true)
+        let secondWine = second.appendingPathComponent("Wine", isDirectory: true)
+        let firstPatch = first.appendingPathComponent("Patching", isDirectory: true)
+        let secondPatch = second.appendingPathComponent("Patching", isDirectory: true)
+
+        func comparePin(_ pin: FilePin, rootA: URL, rootB: URL, prefix: String) {
+            checkedFiles += 1
+            let label = prefix + pin.relativePath
+            let urlA = rootA.appendingPathComponent(pin.relativePath, isDirectory: false)
+            let urlB = rootB.appendingPathComponent(pin.relativePath, isDirectory: false)
+            let hashA = TurtleClientFingerprint.sha256Hex(of: urlA)
+            let hashB = TurtleClientFingerprint.sha256Hex(of: urlB)
+            if hashA != hashB || hashA == nil {
+                mismatches.append("\(label): hash mismatch (\(hashA ?? "missing") vs \(hashB ?? "missing"))")
+            }
+            let execA = fileManager.isExecutableFile(atPath: urlA.path)
+            let execB = fileManager.isExecutableFile(atPath: urlB.path)
+            if execA != execB {
+                mismatches.append("\(label): execute bit mismatch (\(execA) vs \(execB))")
+            }
+        }
+
+        for pin in descriptor.requiredWineFiles {
+            comparePin(pin, rootA: firstWine, rootB: secondWine, prefix: "Wine/")
+        }
+        let patchPins = descriptor.requiredPatchingFiles + (descriptor.id == rosetta.id ? descriptor.optionalX87Files : [])
+        for pin in patchPins {
+            comparePin(pin, rootA: firstPatch, rootB: secondPatch, prefix: "Patching/")
+        }
+        for (relativeLink, expectedTarget) in descriptor.pinnedSymlinkTargets.sorted(by: { $0.key < $1.key }) {
+            checkedSymlinks += 1
+            let urlA = firstWine.appendingPathComponent(relativeLink, isDirectory: false)
+            let urlB = secondWine.appendingPathComponent(relativeLink, isDirectory: false)
+            let linkA = try? fileManager.destinationOfSymbolicLink(atPath: urlA.path)
+            let linkB = try? fileManager.destinationOfSymbolicLink(atPath: urlB.path)
+            if linkA == nil && linkB == nil {
+                mismatches.append("Wine/\(relativeLink): pinned symlink missing in both roots")
+            } else if linkA != linkB {
+                mismatches.append("Wine/\(relativeLink): symlink target mismatch (\(linkA ?? "none") vs \(linkB ?? "none"))")
+            } else if let linkA, linkA != expectedTarget {
+                mismatches.append("Wine/\(relativeLink): symlink target \(linkA) != pinned \(expectedTarget)")
+            }
+        }
+        return RuntimeEquivalenceReport(
+            runtimeID: descriptor.id,
+            checkedFiles: checkedFiles,
+            checkedSymlinks: checkedSymlinks,
+            mismatches: mismatches
+        )
     }
 }

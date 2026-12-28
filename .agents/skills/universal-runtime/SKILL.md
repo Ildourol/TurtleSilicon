@@ -23,6 +23,7 @@ Permission class: `read-only` for audits; `writes local files` only inside appro
 
 ```sh
 python scripts/ci/validate-runtime-manifests.py
+python scripts/ci/validate-optimization-registry.py
 python scripts/ci/check-linux-static.py
 python -B -m unittest discover -s scripts/ci/tests -v
 python scripts/check-migration-docs.py

@@ -301,6 +301,13 @@ def _check_no_preview_contamination(base_dir: Path, label: str) -> None:
         raise VerificationError(
             f"Preview-only contamination detected in r17-rosetta {label}: {sentinel}"
         )
+    dxvk_path = base_dir / PurePosixPath("dxvk-kosmickrisp/d3d9.dll")
+    if dxvk_path.is_file() and not dxvk_path.is_symlink():
+        _, actual_sha = _sha256_and_size(dxvk_path)
+        if actual_sha.lower().startswith("2a8f5f76a0332665"):
+            raise VerificationError(
+                f"Preview 3.3.0 DXVK 3.1.1 contamination detected in r17-rosetta {label}: {dxvk_path}"
+            )
 
 
 def _verify_preview_dlls(

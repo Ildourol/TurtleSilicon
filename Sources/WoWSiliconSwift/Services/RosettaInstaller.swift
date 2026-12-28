@@ -1009,6 +1009,9 @@ enum RosettaInstaller {
                 }
 
                 let fileType = Int32(statBuf.st_mode) & Int32(S_IFMT)
+                guard (Int(statBuf.st_mode) & 0o6000) == 0 else {
+                    throw RosettaInstallerError.unsafeArchiveEntry("Setuid/setgid bit rejected on '\(relativePath)'.")
+                }
                 let sanitizedMode = Int(statBuf.st_mode) & 0o755
 
                 switch fileType {
@@ -1279,6 +1282,25 @@ enum RosettaInstaller {
     }
 
     private static func validateX87Helpers(in baseURL: URL) throws {
+        let pinned = Dictionary(
+            uniqueKeysWithValues: StandardRuntime.rosetta.optionalX87Files.map { ($0.relativePath, $0) }
+        )
+
+        func verifyHelperPin(_ relativePath: String, at url: URL) throws {
+            guard let pin = pinned[relativePath] else { return }
+            if let expectedBytes = pin.bytes,
+               let actualBytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value,
+               actualBytes != expectedBytes {
+                throw RosettaInstallerError.invalidRuntime("Size mismatch for \(relativePath): expected \(expectedBytes), got \(actualBytes).")
+            }
+            if let expectedSHA = pin.sha256?.lowercased() {
+                guard let actualSHA = TurtleClientFingerprint.sha256Hex(of: url),
+                      actualSHA.lowercased() == expectedSHA else {
+                    throw RosettaInstallerError.invalidRuntime("Checksum mismatch for \(relativePath).")
+                }
+            }
+        }
+
         let rosettaDir = baseURL.appendingPathComponent("rosettax87", isDirectory: true)
         if FileManager.default.fileExists(atPath: rosettaDir.path) {
             let exe = rosettaDir.appendingPathComponent("rosettax87", isDirectory: false)
@@ -1287,6 +1309,8 @@ enum RosettaInstaller {
                   isNonEmptyRegularFile(companion, followingSymlinks: true), isExecutable(companion) else {
                 throw RosettaInstallerError.invalidRuntime("Incomplete or non-executable rosettax87 helper.")
             }
+            try verifyHelperPin("rosettax87/rosettax87", at: exe)
+            try verifyHelperPin("rosettax87/libRuntimeRosettax87", at: companion)
         }
 
         let sidecarDir = baseURL.appendingPathComponent("x87sidecar", isDirectory: true)
@@ -1295,6 +1319,7 @@ enum RosettaInstaller {
             guard isNonEmptyRegularFile(exe, followingSymlinks: true), isExecutable(exe) else {
                 throw RosettaInstallerError.invalidRuntime("Incomplete or non-executable x87sidecar helper.")
             }
+            try verifyHelperPin("x87sidecar/x87sidecar", at: exe)
         }
     }
 

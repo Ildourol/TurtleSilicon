@@ -102,7 +102,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 45
     concurrency:
-      group: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'package' && format('ci-package-{0}-{1}', github.ref, inputs.runtime_channel || 'preview-3.3.0-fex')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'compat' && format('ci-compat-{0}-{1}-{2}', github.ref, inputs.runner || 'macos-26', inputs.runtime_channel || 'preview-3.3.0-fex')) || (github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true && format('ci-package-{0}-{1}', github.ref, inputs.runtime_channel || 'preview-3.3.0-fex')) || format('ci-dev-{0}', github.event.pull_request.number || github.ref) }}
+      group: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'package' && format('ci-package-{0}-{1}', github.ref, inputs.runtime_channel || 'lightweight')) || (github.event_name == 'workflow_dispatch' && inputs.mode == 'compat' && format('ci-compat-{0}-{1}-{2}', github.ref, inputs.runner || 'macos-26', inputs.runtime_channel || 'lightweight')) || (github.event_name == 'workflow_dispatch' && inputs.build_unsigned_dmg == true && format('ci-package-{0}-{1}', github.ref, inputs.runtime_channel || 'lightweight')) || format('ci-dev-{0}', github.event.pull_request.number || github.ref) }}
       cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'package' || inputs.mode == 'compat' || inputs.build_unsigned_dmg == true)) }}
     env:
       CI_TIMINGS_DIR: .build/ci-timings
@@ -435,7 +435,7 @@ jobs:
         env:
           RUNNER_LABEL: ${{ steps.params.outputs.runner_label || inputs.runner || 'macos-26' }}
           RUN_MODE: ${{ steps.params.outputs.mode || inputs.mode || 'test-only' }}
-          RUNTIME_CHANNEL: ${{ steps.params.outputs.runtime_channel || inputs.runtime_channel || 'preview-3.3.0-fex' }}
+          RUNTIME_CHANNEL: ${{ steps.params.outputs.runtime_channel || inputs.runtime_channel || 'lightweight' }}
           HOST_ARCH: ${{ steps.compat.outputs.host_arch || '' }}
           MACOS_VERSION: ${{ steps.compat.outputs.macos_version || '' }}
           XCODE_VERSION: ${{ steps.toolchain.outputs.xcode_version || '' }}

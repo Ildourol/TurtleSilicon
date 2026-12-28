@@ -33,6 +33,9 @@ FORBIDDEN_ARCHIVE_SUFFIXES = (
     ".tar",
     ".tar.gz",
     ".tar.xz",
+    ".tar.bz2",
+    ".7z",
+    ".pkg",
 )
 FORBIDDEN_PATCHING_ENTRIES = {
     "d9vk",
@@ -41,6 +44,7 @@ FORBIDDEN_PATCHING_ENTRIES = {
     "dllloader",
     "rosettax87",
     "x87sidecar",
+    "x87",
     "libsiliconpatch",
 }
 FORBIDDEN_BUNDLE_ENTRIES = {
@@ -134,6 +138,12 @@ def _record_forbidden_names(
 
     if _is_staging_name(name):
         errors.append(f"Forbidden temporary staging entry: {rel_bundle}")
+
+    if lower.endswith("runtime-lock.json"):
+        errors.append(f"Forbidden bundled Wine runtime lock file: {rel_bundle}")
+
+    if lower.endswith(".dll"):
+        errors.append(f"Forbidden bundled Windows DLL in lightweight launcher: {rel_bundle}")
 
 
 def _scan_bundle(bundle_root: Path, errors: List[str]) -> None:
@@ -273,6 +283,17 @@ def collect_errors(payload_path: Any) -> List[str]:
                 errors.append(
                     f"Required manifest {rel_manifest} must contain a JSON object"
                 )
+            else:
+                validator_path = Path(__file__).resolve().parent / "validate-runtime-manifests.py"
+                if validator_path.is_file():
+                    import importlib.util
+                    spec = importlib.util.spec_from_file_location(
+                        "validate_runtime_manifests_lightweight", validator_path
+                    )
+                    if spec is not None and spec.loader is not None:
+                        mod = importlib.util.module_from_spec(spec)
+                        spec.loader.exec_module(mod)
+                        errors.extend(mod.validate_manifest(loaded, rel_manifest))
 
     for shared_rel in REQUIRED_SHARED_FILES:
         _require_real_nonempty_file(resources_root, bundle_root, shared_rel, errors)

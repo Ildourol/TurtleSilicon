@@ -775,6 +775,51 @@ class RuntimeManifestValidatorTests(unittest.TestCase):
                 any("postInstall" in err for err in report["errors"])
             )
 
+    def test_v3_version_lock_fields_and_escaping_symlinks_rejected(self) -> None:
+        data = _load_real_manifest(FEX_MANIFEST)
+        data["pinnedSymlinkTargets"]["bin/escape"] = "../../../../etc/passwd"
+        errors = manifest_validator.validate_manifest(data, FEX_MANIFEST)
+        self.assertTrue(any("escapes or resolves to runtime root" in err for err in errors))
+
+        data2 = _load_real_manifest(ROSETTA_MANIFEST)
+        data2["guestArchitectures"] = ["powerpc"]
+        errors2 = manifest_validator.validate_manifest(data2, ROSETTA_MANIFEST)
+        self.assertTrue(any("guestArchitectures" in err for err in errors2))
+
+        data3 = _load_real_manifest(ROSETTA_MANIFEST)
+        data3["recoverySources"][0]["kind"] = "random_mirror"
+        errors3 = manifest_validator.validate_manifest(data3, ROSETTA_MANIFEST)
+        self.assertTrue(any("recoverySources" in err for err in errors3))
+
+    def test_lightweight_payload_rejects_dll_and_runtime_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app_root, resources = _make_lightweight_app(Path(tmp))
+            (resources / "d3d9.dll").write_bytes(b"dll")
+            (resources / "arm64-runtime-lock.json").write_text("{}", encoding="utf-8")
+            (resources / "extra.7z").write_bytes(b"7z")
+            errors = lightweight_payload.collect_errors(app_root)
+            joined = "\n".join(errors)
+            self.assertIn("d3d9.dll", joined)
+            self.assertIn("arm64-runtime-lock.json", joined)
+            self.assertIn(".7z", joined)
+
+    def test_cross_check_detects_standard_runtime_revision_drift(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _make_synthetic_repo(Path(tmp), include_swift=True)
+            fex = _load_real_manifest(FEX_MANIFEST)
+            rosetta = _load_real_manifest(ROSETTA_MANIFEST)
+            swift_path = repo / "Sources" / "WoWSiliconSwift" / "Services" / "StandardRuntime.swift"
+            swift_text = swift_path.read_text(encoding="utf-8")
+            swift_text = swift_text.replace("runtimeRevision: 18,", "runtimeRevision: 99,", 1)
+            swift_path.write_text(swift_text, encoding="utf-8")
+            errors: List[str] = []
+            manifest_validator._cross_check_standard_runtime(
+                repo,
+                [(FEX_MANIFEST, fex), (ROSETTA_MANIFEST, rosetta)],
+                errors,
+            )
+            self.assertTrue(any("runtimeRevision" in err for err in errors))
+
 
 if __name__ == "__main__":
     unittest.main()

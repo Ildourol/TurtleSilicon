@@ -1438,6 +1438,25 @@ enum RuntimeArchiveExtractor {
                 "Symlink resolves to archive root: '\(entryPath)' -> '\(target)'."
             )
         }
+
+        // Prevent Wine/ and Patching/ symlinks from escaping their respective subtree roots.
+        let entryParts = entryPath.split(separator: "/").map(String.init)
+        for boundary in ["Contents/Resources/Wine", "Patching"] {
+            let bParts = boundary.split(separator: "/").map(String.init)
+            if let idx = entryParts.indices.first(where: { start in
+                start + bParts.count <= entryParts.count
+                    && Array(entryParts[start..<(start + bParts.count)]) == bParts
+            }) {
+                let requiredPrefix = Array(entryParts[0..<(idx + bParts.count)])
+                guard resolvedComponents.count >= requiredPrefix.count,
+                      Array(resolvedComponents[0..<requiredPrefix.count]) == requiredPrefix else {
+                    throw RuntimeArchiveExtractorError.unsafeArchiveEntry(
+                        "Symlink target escapes '\(boundary)' subtree: '\(entryPath)' -> '\(target)'."
+                    )
+                }
+                break
+            }
+        }
     }
 
     private static func containsZIP64Extra(_ extra: [UInt8]) -> Bool {

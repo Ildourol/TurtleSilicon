@@ -29,6 +29,7 @@ protocol RuntimeProvider: Sendable {
     func verify(stageURL: URL, fileManager: FileManager) throws
     func verifyGraphics(wineRoot: URL, backend: GraphicsBackend) throws
     func loadManifest(from bundle: Bundle) -> RuntimeReleaseManifest?
+    func validateManifestParity(_ manifest: RuntimeReleaseManifest) -> [String]
     func diagnosticsNotes(currentMacOS: OperatingSystemVersion) -> [String]
 }
 
@@ -38,6 +39,42 @@ extension RuntimeProvider {
     var displayName: String { descriptor.displayName }
     var releaseTag: String { descriptor.releaseTag }
     var archiveFormat: StandardRuntime.RuntimeArchiveFormat { descriptor.archiveFormat }
+
+    func validateManifestParity(_ manifest: RuntimeReleaseManifest) -> [String] {
+        var issues: [String] = []
+        if manifest.schemaVersion != 2 { issues.append("schemaVersion \(manifest.schemaVersion) != 2") }
+        if manifest.id != descriptor.id { issues.append("id \(manifest.id) != \(descriptor.id)") }
+        if manifest.family != descriptor.engine { issues.append("family mismatch") }
+        if manifest.upstreamTag != descriptor.releaseTag { issues.append("upstreamTag mismatch") }
+        if manifest.upstreamCommitSHA != descriptor.upstreamCommit { issues.append("upstreamCommitSHA mismatch") }
+        if manifest.runtimeRevision != descriptor.runtimeRevision { issues.append("runtimeRevision mismatch") }
+        if manifest.wineVersion != descriptor.wineVersion { issues.append("wineVersion mismatch") }
+        if manifest.wineCommitSHA != descriptor.wineCommit { issues.append("wineCommitSHA mismatch") }
+        if manifest.fexCommitSHA != descriptor.fexCommit { issues.append("fexCommitSHA mismatch") }
+        if manifest.downloadURL != descriptor.url { issues.append("downloadURL mismatch") }
+        if manifest.archiveFormat != descriptor.archiveFormat { issues.append("archiveFormat mismatch") }
+        if manifest.expectedArchiveBytes != descriptor.bytes { issues.append("expectedArchiveBytes mismatch") }
+        if manifest.archiveSHA256.lowercased() != descriptor.sha256.lowercased() { issues.append("archiveSHA256 mismatch") }
+        if manifest.minimumMacOSVersion != descriptor.minimumMacOSVersion { issues.append("minimumMacOSVersion mismatch") }
+        if Set(manifest.forbiddenPatchingEntries) != Set(descriptor.forbiddenPatchingEntries) {
+            issues.append("forbiddenPatchingEntries mismatch")
+        }
+        let manifestWine = Dictionary(uniqueKeysWithValues: manifest.requiredWineFiles.map { ($0.relativePath, $0.sha256?.lowercased()) })
+        let descWine = Dictionary(uniqueKeysWithValues: descriptor.requiredWineFiles.map { ($0.relativePath, $0.sha256?.lowercased()) })
+        if manifestWine != descWine {
+            issues.append("requiredWineFiles pin set mismatch")
+        }
+        let manifestPatch = Dictionary(uniqueKeysWithValues: manifest.requiredPatchingFiles.map { ($0.relativePath, $0.sha256?.lowercased()) })
+        let descPatchAll = descriptor.requiredPatchingFiles + (descriptor.id == StandardRuntime.rosetta.id ? descriptor.optionalX87Files : [])
+        let descPatch = Dictionary(uniqueKeysWithValues: descPatchAll.map { ($0.relativePath, $0.sha256?.lowercased()) })
+        if manifestPatch != descPatch {
+            issues.append("requiredPatchingFiles pin set mismatch")
+        }
+        if let manifestLinks = manifest.pinnedSymlinkTargets, manifestLinks != descriptor.pinnedSymlinkTargets {
+            issues.append("pinnedSymlinkTargets mismatch")
+        }
+        return issues
+    }
 
     func loadManifest(from bundle: Bundle = .main) -> RuntimeReleaseManifest? {
         guard let resourceURL = bundle.resourceURL else { return nil }

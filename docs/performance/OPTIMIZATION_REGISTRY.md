@@ -23,7 +23,7 @@ Before accepting any performance-sensitive change, verify:
 
 ## Active Registry Summary (2026-12-28)
 
-Observed totals from `config/performance/optimization-registry.json` (**31 entries**):
+Observed totals from `config/performance/optimization-registry.json` (**32 entries**):
 
 | ID | Name | Runtime | Default | Classification | Verification |
 |---|---|---|---|---|---|
@@ -54,6 +54,7 @@ Observed totals from `config/performance/optimization-registry.json` (**31 entri
 | `OPT-DLL-002` | `winerosetta.dll` managed Rosetta shim & ordering | Rosetta | Enabled | `preserved_with_modifications` | `archive_verified` |
 | `OPT-DLL-003` | Byte-preserving `dlls.txt` & FEX loader safety guard | Both | Enabled | `preserved_with_modifications` | `source_verified` |
 | `OPT-DLL-004` | `VanillaHelpers.dll` v1.1.2 (disabled by default; pinned trial) | Rosetta | Disabled | `intentionally_disabled` | `unverified` |
+| `OPT-DLL-005` | `wow_turbo.dll` (fail-closed pending FMOD/M4 tests) | Both | Disabled | `requires_hardware_benchmarking` | `archive_verified` |
 | `OPT-DISPLAY-001` | `RetinaMode` live-`wineserver` guard & UUID temp batch | Both | Disabled | `preserved_with_modifications` | `source_verified` |
 | `OPT-DISPLAY-002` | Effective resolution/VSync/refresh diagnostics | Both | Enabled | `preserved_with_modifications` | `source_verified` |
 | `OPT-POWER-001` | Adaptive launcher polling (15 s idle / 5 s game) & animation pause | Both | Enabled | `preserved_with_modifications` | `source_verified` |

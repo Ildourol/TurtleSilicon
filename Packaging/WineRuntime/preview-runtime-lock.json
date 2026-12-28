@@ -13,8 +13,9 @@
   "extractedStats": {
     "wineDirectoryPath": "Contents/Resources/Wine",
     "wineDirectoryBytes": 569826716,
-    "regularFiles": 1836,
-    "symlinks": 14
+    "wineSymlinkTargetBytes": 127,
+    "regularFiles": 1835,
+    "symlinks": 15
   },
   "wine": {
     "version": "11.13",

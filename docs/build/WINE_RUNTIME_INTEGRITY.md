@@ -12,7 +12,7 @@ This document records the verified integrity metadata, verification steps, licen
 | Archive size (bytes) | `199199827` | `63744856` |
 | Archive SHA-256 | `b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a` | `dc67cf0c2dd1e4c1cfaffe924f4737aaa594645b135a7973ac3505c83c70f882` |
 | Runtime arch | `arm64` | `x86_64` |
-| Minimum macOS | `26.5` (observed in `arm64-runtime-lock.json` and `arm64-components.json`) | Unspecified in r17 lock JSON |
+| Minimum macOS | `26.5` (observed in `arm64-runtime-lock.json` and `arm64-components.json`) | Conservative **`26.2`** measured in v3.2.2 DMG `bin/wine` & `bin/wineserver` (`libvulkan_kosmickrisp.dylib`: **`26.5`**; unspecified in standalone r17 lock JSON) |
 | Wine commit | `37540b5d94ac1c86e2599ef55d7f3a15e3237ce8` (`wine-11.13-macos`) | `37540b5d94ac1c86e2599ef55d7f3a15e3237ce8` (`wine-11.13-macos`) |
 | FEX commit | `e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6` | None |
 | `mtld3d` version | `v0.13.0` | `v0.7.0` |

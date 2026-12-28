@@ -42,9 +42,9 @@ CURRENT_STAGE_START="0"
 usage() {
   cat <<'EOF'
 Usage: package-dmg.sh \
-  --channel <preview-3.3.0-fex|r17-rosetta> \
-  --runtime-dir <path> \
-  --dll-source-dir <path> \
+  --channel <lightweight|preview-3.3.0-fex|r17-rosetta> \
+  [--runtime-dir <path>] \
+  [--dll-source-dir <path>] \
   --output-dir <path> \
   [--codesign-identity -] \
   [--metrics-json <path>] \
@@ -152,7 +152,7 @@ elif [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
   DMG_FILENAME="TortoiseWoW-Preview3.3.0-FEX-test.dmg"
   LOCK_FILE="$PREVIEW_LOCK"
 else
-  MIN_MACOS="14.0"
+  MIN_MACOS="26.2"
   DMG_FILENAME="TortoiseWoW-r17-Rosetta-test.dmg"
   LOCK_FILE="$REPO_ROOT/Packaging/WineRuntime/runtime-lock.json"
 fi

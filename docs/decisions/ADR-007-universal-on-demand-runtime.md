@@ -45,7 +45,7 @@ Adopt the **universal on-demand runtime architecture**:
 - Users get one small launcher with a choice between FEX (macOS 26.5+, no Rosetta 2) and Rosetta compatibility (macOS 26.2+, requires Apple Rosetta 2).
 - Runtime updates are reviewable pin changes with rollback rather than silent background replacement; the tradeoff is explicit user action to download/import a runtime and larger combined disk footprint when both are installed.
 - Per-engine bottles, clients, caches, and loaders consume additional disk space (allow ~408 MB r17 Wine + 19 MB patch resources, staging/rollback, bottles, and up to another client copy; ≥1.5 GB temporary headroom guidance) but prevent cross-engine contamination.
-- Generic downloader/import/registry services are modeled and must be implemented/verified before claiming full FEX one-click download or offline import; current observed implementation covers Rosetta r17 installation plus shared verification/storage/launch-context paths.
+- Generic downloader/import/registry services (`RuntimeDownloader`, `RuntimeArchiveExtractor`, `RuntimeImportService`, `RuntimeRegistry`, `UniversalRuntimeManager`) are tracked in Git on `feat/0.2.0-dll-manager` with V3.0 official full-archive version locks (no separate Light/Lite edition, compact repacks, or unapproved supplements); end-to-end activation still requires macOS CI compilation/tests and M4 verification.
 - FEX binaries cannot be publicly redistributed until source availability and notices are resolved; unsigned CI test artifacts remain for owner end-testing only.
 - No stable release, performance, DMG-size, or in-game compatibility claim is made yet.
 

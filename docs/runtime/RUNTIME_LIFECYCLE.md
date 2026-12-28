@@ -1,7 +1,7 @@
 # Runtime Lifecycle
 
 **Covers:** downloads, installation, import, migration, engine switching, updates, rollback, repair, uninstall, and offline install.
-**Evidence status:** Transaction details are **observed in source** (`StandardRuntime.swift`, `RosettaInstaller.swift`, `RuntimeSession.swift`, `RuntimeModels.swift`) at working tree `dde4d33c7f8cea46dcb0aea2c62f87441b2dae53`; **offline-checked on Windows** statically only. End-to-end behavior is **pending macOS CI compilation/tests** and **pending M4 hardware/in-game verification**.
+**Evidence status:** Transaction details are **observed in source** (`StandardRuntime.swift`, `RosettaInstaller.swift`, `RuntimeDownloader.swift`, `RuntimeArchiveExtractor.swift`, `RuntimeImportService.swift`, `RuntimeRegistry.swift`, `UniversalRuntimeManager.swift`, `RuntimeSession.swift`, `RuntimeModels.swift`) tracked on `feat/0.2.0-dll-manager`; **offline-checked on Windows** statically only. End-to-end behavior is **pending macOS CI compilation/tests** and **pending M4 hardware/in-game verification**.
 
 ## 1. Lifecycle state model
 
@@ -29,7 +29,7 @@ Rules:
 7. Mount DMG read-only; extract only required runtime resources into staging; never execute the upstream `.app`; detach even on failure.
 8. Validate staged runtime (`Wine/`, matching `Patching/`, optional `X87/`, pins, no forbidden entries) before activation.
 
-**FEX r18:** the package is the official `WoWSilicon_3.3.0_Preview.zip` (**199,199,827 B**, SHA-256 `b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a`). Manifest schema, extraction layout, forbidden entries, and stage verification are in place; the generic cross-engine downloader/import service (`RuntimeDownloader`/`RuntimeImportService` referenced by the universal-runtime skill) is **modeled/planned in the inspected tree and not yet verified**. Do not claim FEX one-click download is implemented or tested until the corresponding source exists and passes macOS CI.
+**FEX r18:** the package is the official `WoWSilicon_3.3.0_Preview.zip` (**199,199,827 B**, SHA-256 `b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a`). Manifest schema, extraction layout, forbidden entries, stage verification, and the shared `RuntimeDownloader`/`RuntimeArchiveExtractor`/`RuntimeImportService`/`UniversalRuntimeManager` services are tracked in Git; **pending macOS CI compilation/tests and M4 runtime verification**.
 
 ## 3. Installation
 
@@ -53,7 +53,7 @@ Staging layout (observed): `Runtimes/staging/` under `~/Library/Application Supp
 - Imported/local archive content must match a reviewed manifest's pins (archive size/SHA-256 where available, extracted file hashes, architecture, layout, forbidden entries). Mismatch fails closed.
 - Import must not modify the source bundle/archive; source is read-only.
 - Import from game clients or live prefixes is disallowed; clients stay user-owned.
-- **Status:** source kinds are modeled; a dedicated import service is pending implementation/review and **pending macOS CI tests**. Do not claim import works until tested with synthetic fixtures.
+- **Status:** `RuntimeImportService` and `UniversalRuntimeManager.installFromLocalArchive` are tracked in Git (with V3.0 host-compatibility, lifecycle-state, setuid/setgid rejection, and Wine/Patching symlink boundary guards); **pending macOS CI compilation/tests**.
 
 ## 5. Migration
 

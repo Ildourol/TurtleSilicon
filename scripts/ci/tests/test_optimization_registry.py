@@ -27,7 +27,7 @@ class OptimizationRegistryTests(unittest.TestCase):
     def test_real_repo_registry_passes(self) -> None:
         errors, count = validator.validate_repo(REPO_ROOT)
         self.assertEqual(errors, [])
-        self.assertGreaterEqual(count, 18)
+        self.assertGreaterEqual(count, 32)
 
     def test_duplicate_id_rejected(self) -> None:
         data = copy.deepcopy(_load_real())

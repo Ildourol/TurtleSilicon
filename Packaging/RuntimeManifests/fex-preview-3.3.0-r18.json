@@ -17,6 +17,9 @@
   "expectedArchiveBytes": 199199827,
   "archiveSHA256": "b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a",
   "extractedWineBytes": 569826843,
+  "extractedWineRegularBytes": 569826716,
+  "extractedWineSymlinkBytes": 127,
+  "extractedPatchingBytes": 27144355,
   "extractionLayout": {
     "archiveRootApp": "WoWSilicon_3.3.0_Preview.app",
     "wineSourceRelativePath": "Contents/Resources/Wine",
@@ -26,6 +29,11 @@
     "optionalX87SourceRelativePath": null
   },
   "supportedHostArchitectures": [
+    "arm64"
+  ],
+  "guestArchitectures": [
+    "i386",
+    "x86_64",
     "arm64"
   ],
   "minimumMacOSVersion": "26.5",
@@ -38,8 +46,61 @@
     "lib/wine/aarch64-unix/mtld3d.so": "15.0.0",
     "lib/external/libvulkan.1.dylib": "11.0.0",
     "lib/external/libvulkan_kosmickrisp.dylib": "11.0.0",
-    "note": "bin/wine is a 240-byte bash wrapper invoking lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine."
+    "note": "bin/wine is a 240-byte bash wrapper invoking lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine. lib/external/libvulkan.1.dylib is a fat universal binary (x86_64 + arm64)."
   },
+  "signingRequirement": "Upstream ZIP binaries are retained unmodified; do not strip, recompile, or alter signatures to reduce size. Contains signed bootstrap wine.app (com.codeweavers.CrossOver.wineloader, team 9C6B7X7Z8E, embedded.provisionprofile expiring 2044-07-15), lib/aarch64/*.dylib + wow_mods.so (team WLKUUJD25W), and libvulkan*.dylib (team 4777T3625D).",
+  "recoverySources": [
+    {
+      "kind": "official_release_archive",
+      "url": "https://github.com/WoWSilicon/WoWSilicon/releases/download/Preview3.3.0/WoWSilicon_3.3.0_Preview.zip",
+      "expectedBytes": 199199827,
+      "sha256": "b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a",
+      "requiresApproval": false
+    },
+    {
+      "kind": "local_archive",
+      "url": null,
+      "expectedBytes": 199199827,
+      "sha256": "b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a",
+      "requiresApproval": false
+    }
+  ],
+  "pinnedSymlinkTargets": {
+    "bin/msidb": "wine",
+    "bin/msiexec": "wine",
+    "bin/notepad": "wine",
+    "bin/regedit": "wine",
+    "bin/regsvr32": "wine",
+    "bin/wineboot": "wine",
+    "bin/winecfg": "wine",
+    "bin/wineconsole": "wine",
+    "bin/winedbg": "wine",
+    "bin/winefile": "wine",
+    "bin/winemine": "wine",
+    "bin/winepath": "wine",
+    "lib/aarch64/libfreetype.dylib": "libfreetype.6.dylib",
+    "lib/wine/aarch64-unix/libvulkan.1.dylib": "../../external/libvulkan.1.dylib",
+    "lib/wine/aarch64-unix/wine": "wine.app/Contents/MacOS/wine"
+  },
+  "requiredLicenseEntries": [
+    "share/wowsilicon/licenses/DXVK-LICENSE",
+    "share/wowsilicon/licenses/FEX-LICENSE",
+    "share/wowsilicon/licenses/MTLD3D-LICENSE",
+    "share/wowsilicon/licenses/VulkanSDK-LICENSE.txt",
+    "share/wowsilicon/licenses/FEX-dependencies/External/cephes/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/fmt/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/fmt/doc/LICENSE-exception",
+    "share/wowsilicon/licenses/FEX-dependencies/External/range-v3/LICENSE.txt",
+    "share/wowsilicon/licenses/FEX-dependencies/External/rpmalloc/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/tiny-json/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/unordered_dense/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/xxhash/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/xxhash/cli/COPYING",
+    "share/wowsilicon/licenses/FEX-dependencies/External/xxhash/tests/bench/LICENSE",
+    "share/wowsilicon/licenses/FEX-dependencies/External/xxhash/tests/collisions/LICENSE",
+    "Patching/dxvk-kosmickrisp/LICENSE",
+    "Patching/vanilla-tweaks/LICENSE"
+  ],
   "requiredSystemComponents": [],
   "graphicsCapabilities": {
     "availableBackends": [
@@ -220,6 +281,46 @@
       "isExecutable": false,
       "requiredArch": "arm64",
       "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/aarch64/libSDL2-2.0.0.dylib",
+      "sha256": "f0266a223087f736ed95c723a5b4cbcf6b8d310e5d800f21758862411321f8b9",
+      "bytes": 1252816,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/aarch64/libfreetype.6.dylib",
+      "sha256": "375c531879dbacd2cf0426b29b5d3f8277c2a48ca80cec2fe4a4864ca05a649b",
+      "bytes": 691600,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/aarch64/libgmp.10.dylib",
+      "sha256": "2c80c0a5b0458556e2816fffb9c669bfdf48d89ed511c11f25f2ecd1b94b1492",
+      "bytes": 462336,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/aarch64/libgnutls.30.dylib",
+      "sha256": "195a685517d5900725e72f45f61a7a92c391794b6fe9f6354646e8d3943afdcd",
+      "bytes": 2505824,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/aarch64/libinotify.0.dylib",
+      "sha256": "0b91f2b25942aedccdddefe6120aa40bc2aa0198ed9f4040f005ff7dbb4cb68d",
+      "bytes": 87632,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
     }
   ],
   "requiredPatchingFiles": [
@@ -271,6 +372,6 @@
       "mtld3d v0.13.0 (see MTLD3D-LICENSE)",
       "vanilla-tweaks (MIT)"
     ],
-    "sourceAvailabilityNote": "Preview 3.3.0 release distributes binary ZIP without matching r18 source tarball (patches 0014-0018 absent from tag). Verify source availability before public redistribution."
+    "sourceAvailabilityNote": "Preview 3.3.0 release distributes binary ZIP without matching r18 source tarball (arm64-runtime-lock.json lists 16 patches: 0001 and 0004-0018; 0002-0003 absent, and 0014-0018 absent from tag). Note 3 xxhash cli/tests license files are GPLv2; Wine LGPL-2.1+, WoWSilicon GPL-3.0, KosmicKrisp/Mesa, libSiliconPatch, DllLoader, and lib/aarch64 dylib license texts are absent from the ZIP. Verify source availability and notices before public redistribution."
   }
 }
