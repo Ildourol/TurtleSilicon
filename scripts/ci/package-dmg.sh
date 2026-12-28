@@ -393,7 +393,7 @@ if [[ "$CHANNEL" == "lightweight" ]]; then
   python3 - "$RELEASE_DIR/$BUNDLE_DIR_NAME" "$APP_BUNDLE/Contents/Resources/$BUNDLE_DIR_NAME" <<'PY'
 import pathlib, shutil, sys
 
-EXCLUDED = {"d9vk", "dxvk-kosmickrisp", "winerosetta", "DllLoader", "rosettax87", "x87sidecar", "libSiliconPatch"}
+EXCLUDED = {"d9vk", "dxvk-kosmickrisp", "winerosetta", "DllLoader", "rosettax87", "x87", "x87sidecar", "libSiliconPatch"}
 
 def ignore(directory, names):
     return EXCLUDED.intersection(names) if pathlib.Path(directory).name == "Patching" else set()
@@ -543,8 +543,10 @@ begin_stage "emit-manifest"
 if [[ -n "$MANIFEST_JSON" ]]; then
   COMMIT_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
   GIT_BRANCH="$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
-  RUNTIME_LOCK_PATH="$RUNTIME_DIR/share/wowsilicon/arm64-runtime-lock.json"
-  if [[ "$CHANNEL" != "preview-3.3.0-fex" ]]; then
+  RUNTIME_LOCK_PATH=""
+  if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
+    RUNTIME_LOCK_PATH="$RUNTIME_DIR/share/wowsilicon/arm64-runtime-lock.json"
+  elif [[ "$CHANNEL" != "lightweight" ]]; then
     RUNTIME_LOCK_PATH="$RUNTIME_DIR/share/wowsilicon/runtime-lock.json"
   fi
   APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_BUNDLE/Contents/Info.plist" 2>/dev/null || echo unknown)"

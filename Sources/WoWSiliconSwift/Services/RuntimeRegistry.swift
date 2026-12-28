@@ -976,18 +976,19 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
     ) -> Int64 {
         guard case .directory = entryStat(at: root) else { return 0 }
         var total: Int64 = 0
-        var stack: [URL] = [root]
+        var stack: [(url: URL, insideBackupDir: Bool)] = [(root, isBackupFileName(root.lastPathComponent))]
         while let current = stack.popLast() {
-            let children = (try? fileManager.contentsOfDirectory(atPath: current.path)) ?? []
+            let children = (try? fileManager.contentsOfDirectory(atPath: current.url.path)) ?? []
             for name in children {
-                let child = current.appendingPathComponent(name)
+                let child = current.url.appendingPathComponent(name)
                 if excludingPaths.contains(child.standardizedFileURL.path) { continue }
                 guard let childStat = entryStat(at: child) else { continue }
+                let childIsBackup = current.insideBackupDir || isBackupFileName(name)
                 switch childStat {
                 case .directory:
-                    stack.append(child)
+                    stack.append((child, childIsBackup))
                 case .regular(let size):
-                    if isBackupFileName(name) {
+                    if childIsBackup {
                         total = saturatingAdd(total, size)
                     }
                 case .symlink, .other:
