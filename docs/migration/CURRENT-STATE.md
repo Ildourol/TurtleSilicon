@@ -2,6 +2,12 @@
 
 **Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## 0.3.0 efficiency follow-up to 74423a4
+
+RuntimeSection.refresh now uses the installed sizes already measured by RuntimeRegistry.discoverOffline (RuntimeRegistry.swift:481,504). This removes two additional enumeration requests when both engines are installed. Verification and storage accounting remain enabled. The 0.2.0 candidate is separate. CPU, energy and time savings are unmeasured.
+
+Next prompt: Compare Runtime settings refresh latency and file reads against 74423a4, verify displayed sizes after repair and removal, and run the matched M4 benchmarks before promotion.
+
 ## V3.0 Official Full-Archive Runtime Distribution (feat/0.2.0-dll-manager, base `9813239`)
 
 Completed five parallel read-only AGY1 audits (architecture/Light-block/isolation, Rosetta DMG archive inventory, FEX ZIP archive inventory, manifests/services/CI, tests/docs/skills/upstream parity) and applied V3.0 version-lock & safety updates without changing launcher features, DLL behavior, defaults, `Packaging/Info.plist`, or `Project.swift`.

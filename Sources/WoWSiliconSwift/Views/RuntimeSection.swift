@@ -6,8 +6,6 @@ struct RuntimeSection: View {
     @ObservedObject var model: MainDashboardViewModel
     @State private var confirmation: ConfirmationAction?
     @State private var appleRosetta: Bool?
-    @State private var fexBytes: Int64?
-    @State private var rosettaBytes: Int64?
     @State private var storageSummary: RuntimeStorageSummary?
     @State private var registry: RuntimeRegistry = .makeDefault()
     @State private var statusMessage = ""
@@ -72,7 +70,6 @@ struct RuntimeSection: View {
                 runtimeCard(
                     descriptor: .fex,
                     provider: RuntimeProviders.fex,
-                    installedBytes: fexBytes,
                     isActive: !activeIsRosetta,
                     sizeNote: "~199 MB ZIP download · macOS 26.5+ · DXVK 3.1.1 / KosmicKrisp or MTLD3D v0.13.0",
                     extraNote: "Preview release status. Native ARM64 Wine 11.13 r18."
@@ -83,7 +80,6 @@ struct RuntimeSection: View {
                 runtimeCard(
                     descriptor: .rosetta,
                     provider: RuntimeProviders.rosetta,
-                    installedBytes: rosettaBytes,
                     isActive: activeIsRosetta,
                     sizeNote: "~160 MB DMG download · macOS 26.2+ (KosmicKrisp 26.5+) · MoltenVK, KosmicKrisp or MTLD3D v0.7.0",
                     extraNote: appleRosetta.map {
@@ -189,7 +185,6 @@ struct RuntimeSection: View {
     private func runtimeCard(
         descriptor: StandardRuntime.RuntimeDescriptor,
         provider: any RuntimeProvider,
-        installedBytes: Int64?,
         isActive: Bool,
         sizeNote: String,
         extraNote: String
@@ -203,6 +198,7 @@ struct RuntimeSection: View {
             isARM64Host: RuntimeHostProbe.isARM64Host(),
             isAppleRosettaInstalled: appleRosetta ?? false
         )
+        let installedBytes = registry.records[descriptor.id]?.installedBytes
         let stateLabel = registry.records[descriptor.id]?.state.displayName
             ?? (isActive && isInstalled ? "Active" : (isInstalled ? "Installed" : "Not installed"))
         let isLastKnown = registry.lastKnownWorkingRuntimeID == descriptor.id
@@ -273,20 +269,17 @@ struct RuntimeSection: View {
     private func refresh() async {
         appleRosetta = await RosettaInstaller.appleAvailable()
         let home = RuntimeSession.home
-        let snapshot = await Task.detached { () -> (Int64?, Int64?, RuntimeStorageSummary, RuntimeRegistry) in
+        let snapshot = await Task.detached { () -> (RuntimeStorageSummary, RuntimeRegistry) in
             var loaded = RuntimeRegistry.load(storageBase: home).registry
             loaded.discoverOffline(storageBase: home)
             return (
-                RuntimeSession.installedSize(for: .fex),
-                RuntimeSession.installedSize(for: .rosetta),
                 RuntimeRegistry.storageSummary(storageBase: home, launcherAppURL: Bundle.main.bundleURL),
                 loaded
             )
         }.value
-        fexBytes = snapshot.0
-        rosettaBytes = snapshot.1
-        storageSummary = snapshot.2
-        registry = snapshot.3
+        guard !Task.isCancelled else { return }
+        storageSummary = snapshot.0
+        registry = snapshot.1
     }
 
     private func verify(_ descriptor: StandardRuntime.RuntimeDescriptor) {
