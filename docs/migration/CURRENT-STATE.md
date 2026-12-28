@@ -4,9 +4,31 @@
 
 ## 0.3.0 efficiency follow-up to 74423a4
 
-RuntimeSection.refresh now uses the installed sizes already measured by RuntimeRegistry.discoverOffline (RuntimeRegistry.swift:481,504). This removes two additional enumeration requests when both engines are installed. Verification and storage accounting remain enabled. The 0.2.0 candidate is separate. CPU, energy and time savings are unmeasured.
+Branch `feat/0.3.0-runtime-efficiency` (on top of frozen `74423a4`; `feat/0.2.0-dll-manager` untouched, no pushes/tags/CI runs, `WowTurbo` disabled, zero bundled runtimes):
 
-Next prompt: Compare Runtime settings refresh latency and file reads against 74423a4, verify displayed sizes after repair and removal, and run the matched M4 benchmarks before promotion.
+- `e7bf2e3` — `RuntimeSection.refresh` reuses discovered installed sizes from `RuntimeRegistry.discoverOffline` (removes two extra enumerations when both engines are installed).
+- `8215a15` — `WineProcessMonitor` (`Sources/WoWSiliconSwift/Services/WineProcessMonitor.swift:168,219,272`): hoisted `normalizedRuntimeRoot` out of per-row closures, switched matching/helpers to zero-copy `Substring` with first-token check before case-insensitive scans, replaced `Array(command)` in `looksLikeWindowsExecutable` with a 2-character lookback scan, and added case-insensitive/quoted/Windows-path unit tests (`Tests/WoWSiliconSwiftTests/WineProcessMonitorTests.swift`).
+- `972810d` — `RuntimeRegistry` (`Sources/WoWSiliconSwift/Services/RuntimeRegistry.swift:595,878,894,940`): added single-`lstat` `entryStat`, rewrote `storageSummary` to collect `graphicsCacheBytes` and `backupBytes` in a single pass per subtree (walking only uncategorized entries for stray backups), reused `existingData` in `save`, and added `testStorageSummarySinglePassMatchesExpectedBuckets` (`Tests/WoWSiliconSwiftTests/RuntimeRegistryAndImportTests.swift`).
+- `a594a63` — `RuntimeSection` (`Sources/WoWSiliconSwift/Views/RuntimeSection.swift:285,334`): deferred `RuntimeRegistry.storageSummary` until "Storage, import & diagnostics" is expanded, precomputed `isInstalled`/`hasRollback`/`compatibility` inside `refresh()` off the main thread, and skipped unchanged `@State` assignments.
+- `ab2d5dd` — `OptimizationDiagnostics` & `TroubleshootingService` (`Sources/WoWSiliconSwift/Services/OptimizationDiagnostics.swift:102,325`, `TroubleshootingService.swift:426,494`): added single-pass `readMacDriverRegistryValues` (reads `user.reg` once for `RetinaMode` + `UseGCMouse`), replaced full-file mmap tail read with `FileHandle` seek in `readFileTail`, reused `runtimeProvenance` inside `generateDebugLog`, and added unit tests (`Tests/WoWSiliconSwiftTests/OptimizationProfileAndDiagnosticsTests.swift`).
+
+**Deferred findings (not changed in this slice):**
+- Pre-existing test signature bug observed at `Tests/WoWSiliconSwiftTests/RuntimeRegistryAndImportTests.swift:94` (`RuntimeRegistry.storageSummary(storageBase: base, launcherAppURL: nil)` passes `nil` to non-optional `launcherAppURL: URL`). Left untouched as unrelated to this slice; fix before running macOS `swift test`.
+- `MainDashboardViewModel.refreshSnapshot()` synchronously calls `syncCursorSizeMultiplierFromConfig` (`dxvk.conf` read) and unconditionally resets patch status to `"Checking..."` on unrelated setting toggles; deferred for a dedicated UI-state change so play-button gating can be verified on macOS.
+- `WineProcessMonitor.applicationProcessCount(inBottle:)` spawns a second `/bin/ps` when `bottlePIDs` is non-empty (idle path already returns `0` early); deferred pending macOS `ps -p` verification.
+- `WineProcessMonitor.processIDs(inBottle:)` line 69 runs `processIDs(in: envList, ...)` over the full `ps eww` output (including env values); deferred to avoid changing `lsof` candidate discovery without macOS testing.
+- `TroubleshootingService.generateDebugLog()` repeats `Config.wtf`/`dlls.txt`/`LoaderDiagnostics` reads after calling `OptimizationDiagnostics.buildReport`; deferred (debug-log-only, on-demand path).
+- `RuntimeDownloader`, `RuntimeArchiveExtractor`, and `RuntimeImportService` already clean up `stageDir`/`workDir` and detach mounted DMGs in `defer`/`catch` while intentionally preserving resumable `.part`/`.etag` and user-cleanable cached archives; no cleanup edits needed. Note: FEX ZIP extraction temporarily unpacks full archive + filtered staging before deleting `workDir`.
+
+**Offline verification (Windows — not macOS/GPU verification):**
+- `python scripts/check-migration-docs.py` — exit `0` (`Handbook OK. Tasks 17 test routes 105 skills 16`)
+- `python scripts/ci/check-linux-static.py` — exit `0` (`21 checks, 0 failed, 2 warning(s)`)
+- `python -m unittest discover -s scripts/ci/tests` — exit `0` (`Ran 68 tests in 3.928s`, `OK (skipped=1)`)
+- `git diff --check` — exit `0`
+- `tree_sitter_swift` unavailable in default Python (`ModuleNotFoundError`); ran a Python Swift delimiter/string/interpolation balance check on all 8 modified `.swift` files (8/8 `OK`).
+- CPU, RSS, energy, thermal, and frame-pacing savings remain **unmeasured** (require macOS CI build/`swift test` + matched M4 Air runs).
+
+Next prompt: Fix the pre-existing `launcherAppURL: nil` call in `Tests/WoWSiliconSwiftTests/RuntimeRegistryAndImportTests.swift:94`, then run an approved `macos-26` CI build + `swift test` on `feat/0.3.0-runtime-efficiency` and compare idle launcher CPU/RSS, Options open latency, and matched M4 benchmarks against `74423a4` before promotion.
 
 ## V3.0 Official Full-Archive Runtime Distribution (feat/0.2.0-dll-manager, base `9813239`)
 
