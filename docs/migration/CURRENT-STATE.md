@@ -2,6 +2,19 @@
 
 **Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## 1.0.0-rc.1 prep & internal audit fixes (`feat/1.0.0-rc-prep`)
+
+Branch `feat/1.0.0-rc-prep` (stacked on `0130460`; `feat/0.2.0-dll-manager`, `feat/0.3.0-runtime-efficiency`, and `feat/0.4.0-graphics-frame-pacing` untouched; runtime manifests, `optimization-registry.json`, `Packaging/Info.plist`, `Project.swift`, `WowTurbo` disabled, `VanillaHelpers.dll` disabled, and Stage 5 experimental graphics untouched; no pushes, tags, or CI runs):
+
+- `4d6990b` — `RetinaModeService`: switched to exact key matching (`"RetinaMode"="Y"`/`"N"`) in `isRetinaModeEnabled(in:)` / `isRetinaModeKeyLine(_:)` (exact-key matching is now done).
+- `f8f2aff` — Added `1.0.0-rc.1` readiness checklist and matrix.
+- `e13f098` — `fix(security): reject symlinks in DXVKConfigService and ConfigService`: added `lstat` (`S_IFLNK`) symlink rejection and resolved-path containment checks inside `gameDirURL` across `DXVKConfigService` (`cursorSizeMultiplier`, `setCursorSizeMultiplier`, `updateMtld3dCursorSize`) and `ConfigService` (`applyMtld3dSettings`, `existingConfigFileURL`, `configFileURL`); stopped silently swallowing rollback write/delete errors in `DXVKConfigService.setCursorSizeMultiplier`; added unit tests covering live/dangling symlinks with zero external write/delete.
+- `b51e60c` — `fix(graphics): fix CRLF line ending bugs in ConfigService and DXVKConfigService`: changed trailing newline expression in `removeSetting` and `removeCursorSizeLine` to `hadTrailingNewline ? "\n" : ""` (fixes `\r\r\n` on CRLF files without trailing newline); simplified `ConfigService.updateMtld3dSetting` append branch to avoid extra blank lines or `\r\n\n`; added CRLF unit tests.
+- `fccba6c` — `fix(retina): fail closed when process monitor returns nil`: `RetinaModeService.setRetinaMode` now treats `nil` from `WineProcessMonitor.processIDs(inBottle:)` as an error before `runBatch`, and re-checks `processIDs(inBottle:)` after `runBatch` before calling `setRegistryValueFast(enabled:)`.
+- `5de5d2b` — `fix(storage,ci): propagate backup dir flag and align lightweight DMG excludes`: propagated `(url: URL, insideBackupDir: Bool)` through `RuntimeRegistry.backupFilesByteSize`; added `"x87"` to `EXCLUDED` and set `RUNTIME_LOCK_PATH=""` for `lightweight` in `scripts/ci/package-dmg.sh`.
+
+**Status:** `feat/1.0.0-rc-prep` has passed all 3 internal offline audits and is **ready for an unsigned `lightweight` macOS DMG CI build** (`ci-macos.yml`, `mode=package`, `runtime_channel=lightweight`), pending macOS runner compile/`swift test` and M4 hardware end testing. Do not push tags or publish.
+
 ## 0.4.0 graphics & frame-pacing offline prep (branched from `5721643`)
 
 Branch `feat/0.4.0-graphics-frame-pacing` (on top of `5721643`; `feat/0.2.0-dll-manager` `74423a4` and `feat/0.3.0-runtime-efficiency` `5721643` untouched; manifests/locks/`optimization-registry.json` locked; `WowTurbo`, `VanillaHelpers.dll`, `ComfyAtmosphere`, INTZ, and advanced MSAA untouched/disabled; no pushes, tags, or CI runs):
@@ -229,4 +242,4 @@ Windows checks for this slice include `python scripts/check-migration-docs.py`, 
 
 **Copy-paste T3 prompt to continue**
 
-> After approval, dispatch one `macos-26` `ci-macos.yml` run on `feat/0.2.0-dll-manager` with `mode=package` and `runtime_channel=lightweight`. Verify all Swift tests (including `OptimizationProfileAndDiagnosticsTests` and universal runtime suites), manifest/registry checks, and the signed + mounted lightweight DMG via `lightweight_payload.py`. Keep `VanillaHelpers.dll` disabled by default. Do not publish.
+> After approval, push `feat/1.0.0-rc-prep` and dispatch one `macos-26` `ci-macos.yml` run with `mode=package` and `runtime_channel=lightweight`. Verify all Swift tests (including `DXVKConfigServiceTests`, `ConfigServiceTests`, `OptimizationProfileAndDiagnosticsTests`, and universal runtime suites), manifest/registry checks, and the signed + mounted lightweight DMG via `lightweight_payload.py`, then run isolated M4 end testing before promoting `1.0.0-rc.1`. Keep `WowTurbo` and `VanillaHelpers.dll` disabled by default. Do not push tags or publish.
