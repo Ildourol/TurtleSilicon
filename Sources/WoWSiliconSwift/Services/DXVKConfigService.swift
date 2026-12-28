@@ -76,7 +76,7 @@ enum DXVKConfigService {
             return removeCursorSizeLine(content: content)
         }
 
-        let pattern = "(?m)^\\s*d3d9\\.enlargeHardwareCursor\\s*=\\s*\\d+\\s*$"
+        let pattern = "(?im)^\\s*d3d9\\.enlargeHardwareCursor\\s*=\\s*\\d+\\s*$"
         let replacement = "d3d9.enlargeHardwareCursor = \(multiplier)"
         if let regex = try? NSRegularExpression(pattern: pattern) {
             let range = NSRange(content.startIndex..., in: content)
@@ -93,10 +93,9 @@ enum DXVKConfigService {
     }
 
     private static func removeCursorSizeLine(content: String) -> String {
-        let pattern = "(?m)^\\s*d3d9\\.enlargeHardwareCursor\\s*=\\s*\\d+\\s*$\\n?"
+        let pattern = "(?im)^\\s*d3d9\\.enlargeHardwareCursor\\s*=\\s*\\d+\\s*$\\n?"
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return content }
         let range = NSRange(content.startIndex..., in: content)
-        let updated = regex.stringByReplacingMatches(in: content, options: [], range: range, withTemplate: "")
-        return updated.replacingOccurrences(of: "\n\n", with: "\n")
+        return regex.stringByReplacingMatches(in: content, options: [], range: range, withTemplate: "")
     }
 }

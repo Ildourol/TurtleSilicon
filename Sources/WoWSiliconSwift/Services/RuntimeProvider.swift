@@ -126,7 +126,15 @@ struct FEXRuntimeProvider: RuntimeProvider {
         GraphicsRuntime.previewHash
     }
 
-    func extraLaunchEnvironment() -> [String: String] { [:] }
+    func extraLaunchEnvironment() -> [String: String] {
+        // Matches upstream Preview 3.3.0 bin/wowsilicon-launch defaults observed in the archive.
+        [
+            "FEX_HOSTFEATURES": "disableafp",
+            "FEX_STRICTINPROCESSSPLITLOCKS": "0",
+            "FEX_SILENTLOG": "1",
+            "WINEDEBUG": "-all"
+        ]
+    }
 
     func verifyGraphics(wineRoot: URL, backend: GraphicsBackend) throws {
         try GraphicsRuntime.validateRuntime(root: wineRoot, backend: backend)

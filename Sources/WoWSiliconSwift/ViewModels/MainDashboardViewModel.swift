@@ -430,15 +430,10 @@ final class MainDashboardViewModel: ObservableObject {
                 processCount: processCount ?? wineProcessCount,
                 isLaunchOrShutdownActive: isWineProcessPollingActive
             )
-            for _ in 0..<interval {
-                do {
-                    try await Task.sleep(for: .seconds(1))
-                } catch {
-                    return
-                }
-                if isWineProcessPollingActive && interval > 1 {
-                    break
-                }
+            do {
+                try await Task.sleep(for: .seconds(interval))
+            } catch {
+                return
             }
         }
     }
@@ -450,7 +445,7 @@ final class MainDashboardViewModel: ObservableObject {
         if isLaunchOrShutdownActive {
             return 1
         }
-        return processCount > 0 ? 2 : 10
+        return processCount > 0 ? 5 : 15
     }
 
     private var isWineProcessPollingActive: Bool {
@@ -1126,17 +1121,35 @@ final class MainDashboardViewModel: ObservableObject {
         isApplyingVanillaTweaks = true
         patchFeedback = nil
 
-        let gameURL = URL(fileURLWithPath: currentVersion.gamePath, isDirectory: true)
+        guard let gameURL = currentVersion.gameDirectoryURL else {
+            versionMismatchData = nil
+            isApplyingVanillaTweaks = false
+            isGameOperationInProgress = false
+            return
+        }
         let tweakedURL = gameURL.appendingPathComponent("WoW_tweaked.exe")
-        
+
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             do {
-                if FileManager.default.fileExists(atPath: tweakedURL.path) {
-                    try FileManager.default.removeItem(at: tweakedURL)
+                // Keep existing WoW_tweaked.exe intact until regeneration succeeds.
+                let backupURL = gameURL.appendingPathComponent("WoW_tweaked.exe.bak-\(UUID().uuidString)")
+                let hadPrevious = FileManager.default.fileExists(atPath: tweakedURL.path)
+                if hadPrevious {
+                    try FileManager.default.copyItem(at: tweakedURL, to: backupURL)
                 }
-                
-                try VanillaTweaksService.applyTweaks(version: currentVersion)
+                do {
+                    try VanillaTweaksService.applyTweaks(version: currentVersion)
+                    if hadPrevious {
+                        try? FileManager.default.removeItem(at: backupURL)
+                    }
+                } catch {
+                    if hadPrevious && FileManager.default.fileExists(atPath: backupURL.path) {
+                        try? FileManager.default.removeItem(at: tweakedURL)
+                        try? FileManager.default.moveItem(at: backupURL, to: tweakedURL)
+                    }
+                    throw error
+                }
                 
                 DispatchQueue.main.async {
                     self.isApplyingVanillaTweaks = false
@@ -1181,6 +1194,19 @@ final class MainDashboardViewModel: ObservableObject {
             set: { newValue in
                 self.updateCurrentVersion { version in
                     version.settings.x87Backend = newValue
+                }
+            }
+        )
+    }
+
+    func performanceProfileBinding() -> Binding<PerformanceProfile> {
+        Binding(
+            get: {
+                self.versionManager.currentVersion?.performanceProfile ?? .enhanced
+            },
+            set: { newValue in
+                self.updateCurrentVersion { version in
+                    version.performanceProfile = newValue
                 }
             }
         )
@@ -1951,10 +1977,8 @@ final class MainDashboardViewModel: ObservableObject {
         guard trimmedPrevious != trimmedCurrent else { return }
         guard version.settings.enableVanillaTweaks else { return }
 
-        let trimmedPath = version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedPath.isEmpty else { return }
-
-        let tweakedURL = URL(fileURLWithPath: trimmedPath, isDirectory: true).appendingPathComponent("WoW_tweaked.exe")
+        guard let gameURL = version.gameDirectoryURL else { return }
+        let tweakedURL = gameURL.appendingPathComponent("WoW_tweaked.exe")
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: tweakedURL.path) else { return }
 
@@ -1984,5 +2008,53 @@ final class MainDashboardViewModel: ObservableObject {
             currentVersion: version,
             isGamePatched: isGamePatched
         )
+    }
+
+    func handleOnboardingDownload(_ descriptor: StandardRuntime.RuntimeDescriptor) {
+        shouldShowRuntimeOnboarding = false
+        Task {
+            do {
+                _ = try await UniversalRuntimeManager.install(descriptor: descriptor)
+                refreshSnapshot()
+            } catch {
+                patchFeedback = PatchFeedback(
+                    title: "Runtime Download Failed",
+                    message: error.localizedDescription,
+                    isError: true
+                )
+            }
+        }
+    }
+
+    func handleOnboardingImport(_ candidate: RuntimeImportService.ImportCandidate) {
+        shouldShowRuntimeOnboarding = false
+        Task {
+            do {
+                _ = try await UniversalRuntimeManager.importExisting(candidate)
+                refreshSnapshot()
+            } catch {
+                patchFeedback = PatchFeedback(
+                    title: "Runtime Import Failed",
+                    message: error.localizedDescription,
+                    isError: true
+                )
+            }
+        }
+    }
+
+    func handleOnboardingLocalArchive(descriptor: StandardRuntime.RuntimeDescriptor, archiveURL: URL) {
+        shouldShowRuntimeOnboarding = false
+        Task {
+            do {
+                _ = try await UniversalRuntimeManager.installFromLocalArchive(at: archiveURL, descriptor: descriptor)
+                refreshSnapshot()
+            } catch {
+                patchFeedback = PatchFeedback(
+                    title: "Runtime Archive Install Failed",
+                    message: error.localizedDescription,
+                    isError: true
+                )
+            }
+        }
     }
 }

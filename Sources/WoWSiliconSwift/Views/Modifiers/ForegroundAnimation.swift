@@ -19,7 +19,7 @@ struct ECOAnimationModifier: ViewModifier {
     
     func body(content: Content) -> some View {
         content
-            .animation(isEnabled ? animation : .default, value: trigger)
+            .animation(isEnabled ? animation : nil, value: trigger)
             .onChange(of: isEnabled) {
                 trigger.toggle()
             }

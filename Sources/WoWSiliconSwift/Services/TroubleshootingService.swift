@@ -457,6 +457,16 @@ enum TroubleshootingService {
         baseLog += "\n=== Patch Status ===\n"
         baseLog += "Game Patched: \(context.isGamePatched)\n"
 
+        if let currentVersion = context.currentVersion {
+            let logTail = OptimizationDiagnostics.latestLaunchLogTail(profileID: currentVersion.id)
+            let optReport = OptimizationDiagnostics.buildReport(
+                version: currentVersion,
+                bottleURL: wineBottleURL,
+                latestLaunchLogText: logTail
+            )
+            baseLog += "\n" + optReport.formattedText() + "\n"
+        }
+
         if let game = context.gamePath {
             baseLog += "\n=== Game Files ===\n"
             let gameURL = gameDirectoryURL(from: game)

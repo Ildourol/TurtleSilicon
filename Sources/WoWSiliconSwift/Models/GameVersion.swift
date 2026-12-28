@@ -470,6 +470,7 @@ struct GameVersion: Codable, Identifiable, Equatable, Sendable {
     var settings: VersionSettings
     var launcherExePath: String
     var wantsLauncher: Bool
+    var performanceProfile: PerformanceProfile?
 
     var hasLauncher: Bool { !launcherExePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var isWorldOfWarcraft: Bool { profileKind == .worldOfWarcraft }
@@ -560,7 +561,8 @@ struct GameVersion: Codable, Identifiable, Equatable, Sendable {
         optimizationLevel: OptimizationLevel = .low,
         settings: VersionSettings = VersionSettings(),
         launcherExePath: String = "",
-        wantsLauncher: Bool = false
+        wantsLauncher: Bool = false,
+        performanceProfile: PerformanceProfile? = nil
     ) {
         self.id = id
         self.displayName = displayName
@@ -575,6 +577,7 @@ struct GameVersion: Codable, Identifiable, Equatable, Sendable {
         self.settings = settings
         self.launcherExePath = launcherExePath
         self.wantsLauncher = wantsLauncher
+        self.performanceProfile = performanceProfile
     }
 
     enum CodingKeys: String, CodingKey {
@@ -591,6 +594,7 @@ struct GameVersion: Codable, Identifiable, Equatable, Sendable {
         case settings
         case launcherExePath = "launcher_exe_path"
         case wantsLauncher = "wants_launcher"
+        case performanceProfile = "performance_profile"
     }
 
     init(from decoder: Decoder) throws {
@@ -608,6 +612,7 @@ struct GameVersion: Codable, Identifiable, Equatable, Sendable {
         settings = try container.decodeIfPresent(VersionSettings.self, forKey: .settings) ?? VersionSettings()
         launcherExePath = try container.decodeIfPresent(String.self, forKey: .launcherExePath) ?? ""
         wantsLauncher = try container.decodeIfPresent(Bool.self, forKey: .wantsLauncher) ?? false
+        performanceProfile = try container.decodeIfPresent(PerformanceProfile.self, forKey: .performanceProfile)
     }
 
     mutating func syncCapabilities(with defaults: GameVersion) {

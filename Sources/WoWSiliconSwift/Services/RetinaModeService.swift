@@ -26,6 +26,9 @@ enum RetinaModeService {
         }
 
         let prefixURL = WineRegistrySupport.winePrefixURL()
+        if let running = WineProcessMonitor.processIDs(inBottle: prefixURL), !running.isEmpty {
+            throw RetinaModeServiceError.registryWriteFailed("Close the game and Wine processes in this bottle before changing High Resolution Mode.")
+        }
         try FileManager.default.createDirectory(at: prefixURL, withIntermediateDirectories: true)
 
         try runBatch(
@@ -75,7 +78,7 @@ enum RetinaModeService {
         customVariables: String
     ) throws {
         let batchContent = makeBatchScript(enable: enabled)
-        let batchURL = FileManager.default.temporaryDirectory.appendingPathComponent("wine_retina_mode.bat")
+        let batchURL = FileManager.default.temporaryDirectory.appendingPathComponent("wine_retina_mode-\(UUID().uuidString).bat")
         try batchContent.write(to: batchURL, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: batchURL) }
 

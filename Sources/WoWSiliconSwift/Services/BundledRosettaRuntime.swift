@@ -92,13 +92,18 @@ enum BundledX87Runtime {
     }
 
     static func expectedBundlePath(for backend: X87Backend) -> String {
+        let relative: String
         switch backend {
         case .disabled:
             return ""
         case .rosettaX87:
-            return "Contents/Resources/Patching/rosettax87/rosettax87"
+            relative = "Patching/rosettax87/rosettax87"
         case .x87Sidecar:
-            return "Contents/Resources/Patching/x87sidecar/x87sidecar"
+            relative = "Patching/x87sidecar/x87sidecar"
         }
+        if RuntimeSession.universal || RuntimeSession.downloaded {
+            return RuntimeSession.activeInstalledRoot.appendingPathComponent(relative).path
+        }
+        return "Contents/Resources/\(relative)"
     }
 }

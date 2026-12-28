@@ -48,12 +48,76 @@ enum RuntimeSession {
         return downloaded ? StandardRuntime.isInstalled(descriptor: .rosetta, storageBase: home) : legacyStandard
     }
 
-    private static let trustedSession = (try? verify(bootRosetta)) != nil
+    private struct VerificationStamp: Equatable, Sendable {
+        let runtimeID: String
+        let wineExecutableSize: Int64
+        let wineExecutableModified: Date
+        let lockFileSize: Int64
+        let lockFileModified: Date
+    }
+
+    private final class VerificationCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stamps: [String: VerificationStamp] = [:]
+
+        func get(_ id: String) -> VerificationStamp? {
+            lock.lock()
+            defer { lock.unlock() }
+            return stamps[id]
+        }
+
+        func set(_ stamp: VerificationStamp, for id: String) {
+            lock.lock()
+            defer { lock.unlock() }
+            stamps[id] = stamp
+        }
+
+        func invalidate(_ id: String?) {
+            lock.lock()
+            defer { lock.unlock() }
+            if let id {
+                stamps.removeValue(forKey: id)
+            } else {
+                stamps.removeAll()
+            }
+        }
+    }
+
+    private static let verificationCache = VerificationCache()
+
+    static func invalidateVerificationCache(for runtimeID: String? = nil) {
+        verificationCache.invalidate(runtimeID)
+    }
+
+    private static func currentStamp(for descriptor: StandardRuntime.RuntimeDescriptor) -> VerificationStamp? {
+        let root = StandardRuntime.installedRoot(descriptor: descriptor, storageBase: home)
+        let wineBin = root.appendingPathComponent("Wine/bin/wine")
+        let lockName = descriptor.engine == .fex ? "arm64-runtime-lock.json" : "runtime-lock.json"
+        let lockFile = root.appendingPathComponent("Wine/share/wowsilicon/\(lockName)")
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+        guard let wineInfo = try? wineBin.resourceValues(forKeys: keys),
+              let lockInfo = try? lockFile.resourceValues(forKeys: keys),
+              let wineDate = wineInfo.contentModificationDate,
+              let lockDate = lockInfo.contentModificationDate else {
+            return nil
+        }
+        return VerificationStamp(
+            runtimeID: descriptor.id,
+            wineExecutableSize: Int64(wineInfo.fileSize ?? 0),
+            wineExecutableModified: wineDate,
+            lockFileSize: Int64(lockInfo.fileSize ?? 0),
+            lockFileModified: lockDate
+        )
+    }
+
+    private static func isRuntimeTrusted(_ rosetta: Bool) -> Bool {
+        (try? verifyCached(rosetta)) != nil
+    }
 
     static func allowExecutable() -> Bool {
         guard standard else { return true }
-        guard preparing != nil || trustedSession else { return false }
         guard isActiveRuntimeInstalled() else { return false }
+        guard preparing != nil || isRuntimeTrusted(downloaded) else { return false }
         do {
             try validateManaged(selectedBottle)
             try FileManager.default.createDirectory(at: selectedBottle.deletingLastPathComponent(),
@@ -84,6 +148,18 @@ enum RuntimeSession {
                 throw fail("Linked runtime path refused.")
             }
             component.deleteLastPathComponent()
+        }
+    }
+
+    static func verifyCached(_ rosetta: Bool) throws {
+        let descriptor = rosetta ? StandardRuntime.rosetta : StandardRuntime.fex
+        if let stamp = currentStamp(for: descriptor),
+           verificationCache.get(descriptor.id) == stamp {
+            return
+        }
+        try verify(rosetta)
+        if let stamp = currentStamp(for: descriptor) {
+            verificationCache.set(stamp, for: descriptor.id)
         }
     }
 
@@ -239,9 +315,14 @@ enum RuntimeSession {
         clone.settings.graphicsSettings.vulkanDriver = .moltenVK
         let saved = stage.appendingPathComponent(".original-" + UUID().uuidString)
         try fm.createDirectory(at: saved, withIntermediateDirectories: false)
-        for name in ["WoW_tweaked.exe", "mtld3d.conf", "dxvk.conf", "WoW.dxvk-cache"] {
+        for name in ["WoW_tweaked.exe", "mtld3d.conf", "dxvk.conf", "WoW.dxvk-cache", "mtld3d_shaders.bin", "mtld3d-logs"] {
             let item = stage.appendingPathComponent(name)
             if fm.fileExists(atPath: item.path) { try fm.moveItem(at: item, to: saved.appendingPathComponent(name)) }
+        }
+        if let entries = try? fm.contentsOfDirectory(at: stage, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+            for entry in entries where entry.pathExtension.lowercased() == "dxvk-cache" {
+                try fm.moveItem(at: entry, to: saved.appendingPathComponent(entry.lastPathComponent))
+            }
         }
         let list = stage.appendingPathComponent("dlls.txt")
         if fm.fileExists(atPath: list.path) {

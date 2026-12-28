@@ -138,6 +138,7 @@ enum UniversalRuntimeManager {
                     descriptor: descriptor,
                     storageBase: storageBase
                 )
+                RuntimeSession.invalidateVerificationCache(for: descriptor.id)
 
                 let installedRoot = StandardRuntime.installedRoot(descriptor: descriptor, storageBase: storageBase)
                 let installedBytes = RuntimeSession.installedSize(for: descriptor)
@@ -221,6 +222,7 @@ enum UniversalRuntimeManager {
                     detail: "Installing from local archive…"
                 ))
             }
+            RuntimeSession.invalidateVerificationCache(for: descriptor.id)
 
             let record = try registry.recordTransition(
                 id: descriptor.id,
@@ -249,6 +251,7 @@ enum UniversalRuntimeManager {
             runtimeID: candidate.descriptorID
         ) {
             let record = try RuntimeImportService.importCandidate(candidate, storageBase: storageBase)
+            RuntimeSession.invalidateVerificationCache(for: candidate.descriptorID)
             let loaded = RuntimeRegistry.load(storageBase: storageBase)
             if !loaded.persistenceBlocked {
                 var registry = loaded.registry
@@ -311,6 +314,7 @@ enum UniversalRuntimeManager {
         ) {
             try RuntimeSession.ensureIdle()
             try StandardRuntime.rollback(descriptor: descriptor, storageBase: storageBase)
+            RuntimeSession.invalidateVerificationCache(for: descriptor.id)
             let loaded = RuntimeRegistry.load(storageBase: storageBase)
             if !loaded.persistenceBlocked {
                 var registry = loaded.registry
@@ -349,6 +353,7 @@ enum UniversalRuntimeManager {
             try? registry.recordTransition(id: descriptor.id, to: .removing)
             if canPersist { try? RuntimeRegistry.save(registry, storageBase: storageBase) }
             try StandardRuntime.uninstall(descriptor: descriptor, storageBase: storageBase)
+            RuntimeSession.invalidateVerificationCache(for: descriptor.id)
             try? registry.recordTransition(id: descriptor.id, to: .removed)
             if canPersist { try? RuntimeRegistry.save(registry, storageBase: storageBase) }
         }

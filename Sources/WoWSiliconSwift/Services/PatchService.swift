@@ -45,8 +45,13 @@ enum PatchService {
             }
         }
         let report = LoaderDiagnostics.inspect(gameURL: gameURL, isARM64FEX: true)
-        if report.entries.contains(where: { ($0.normalizedPath as NSString).lastPathComponent == "winerosetta.dll" }) {
-            throw PatchServiceError.fileOperationFailed("WineRosetta needs the Rosetta runtime. The DLL list was left unchanged.")
+        if report.entries.contains(where: { entry in
+            let base = (entry.normalizedPath as NSString).lastPathComponent
+            return base == "winerosetta.dll"
+                || base.contains("rosettax87")
+                || base.contains("x87sidecar")
+        }) {
+            throw PatchServiceError.fileOperationFailed("Rosetta-only components (winerosetta.dll / rosettax87 / x87sidecar) cannot be loaded on FEX. The DLL list was left unchanged.")
         }
         if report.hasVanillaHelpersListed {
             guard try CompanionTrial.active(gameURL) else {
@@ -516,60 +521,89 @@ enum PatchService {
 
     private static func updateDllsTxt(in gameDirectory: URL, enableLibSiliconPatch: Bool) throws {
         let dllsURL = gameDirectory.appendingPathComponent("dlls.txt")
-        var content = ""
-        if FileManager.default.fileExists(atPath: dllsURL.path) {
-            content = try String(contentsOf: dllsURL, encoding: .utf8)
-        }
+        let fm = FileManager.default
+        let original = fm.fileExists(atPath: dllsURL.path) ? try Data(contentsOf: dllsURL) : Data()
+        let bom = Data([0xef, 0xbb, 0xbf])
+        let prefix = original.starts(with: bom) ? bom : Data()
+        let body = original.dropFirst(prefix.count)
+        let newline = body.range(of: Data([13, 10])) == nil ? "\n" : "\r\n"
 
-        func ensureEntry(_ entry: String) {
-            let lines = content
-                .split(whereSeparator: { $0.isNewline })
-                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-            if !lines.contains(entry.lowercased()) {
-                if !content.hasSuffix("\n") && !content.isEmpty {
-                    content.append("\n")
+        var outputLines: [Data] = []
+        var hasWinerosetta = false
+        var hasSiliconPatch = false
+
+        var start = body.startIndex
+        while start < body.endIndex {
+            let end = body[start...].firstIndex(of: 10).map { $0 + 1 } ?? body.endIndex
+            let line = Data(body[start..<end])
+            let raw = String(decoding: line.prefix { $0 != 35 }, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+                .replacingOccurrences(of: "\\", with: "/")
+            let isWinerosetta = raw == "mods/winerosetta.dll" || raw == "winerosetta.dll"
+            let isSilicon = raw == "mods/libsiliconpatch.dll" || raw == "libsiliconpatch.dll"
+            if isWinerosetta {
+                if !hasWinerosetta {
+                    outputLines.append(line)
+                    hasWinerosetta = true
                 }
-                content.append(entry)
-                content.append("\n")
-            }
-        }
-
-        ensureEntry("mods/winerosetta.dll")
-        if enableLibSiliconPatch {
-            ensureEntry("mods/libSiliconPatch.dll")
-        } else {
-            content = content
-                .split(whereSeparator: { $0.isNewline })
-                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { line in
-                    let lower = line.lowercased()
-                    return lower != "mods/libsiliconpatch.dll" && lower != "libsiliconpatch.dll"
+            } else if isSilicon {
+                if enableLibSiliconPatch && !hasSiliconPatch {
+                    outputLines.append(line)
+                    hasSiliconPatch = true
                 }
-                .joined(separator: "\n")
-            if !content.isEmpty {
-                content.append("\n")
+            } else {
+                outputLines.append(line)
             }
+            start = end
         }
 
-        try content.write(to: dllsURL, atomically: true, encoding: .utf8)
+        var output = prefix
+        // Prepend winerosetta.dll only when absent so existing user load order is preserved.
+        if !hasWinerosetta {
+            output.append(contentsOf: ("mods/winerosetta.dll" + newline).utf8)
+        }
+        for line in outputLines {
+            output.append(contentsOf: line)
+        }
+        if enableLibSiliconPatch && !hasSiliconPatch {
+            if !output.isEmpty && output.last != 10 {
+                output.append(contentsOf: newline.utf8)
+            }
+            output.append(contentsOf: ("mods/libSiliconPatch.dll" + newline).utf8)
+        }
+        if output != original {
+            try output.write(to: dllsURL, options: .atomic)
+        }
     }
 
     private static func removeDllEntries(in gameDirectory: URL) throws {
         let dllsURL = gameDirectory.appendingPathComponent("dlls.txt")
-        guard let content = try? String(contentsOf: dllsURL) else {
+        guard let original = try? Data(contentsOf: dllsURL) else {
             return
         }
-
-        let filtered = content
-            .split(whereSeparator: { $0.isNewline })
-            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { line in
-                let lower = line.lowercased()
-                return lower != "mods/winerosetta.dll" && lower != "mods/libsiliconpatch.dll" && lower != "libsiliconpatch.dll"
+        let bom = Data([0xef, 0xbb, 0xbf])
+        let prefix = original.starts(with: bom) ? bom : Data()
+        let body = original.dropFirst(prefix.count)
+        var output = prefix
+        var start = body.startIndex
+        while start < body.endIndex {
+            let end = body[start...].firstIndex(of: 10).map { $0 + 1 } ?? body.endIndex
+            let line = body[start..<end]
+            let raw = String(decoding: line.prefix { $0 != 35 }, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+                .replacingOccurrences(of: "\\", with: "/")
+            let managed = raw == "mods/winerosetta.dll" || raw == "winerosetta.dll"
+                || raw == "mods/libsiliconpatch.dll" || raw == "libsiliconpatch.dll"
+            if !managed {
+                output.append(contentsOf: line)
             }
-            .joined(separator: "\n")
-
-        try filtered.write(to: dllsURL, atomically: true, encoding: .utf8)
+            start = end
+        }
+        if output != original {
+            try output.write(to: dllsURL, options: .atomic)
+        }
     }
 
     static func resourceURL(named name: String, extension ext: String?, subdirectory: String) -> URL? {

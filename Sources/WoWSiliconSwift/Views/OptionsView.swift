@@ -108,6 +108,7 @@ struct OptionsView: View {
             }
             optionAsAltControls
             retinaModeControls
+            performanceProfileControls
             if BundledWineRuntime.usesFEX() {
                 Text("FEX handles x87 translation automatically.")
                     .foregroundStyle(.secondary)
@@ -704,6 +705,33 @@ struct OptionsView: View {
             return "\(sampleRate / 1_000) kHz"
         }
         return String(format: "%.1f kHz", Double(sampleRate) / 1_000)
+    }
+
+    private var performanceProfileControls: some View {
+        let selection = viewModel.performanceProfileBinding()
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Performance Profile")
+                Spacer()
+                Picker("", selection: selection) {
+                    ForEach(PerformanceProfile.allCases) { profile in
+                        Text(profile.displayName).tag(profile)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .disabled(viewModel.isGameOperationInProgress)
+            }
+            Text(selection.wrappedValue.summary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if !selection.wrappedValue.allowsOptionalUserDLLs {
+                Text("Optional third-party DLLs are temporarily excluded on isolated client copies only and restored after exit. Original game folders and DLL files are never modified.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var rosettaX87Controls: some View {

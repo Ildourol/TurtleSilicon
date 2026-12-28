@@ -114,7 +114,7 @@ final class LaunchService: @unchecked Sendable {
             try Task.checkCancellation()
             try RuntimeSession.validateClient(version)
             if RuntimeSession.universal || RuntimeSession.downloaded {
-                try RuntimeSession.verify(RuntimeSession.downloaded)
+                try RuntimeSession.verifyCached(RuntimeSession.downloaded)
             }
             if version.settings.enableVanillaTweaks,
                let mismatch = checkVersionMismatch(for: version) {
@@ -148,7 +148,29 @@ final class LaunchService: @unchecked Sendable {
                 throw LaunchServiceError.patchNotApplied
             }
             try Task.checkCancellation()
-            return result
+
+            // Restore any stale temporary optional-DLL exclusion backup on isolated clients
+            // before applying the active profile's DLL policy for this launch session.
+            let activeEngine: StandardRuntime.RuntimeEngine = BundledWineRuntime.usesFEX() ? .fex : .rosetta
+            let launchProfile = PerformanceProfile.resolve(for: version, engine: activeEngine)
+            var preparedResult = result
+            if TemporaryOptionalDLLExclusion.isIsolatedManagedClient(result.gameURL) {
+                try TemporaryOptionalDLLExclusion.restoreIfNeeded(in: result.gameURL)
+            }
+            if launchProfile.excludesOptionalDLLsForSession {
+                if try CompanionTrial.active(result.gameURL) {
+                    throw LaunchServiceError.processLaunchFailed("Restore the active Companion Trial before launching in \(launchProfile.profile.displayName).")
+                }
+                if try TemporaryOptionalDLLExclusion.apply(
+                    in: result.gameURL,
+                    profile: launchProfile.profile,
+                    engine: activeEngine,
+                    keepLibSiliconPatch: version.settings.enableLibSiliconPatch && launchProfile.profile != .safeMode
+                ) {
+                    preparedResult = result.withOptionalDLLRestoreURL(result.gameURL)
+                }
+            }
+            return preparedResult
         }
         let result = try await withTaskCancellationHandler {
             try await preparation.value
@@ -156,19 +178,29 @@ final class LaunchService: @unchecked Sendable {
             preparation.cancel()
         }
 
-        try Task.checkCancellation()
-        try await MainActor.run {
+        do {
             try Task.checkCancellation()
-            if version.settings.showTerminalNormally {
-                try LaunchPerformance.measure("Wine Process Spawn") {
-                    try launchViaTerminal(configuration: result)
-                }
-                DispatchQueue.main.async { self.processDidTerminate?() }
-            } else {
-                try LaunchPerformance.measure("Wine Process Spawn") {
-                    try launchIntegrated(configuration: result)
+            try await MainActor.run {
+                try Task.checkCancellation()
+                if version.settings.showTerminalNormally {
+                    if result.optionalDLLRestoreURL != nil {
+                        throw LaunchServiceError.processLaunchFailed("Temporary optional DLL exclusion for \(version.performanceProfile?.displayName ?? "this profile") requires integrated launch so dlls.txt can be restored safely. Disable Show Terminal or switch to TurtleSilicon Enhanced.")
+                    }
+                    try LaunchPerformance.measure("Wine Process Spawn") {
+                        try launchViaTerminal(configuration: result)
+                    }
+                    DispatchQueue.main.async { self.processDidTerminate?() }
+                } else {
+                    try LaunchPerformance.measure("Wine Process Spawn") {
+                        try launchIntegrated(configuration: result)
+                    }
                 }
             }
+        } catch {
+            if let restoreURL = result.optionalDLLRestoreURL {
+                try? TemporaryOptionalDLLExclusion.restoreIfNeeded(in: restoreURL)
+            }
+            throw error
         }
     }
 
@@ -181,6 +213,19 @@ final class LaunchService: @unchecked Sendable {
         let x87Runtime: BundledX87Runtime.ResolvedRuntime?
         let shellCommand: String
         let wineExecutablePath: String
+        let optionalDLLRestoreURL: URL?
+
+        func withOptionalDLLRestoreURL(_ url: URL?) -> LaunchConfiguration {
+            LaunchConfiguration(
+                version: version,
+                gameURL: gameURL,
+                wowExecutableURL: wowExecutableURL,
+                x87Runtime: x87Runtime,
+                shellCommand: shellCommand,
+                wineExecutablePath: wineExecutablePath,
+                optionalDLLRestoreURL: url
+            )
+        }
     }
 
     private func prepareLaunchArtifacts(
@@ -200,7 +245,9 @@ final class LaunchService: @unchecked Sendable {
                 try PatchService.checkFEXLoader(in: gameURL)
             }
         }
-        let backend = BundledWineRuntime.effectiveX87(version.settings.x87Backend)
+        let activeEngine: StandardRuntime.RuntimeEngine = BundledWineRuntime.usesFEX() ? .fex : .rosetta
+        let launchProfile = PerformanceProfile.resolve(for: version, engine: activeEngine)
+        let backend = launchProfile.effectiveX87
         let x87Runtime = BundledX87Runtime.resolve(backend)
         if backend != .disabled && x87Runtime == nil {
             throw LaunchServiceError.x87RuntimeMissing(
@@ -229,7 +276,7 @@ final class LaunchService: @unchecked Sendable {
         }
 
         let wowExecutableURL: URL
-        if version.settings.enableVanillaTweaks {
+        if launchProfile.allowsVanillaTweaks {
             let tweakedURL = gameURL.appendingPathComponent("WoW_tweaked.exe")
             if fileManager.fileExists(atPath: tweakedURL.path) {
                 wowExecutableURL = tweakedURL
@@ -254,8 +301,11 @@ final class LaunchService: @unchecked Sendable {
             throw LaunchServiceError.executableMissing(wowExecutableURL.path)
         }
 
-        if RuntimeSession.universal {
-            _ = try RuntimeSession.buildLaunchContext(for: version, gameExecutableURL: wowExecutableURL)
+        let validatedContext: RuntimeLaunchContext? = RuntimeSession.universal
+            ? try RuntimeSession.buildLaunchContext(for: version, gameExecutableURL: wowExecutableURL)
+            : nil
+        if let cacheDir = validatedContext?.cacheDirectory ?? (RuntimeSession.standard ? WineRegistrySupport.winePrefixURL().appendingPathComponent("graphics-cache") : nil) {
+            try? fileManager.createDirectory(at: cacheDir, withIntermediateDirectories: true)
         }
 
         try Task.checkCancellation()
@@ -284,7 +334,8 @@ final class LaunchService: @unchecked Sendable {
             x87Runtime: x87Runtime,
             wowURL: wowExecutableURL,
             wineExecutablePath: wineExecutableURL.path,
-            settings: version.settings
+            settings: version.settings,
+            allowCustomEnvironment: launchProfile.allowsOptionalUserDLLs
         )
 
         return LaunchConfiguration(
@@ -293,7 +344,8 @@ final class LaunchService: @unchecked Sendable {
             wowExecutableURL: wowExecutableURL,
             x87Runtime: x87Runtime,
             shellCommand: shellCommand,
-            wineExecutablePath: wineExecutableURL.path
+            wineExecutablePath: wineExecutableURL.path,
+            optionalDLLRestoreURL: nil
         )
     }
 
@@ -367,8 +419,10 @@ final class LaunchService: @unchecked Sendable {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = ["-c", configuration.shellCommand]
+        let activeEngine: StandardRuntime.RuntimeEngine = BundledWineRuntime.usesFEX() ? .fex : .rosetta
+        let launchProfile = PerformanceProfile.resolve(for: configuration.version, engine: activeEngine)
         process.environment = BundledWineRuntime.makeEnvironment(
-            customVariables: configuration.version.settings.environmentVariables
+            customVariables: launchProfile.allowsOptionalUserDLLs ? configuration.version.settings.environmentVariables : ""
         )
 
         let stdout = Pipe()
@@ -417,6 +471,9 @@ final class LaunchService: @unchecked Sendable {
             )
             let logURL = capture.logURL
             capture.close()
+            if let restoreURL = configuration.optionalDLLRestoreURL {
+                try? TemporaryOptionalDLLExclusion.restoreIfNeeded(in: restoreURL)
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.cancelWineApplicationFocusObservation(id: focusID)
@@ -436,6 +493,9 @@ final class LaunchService: @unchecked Sendable {
             stdout.fileHandleForReading.readabilityHandler = nil
             stderr.fileHandleForReading.readabilityHandler = nil
             capture.close()
+            if let restoreURL = configuration.optionalDLLRestoreURL {
+                try? TemporaryOptionalDLLExclusion.restoreIfNeeded(in: restoreURL)
+            }
             cancelWineApplicationFocusObservation(id: focusID)
             if error is CancellationError {
                 throw error
@@ -514,7 +574,7 @@ final class LaunchService: @unchecked Sendable {
             + "(exit $_wowsilicon_status)"
     }
 
-    private func makeShellCommand(gameURL: URL, x87Runtime: BundledX87Runtime.ResolvedRuntime?, wowURL: URL, wineExecutablePath: String, settings: VersionSettings) -> String {
+    private func makeShellCommand(gameURL: URL, x87Runtime: BundledX87Runtime.ResolvedRuntime?, wowURL: URL, wineExecutablePath: String, settings: VersionSettings, allowCustomEnvironment: Bool = true) -> String {
         let game = shellQuote(gameURL.path)
         let wow = shellQuote(wowURL.path)
         let wine = shellQuote(wineExecutablePath)
@@ -533,8 +593,21 @@ final class LaunchService: @unchecked Sendable {
         let vulkanDriver = vulkanDriverShellAssignment(for: settings.graphicsSettings)
         let spatialAudioControl = shellQuote(SpatialAudioService.controlURL().path)
         let normalizeAudioControl = shellQuote(SpatialAudioService.normalizeAudioControlURL().path)
-        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver) WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue)" + (BundledWineRuntime.usesFEX() ? "" : " MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS=1 DXVK_ASYNC=1")
-        let custom = BundledWineRuntime.shellEnvironmentAssignments(settings.environmentVariables)
+        let activeEngine: StandardRuntime.RuntimeEngine = BundledWineRuntime.usesFEX() ? .fex : .rosetta
+        let providerEnvAssignments = RuntimeProviders.provider(for: activeEngine)
+            .extraLaunchEnvironment()
+            .sorted { $0.key < $1.key }
+            .map { BundledWineRuntime.shellEnvironmentAssignment(key: $0.key, value: $0.value) }
+            .joined(separator: " ")
+        let cacheEnvPart: String = {
+            guard RuntimeSession.standard else { return "" }
+            let cachePath = WineRegistrySupport.winePrefixURL().appendingPathComponent("graphics-cache").path
+            return " " + BundledWineRuntime.shellEnvironmentAssignment(key: "DXVK_STATE_CACHE_PATH", value: cachePath)
+                + " " + BundledWineRuntime.shellEnvironmentAssignment(key: "MESA_SHADER_CACHE_DIR", value: cachePath)
+        }()
+        let providerPart = providerEnvAssignments.isEmpty ? "" : " \(providerEnvAssignments)"
+        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver)\(cacheEnvPart) WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue)\(providerPart)"
+        let custom = allowCustomEnvironment ? BundledWineRuntime.shellEnvironmentAssignments(settings.environmentVariables) : ""
         let envPart = custom.isEmpty ? baseEnv : "\(custom) \(baseEnv)"
 
         if let x87Runtime {
@@ -754,7 +827,14 @@ final class LaunchService: @unchecked Sendable {
         let vulkanDriver = vulkanDriverShellAssignment(for: version.settings.graphicsSettings)
         let spatialAudioControl = shellQuote(spatialAudioControlURL.path)
         let normalizeAudioControl = shellQuote(normalizeAudioControlURL.path)
-        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver) WINE_D3D_CONFIG=renderer=vulkan WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue)" + (BundledWineRuntime.usesFEX() ? "" : " MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS=1 DXVK_ASYNC=1")
+        let activeEngine: StandardRuntime.RuntimeEngine = BundledWineRuntime.usesFEX() ? .fex : .rosetta
+        let providerEnvAssignments = RuntimeProviders.provider(for: activeEngine)
+            .extraLaunchEnvironment()
+            .sorted { $0.key < $1.key }
+            .map { BundledWineRuntime.shellEnvironmentAssignment(key: $0.key, value: $0.value) }
+            .joined(separator: " ")
+        let providerPart = providerEnvAssignments.isEmpty ? "" : " \(providerEnvAssignments)"
+        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver) WINE_D3D_CONFIG=renderer=vulkan WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue)\(providerPart)"
         let custom = BundledWineRuntime.shellEnvironmentAssignments(version.settings.environmentVariables)
         let envPart = custom.isEmpty ? baseEnv : "\(custom) \(baseEnv)"
 

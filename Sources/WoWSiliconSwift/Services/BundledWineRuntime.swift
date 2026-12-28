@@ -113,6 +113,12 @@ enum BundledWineRuntime {
             return result
         }
 
+        let activeEngine: StandardRuntime.RuntimeEngine = usesFEX(root: rootURL) ? .fex : .rosetta
+        result = PerformanceProfile.stripCrossRuntimeEnvironment(result, for: activeEngine)
+        for (key, value) in RuntimeProviders.provider(for: activeEngine).extraLaunchEnvironment() where result[key] == nil {
+            result[key] = value
+        }
+
         var searchPaths: [String] = []
         // Preview 3.3.0 ARM64/FEX runtimes place host arm64 dylibs in lib/aarch64.
         let arm64LibURL = rootURL.appendingPathComponent("lib/aarch64", isDirectory: true)
@@ -125,7 +131,9 @@ enum BundledWineRuntime {
         let existing = environment["DYLD_LIBRARY_PATH"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if let existing, !existing.isEmpty {
-            searchPaths.append(existing)
+            for component in existing.split(separator: ":").map(String.init) where !component.isEmpty && !searchPaths.contains(component) {
+                searchPaths.append(component)
+            }
         }
         result["DYLD_LIBRARY_PATH"] = searchPaths.joined(separator: ":")
         return result
@@ -166,9 +174,11 @@ enum BundledWineRuntime {
     ]
 
     static func shellEnvironmentAssignments(_ rawValue: String) -> String {
+        let activeEngine: StandardRuntime.RuntimeEngine = usesFEX() ? .fex : .rosetta
         var variables = BundledX87Runtime.removingWineEnvironmentKeys(
             from: parseEnvironmentVariables(rawValue)
         )
+        variables = PerformanceProfile.stripCrossRuntimeEnvironment(variables, for: activeEngine)
         for key in protectedEnvironmentKeys.union(graphicsEnvironmentKeys) {
             variables.removeValue(forKey: key)
         }

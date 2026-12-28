@@ -9,14 +9,14 @@ final class MainDashboardViewModelTests: XCTestCase {
                 processCount: 0,
                 isLaunchOrShutdownActive: false
             ),
-            10
+            15
         )
         XCTAssertEqual(
             MainDashboardViewModel.wineProcessPollingIntervalSeconds(
                 processCount: 1,
                 isLaunchOrShutdownActive: false
             ),
-            2
+            5
         )
         XCTAssertEqual(
             MainDashboardViewModel.wineProcessPollingIntervalSeconds(

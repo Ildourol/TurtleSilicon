@@ -122,6 +122,19 @@ enum PatchingStatusChecker {
                 )
             }
 
+            if BundledWineRuntime.usesFEX() {
+                do {
+                    try PatchService.checkFEXLoader(in: gameURL)
+                } catch {
+                    return PatchStatusDescriptor(
+                        applied: false,
+                        text: "FEX loader blocked: \(error.localizedDescription)",
+                        level: .warning,
+                        actionable: true
+                    )
+                }
+            }
+
             if !BundledWineRuntime.usesFEX() && !dllRegistered(in: gamePath.appendingPathComponent("dlls.txt"), entry: dllsEntry) {
                 return PatchStatusDescriptor(
                     applied: false,
@@ -263,7 +276,7 @@ enum PatchingStatusChecker {
 
     private static func bundledD3D9Checksum(for driver: VulkanDriver) -> String? {
         if RuntimeSession.standard {
-            return GraphicsRuntime.expectedHash(driver, fex: !RuntimeSession.downloaded)
+            return RuntimeSession.activeProvider.expectedD3D9SHA256(for: driver)
         }
         return driver == .moltenVK ? moltenVKD3D9Checksum : kosmicKrispD3D9Checksum
     }

@@ -103,7 +103,11 @@ enum ModService {
     }
 
     private static func getRequiredMods(for version: GameVersion) -> Set<String> {
-        BundledWineRuntime.usesFEX() ? [] : ["winerosetta.dll"]
+        var required: Set<String> = BundledWineRuntime.usesFEX() ? [] : ["winerosetta.dll"]
+        if version.settings.enableLibSiliconPatch && version.libSiliconPatchSubdirectory != nil {
+            required.insert("libsiliconpatch.dll")
+        }
+        return required
     }
 
     static func scanMods(version: GameVersion, supportsDLL: Bool) throws -> [ModInfo] {

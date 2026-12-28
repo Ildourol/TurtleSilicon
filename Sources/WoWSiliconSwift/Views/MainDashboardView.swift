@@ -112,17 +112,17 @@ struct MainDashboardView: View {
         }
         .sheet(isPresented: $viewModel.shouldShowRuntimeOnboarding) {
             RuntimeOnboardingView(
-                onSelectDownload: { _ in
-                    viewModel.shouldShowRuntimeOnboarding = false
+                onSelectDownload: { descriptor in
                     showOptionsSheet = true
+                    viewModel.handleOnboardingDownload(descriptor)
                 },
-                onImportCandidate: { _ in
-                    viewModel.shouldShowRuntimeOnboarding = false
+                onImportCandidate: { candidate in
                     showOptionsSheet = true
+                    viewModel.handleOnboardingImport(candidate)
                 },
-                onSelectLocalArchive: { _, _ in
-                    viewModel.shouldShowRuntimeOnboarding = false
+                onSelectLocalArchive: { descriptor, archiveURL in
                     showOptionsSheet = true
+                    viewModel.handleOnboardingLocalArchive(descriptor: descriptor, archiveURL: archiveURL)
                 },
                 onOpenSettings: {
                     viewModel.shouldShowRuntimeOnboarding = false
