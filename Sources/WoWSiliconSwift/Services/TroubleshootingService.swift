@@ -423,10 +423,12 @@ enum TroubleshootingService {
         var previewLog = baseLog
         
         baseLog = "\n=== Bundled Wine Runtime ===\n"
+        var runtimeProvenance: BundledWineRuntime.RuntimeProvenanceReport?
         if let runtimeURL = BundledWineRuntime.rootURL() {
             baseLog += "Path: \(runtimeURL.path)\n"
             baseLog += "Wine executable: \(BundledWineRuntime.wineExecutableURL() == nil ? "Missing" : "Found")\n"
             let provenance = BundledWineRuntime.validateProvenance(rootURL: runtimeURL)
+            runtimeProvenance = provenance
             baseLog += "Runtime provenance: \(provenance.isValid ? "Valid" : "Issues: " + provenance.issues.joined(separator: "; "))\n"
             if provenance.isARM64FEX {
                 baseLog += "Runtime engine: ARM64 FEX (min macOS \(provenance.minimumMacOSVersion ?? "unknown"), FEX \(provenance.fexCommit ?? "unknown"))\n"
@@ -491,7 +493,7 @@ enum TroubleshootingService {
 
             let loaderReport = LoaderDiagnostics.inspect(
                 gameURL: gameURL,
-                isARM64FEX: BundledWineRuntime.rootURL().map { BundledWineRuntime.validateProvenance(rootURL: $0).isARM64FEX } ?? false
+                isARM64FEX: runtimeProvenance?.isARM64FEX ?? false
             )
             for line in LoaderDiagnostics.companionSummary(in: gameURL) {
                 baseLog += "Companion: \(line)\n"

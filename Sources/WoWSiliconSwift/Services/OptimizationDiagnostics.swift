@@ -98,27 +98,37 @@ enum OptimizationDiagnostics {
         return value.isEmpty ? nil : value
     }
 
-    /// Reads a key from `[Software\\Wine\\Mac Driver]` in `user.reg` without mutating it.
-    static func readMacDriverRegistryValue(named key: String, userRegURL: URL) -> String? {
-        guard let content = try? String(contentsOf: userRegURL, encoding: .utf8) else {
-            return nil
+    /// Reads multiple keys from `[Software\\Wine\\Mac Driver]` in `user.reg` in a single pass.
+    static func readMacDriverRegistryValues(named keys: Set<String>, userRegURL: URL) -> [String: String] {
+        guard !keys.isEmpty,
+              let content = try? String(contentsOf: userRegURL, encoding: .utf8) else {
+            return [:]
         }
+        let targetsByLower = Dictionary(
+            keys.map { ("\"\($0)\"".lowercased(), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         var inSection = false
-        var lastValue: String?
-        let needle = "\"\(key)\"".lowercased()
-        for raw in content.components(separatedBy: "\n") {
+        var values: [String: String] = [:]
+        for raw in content.split(separator: "\n", omittingEmptySubsequences: false) {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty { continue }
             if trimmed.hasPrefix("[") {
                 inSection = WineRegistrySupport.isMacDriverSection(trimmed)
                 continue
             }
-            guard inSection, trimmed.lowercased().hasPrefix(needle + "=") else { continue }
-            let parts = trimmed.split(separator: "=", maxSplits: 1)
-            guard parts.count == 2 else { continue }
-            lastValue = String(parts[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+            guard inSection, let equalsIndex = trimmed.firstIndex(of: "=") else { continue }
+            let keyToken = trimmed[..<equalsIndex].trimmingCharacters(in: .whitespaces).lowercased()
+            guard let originalKey = targetsByLower[keyToken] else { continue }
+            let valuePart = trimmed[trimmed.index(after: equalsIndex)...]
+            values[originalKey] = String(valuePart).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
         }
-        return lastValue
+        return values
+    }
+
+    /// Reads a key from `[Software\\Wine\\Mac Driver]` in `user.reg` without mutating it.
+    static func readMacDriverRegistryValue(named key: String, userRegURL: URL) -> String? {
+        readMacDriverRegistryValues(named: [key], userRegURL: userRegURL)[key]
     }
 
     /// Reads raw `SET <key> "<value>"` entries from `WTF/Config.wtf` without writing.
@@ -220,8 +230,12 @@ enum OptimizationDiagnostics {
         }
 
         let userRegURL = bottleURL.appendingPathComponent("user.reg")
-        let retina = readMacDriverRegistryValue(named: "RetinaMode", userRegURL: userRegURL) == "Y"
-        let useGCMouse = readMacDriverRegistryValue(named: "UseGCMouse", userRegURL: userRegURL) ?? "default (patch 0012: Y)"
+        let macDriverValues = readMacDriverRegistryValues(
+            named: ["RetinaMode", "UseGCMouse"],
+            userRegURL: userRegURL
+        )
+        let retina = macDriverValues["RetinaMode"] == "Y"
+        let useGCMouse = macDriverValues["UseGCMouse"] ?? "default (patch 0012: Y)"
 
         let customVars = BundledWineRuntime.parseEnvironmentVariables(version.settings.environmentVariables)
         let leaks = customVars.keys.filter { key in
@@ -301,10 +315,30 @@ enum OptimizationDiagnostics {
             }
             .sorted { $0.1 > $1.1 }
             .first?.0
-        guard let newest, let data = try? Data(contentsOf: newest, options: .mappedIfSafe) else {
+        guard let newest else {
             return nil
         }
-        let slice = data.count > 262_144 ? data.suffix(262_144) : data[...]
-        return String(decoding: slice, as: UTF8.self)
+        return readFileTail(at: newest, maxBytes: 262_144)
+    }
+
+    /// Reads at most the trailing `maxBytes` bytes of a file by seeking directly to the tail.
+    static func readFileTail(at url: URL, maxBytes: Int = 262_144) -> String? {
+        guard maxBytes > 0,
+              let handle = try? FileHandle(forReadingFrom: url) else {
+            return nil
+        }
+        defer { try? handle.close() }
+        do {
+            let fileLength = try handle.seekToEnd()
+            let readLength = min(fileLength, UInt64(maxBytes))
+            guard readLength > 0 else { return "" }
+            try handle.seek(toOffset: fileLength - readLength)
+            guard let data = try handle.read(upToCount: Int(readLength)) else {
+                return nil
+            }
+            return String(decoding: data, as: UTF8.self)
+        } catch {
+            return nil
+        }
     }
 }

@@ -323,6 +323,51 @@ final class OptimizationProfileAndDiagnosticsTests: XCTestCase {
         XCTAssertEqual(decoded.performanceProfile, .upstreamReference)
     }
 
+    func testReadMacDriverRegistryValuesSinglePassAndLatestValueWins() throws {
+        let bottleDir = try makeTempDir()
+        let userRegURL = bottleDir.appendingPathComponent("user.reg")
+        try """
+        [Software\\Other\\Section]
+        "RetinaMode"="N"
+
+        [Software\\Wine\\Mac Driver]
+        "RetinaMode"="N"
+        "UseGCMouse"="Y"
+        "RetinaMode"="Y"
+        "CustomKey"="a=b"
+
+        [Software\\Wine\\Fonts]
+        "UseGCMouse"="INVALID"
+        """.write(to: userRegURL, atomically: true, encoding: .utf8)
+
+        let values = OptimizationDiagnostics.readMacDriverRegistryValues(
+            named: ["RetinaMode", "UseGCMouse", "CustomKey", "MissingKey"],
+            userRegURL: userRegURL
+        )
+        XCTAssertEqual(values["RetinaMode"], "Y")
+        XCTAssertEqual(values["UseGCMouse"], "Y")
+        XCTAssertEqual(values["CustomKey"], "a=b")
+        XCTAssertNil(values["MissingKey"])
+        XCTAssertEqual(
+            OptimizationDiagnostics.readMacDriverRegistryValue(named: "RetinaMode", userRegURL: userRegURL),
+            "Y"
+        )
+    }
+
+    func testReadFileTailReturnsOnlyTrailingBytesAndHandlesEmptyFile() throws {
+        let dir = try makeTempDir()
+        let emptyURL = dir.appendingPathComponent("empty.log")
+        try Data().write(to: emptyURL)
+        XCTAssertEqual(OptimizationDiagnostics.readFileTail(at: emptyURL, maxBytes: 16), "")
+
+        let largeURL = dir.appendingPathComponent("large.log")
+        let payload = String(repeating: "A", count: 100) + "DXVK: v3.1.1"
+        try Data(payload.utf8).write(to: largeURL)
+        XCTAssertEqual(OptimizationDiagnostics.readFileTail(at: largeURL, maxBytes: 12), "DXVK: v3.1.1")
+        XCTAssertEqual(OptimizationDiagnostics.readFileTail(at: largeURL, maxBytes: 1024), payload)
+        XCTAssertNil(OptimizationDiagnostics.readFileTail(at: dir.appendingPathComponent("missing.log"), maxBytes: 16))
+    }
+
     private func makeTempDir() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("OptDiagTests-\(UUID().uuidString)", isDirectory: true)
