@@ -50,6 +50,10 @@ enum RetinaModeService {
             return false
         }
 
+        return isRetinaModeEnabled(in: content)
+    }
+
+    static func isRetinaModeEnabled(in content: String) -> Bool {
         let lines = content.components(separatedBy: "\n")
         var inSection = false
         var lastValue: String? = nil
@@ -62,13 +66,49 @@ enum RetinaModeService {
                 continue
             }
 
-            if inSection && trimmed.contains("RetinaMode") {
-                if trimmed.contains("\"Y\"") { lastValue = "Y" }
-                else if trimmed.contains("\"N\"") { lastValue = "N" }
+            if inSection, let value = parseRetinaModeEntry(from: trimmed) {
+                lastValue = value
             }
         }
 
         return lastValue == "Y"
+    }
+
+    static func isRetinaModeKeyLine(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              !trimmed.hasPrefix(";"),
+              !trimmed.hasPrefix("#"),
+              let equalsIndex = trimmed.firstIndex(of: "=") else {
+            return false
+        }
+
+        let key = trimmed[..<equalsIndex].trimmingCharacters(in: .whitespaces)
+        return key.caseInsensitiveCompare(#""RetinaMode""#) == .orderedSame
+    }
+
+    private static func parseRetinaModeEntry(from line: String) -> String? {
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              !trimmed.hasPrefix(";"),
+              !trimmed.hasPrefix("#"),
+              let equalsIndex = trimmed.firstIndex(of: "=") else {
+            return nil
+        }
+
+        let key = trimmed[..<equalsIndex].trimmingCharacters(in: .whitespaces)
+        guard key.caseInsensitiveCompare(#""RetinaMode""#) == .orderedSame else {
+            return nil
+        }
+
+        let rawValue = trimmed[trimmed.index(after: equalsIndex)...].trimmingCharacters(in: .whitespaces)
+        if rawValue.caseInsensitiveCompare(#""Y""#) == .orderedSame {
+            return "Y"
+        }
+        if rawValue.caseInsensitiveCompare(#""N""#) == .orderedSame {
+            return "N"
+        }
+        return nil
     }
 
     private static func runBatch(
@@ -132,7 +172,7 @@ enum RetinaModeService {
         }
     }
 
-    private static func upsertRetinaMode(lines: [String], enabled: Bool) -> [String] {
+    static func upsertRetinaMode(lines: [String], enabled: Bool) -> [String] {
         var lines = lines
         let desiredLine = enabled ? retinaLineY : nil
 
@@ -144,7 +184,7 @@ enum RetinaModeService {
             while index < lines.count {
                 let trimmed = lines[index].trimmingCharacters(in: .whitespacesAndNewlines)
                 if trimmed.hasPrefix("[") && trimmed != sectionHeader { break }
-                if trimmed.contains("RetinaMode") {
+                if isRetinaModeKeyLine(trimmed) {
                     lines.remove(at: index)
                     continue
                 }
