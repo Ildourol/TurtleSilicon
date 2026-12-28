@@ -272,6 +272,40 @@ final class ConfigServiceTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: externalMtld3d, encoding: .utf8), original)
     }
 
+    func testRemoveSettingFromCRLFWithoutTrailingNewlineDoesNotProduceDoubleCR() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let wtfURL = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        try FileManager.default.createDirectory(at: wtfURL, withIntermediateDirectories: true)
+        let configURL = wtfURL.appendingPathComponent("Config.wtf")
+        try "SET gxWindow \"1\"\r\nSET gxMultisample \"4\""
+            .data(using: .utf8)!
+            .write(to: configURL)
+
+        var settings = GraphicsSettings()
+        settings.multisampling = .off
+        let version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path, settings: settings)
+        try ConfigService.applyGraphicsSettings(for: version)
+
+        let result = try String(contentsOf: configURL, encoding: .utf8)
+        XCTAssertFalse(result.contains("gxMultisample"))
+        XCTAssertFalse(result.contains("\r\r\n"))
+    }
+
+    func testUpdateMtld3dSettingAppendsCleanlyToCRLFAndLFWithTrailingNewline() {
+        XCTAssertEqual(
+            ConfigService.updateMtld3dSetting(content: "other.key = 1\r\n", key: "color.hdr.enable", value: "true"),
+            "other.key = 1\r\ncolor.hdr.enable = true\r\n"
+        )
+        XCTAssertEqual(
+            ConfigService.updateMtld3dSetting(content: "other.key = 1\n", key: "color.hdr.enable", value: "true"),
+            "other.key = 1\ncolor.hdr.enable = true\n"
+        )
+        XCTAssertEqual(
+            ConfigService.updateMtld3dSetting(content: "", key: "color.hdr.enable", value: "true"),
+            "color.hdr.enable = true\n"
+        )
+    }
+
     private func makeVersion(
         wowVersion: String,
         gamePath: String,

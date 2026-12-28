@@ -184,6 +184,21 @@ final class DXVKConfigServiceTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: gameURL.appendingPathComponent("dxvk.conf").path))
     }
 
+    func testRemoveCursorSizeLineFromCRLFWithoutTrailingNewlineDoesNotProduceDoubleCR() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let configURL = gameURL.appendingPathComponent("dxvk.conf")
+        try "dxvk.enableAsync = True\r\nd3d9.enlargeHardwareCursor = 4"
+            .data(using: .utf8)!
+            .write(to: configURL)
+
+        try DXVKConfigService.setCursorSizeMultiplier(gamePath: gameURL.path, multiplier: 1)
+
+        let result = try String(contentsOf: configURL, encoding: .utf8)
+        XCTAssertTrue(result.contains("dxvk.enableAsync = True"))
+        XCTAssertFalse(result.contains("enlargeHardwareCursor"))
+        XCTAssertFalse(result.contains("\r\r\n"))
+    }
+
     private func makeTemporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("WoWSiliconSwiftTests-\(UUID().uuidString)", isDirectory: true)

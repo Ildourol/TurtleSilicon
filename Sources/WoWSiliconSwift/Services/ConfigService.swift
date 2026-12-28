@@ -152,14 +152,12 @@ struct ConfigService {
             let hasCR = lines[index].utf8.last == 0x0D
             lines[index] = hasCR ? replacement + "\r" : replacement
         } else {
-            let lastBody = lines.last.map { $0.utf8.last == 0x0D ? String($0.dropLast()) : $0 } ?? ""
-            if !lastBody.isEmpty {
-                lines.append(eol == "\r\n" ? replacement + "\r" : replacement)
-            } else if lines.count == 1 && content.isEmpty {
-                lines = [replacement]
-            } else {
-                lines.append(eol == "\r\n" ? replacement + "\r" : replacement)
+            var newContent = content
+            if !newContent.isEmpty && newContent.utf8.last != 0x0A {
+                newContent += eol
             }
+            newContent += replacement + eol
+            return newContent
         }
         return lines.joined(separator: "\n")
     }
@@ -436,7 +434,6 @@ struct ConfigService {
         let escapedKey = NSRegularExpression.escapedPattern(for: key)
         let pattern = #"(?i)^[ \t]*set[ \t]+"# + escapedKey + #"[ \t]+"[^"]*""#
         let hadTrailingNewline = content.utf8.last == 0x0A
-        let eol = content.contains("\r\n") ? "\r\n" : "\n"
         var lines = content.components(separatedBy: "\n")
         if hadTrailingNewline, lines.last == "" {
             lines.removeLast()
@@ -448,7 +445,7 @@ struct ConfigService {
         }
 
         guard !lines.isEmpty else { return "" }
-        return lines.joined(separator: "\n") + (hadTrailingNewline ? "\n" : (content.contains("\r\n") ? eol : ""))
+        return lines.joined(separator: "\n") + (hadTrailingNewline ? "\n" : "")
     }
 
     private static func readSetting(content: String, key: String) -> String? {

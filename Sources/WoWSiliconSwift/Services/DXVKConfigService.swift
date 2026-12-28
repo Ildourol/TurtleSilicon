@@ -212,7 +212,6 @@ enum DXVKConfigService {
     private static func removeCursorSizeLine(content: String) -> String {
         let pattern = "(?im)^[ \\t]*d3d9\\.enlargeHardwareCursor[ \\t]*=[ \\t]*\\d+[ \\t]*$"
         let hadTrailingNewline = content.utf8.last == 0x0A
-        let eol = content.contains("\r\n") ? "\r\n" : "\n"
         var lines = content.components(separatedBy: "\n")
         if hadTrailingNewline, lines.last == "" {
             lines.removeLast()
@@ -224,6 +223,6 @@ enum DXVKConfigService {
         }
 
         guard !lines.isEmpty else { return "" }
-        return lines.joined(separator: "\n") + (hadTrailingNewline ? "\n" : (content.contains("\r\n") ? eol : ""))
+        return lines.joined(separator: "\n") + (hadTrailingNewline ? "\n" : "")
     }
 }
