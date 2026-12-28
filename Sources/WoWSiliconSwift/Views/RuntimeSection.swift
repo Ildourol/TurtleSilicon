@@ -1,159 +1,421 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 
 struct RuntimeSection: View {
     @ObservedObject var model: MainDashboardViewModel
-    @State private var action: Action?
-    @State private var apple: Bool?
-    @State private var disk: Int64?
-    @State private var status = ""
-    @State private var progress: Double = 0
-    @State private var running: Task<Void, Never>?
-    @State private var downloading = false
+    @State private var confirmation: ConfirmationAction?
+    @State private var appleRosetta: Bool?
+    @State private var fexBytes: Int64?
+    @State private var rosettaBytes: Int64?
+    @State private var storageSummary: RuntimeStorageSummary?
+    @State private var registry: RuntimeRegistry = .makeDefault()
+    @State private var statusMessage = ""
+    @State private var activeProgress: UniversalRuntimeManager.InstallProgress?
+    @State private var runningTask: Task<Void, Never>?
 
-    enum Action: String, Identifiable {
-        case download = "Download and install Wine 11.13 r17"
-        case apple = "Open Apple Rosetta installation"
-        case remove = "Remove downloaded Wine and rollback copy"
-        case rollback = "Restore previous Wine installation"
-        case select = "Switch this profile and quit"
-        case reset = "Archive this bottle and start fresh"
-        case restore = "Restore the previous bottle"
-        var id: String { rawValue }
-    }
+    private enum ConfirmationAction: Identifiable {
+        case download(StandardRuntime.RuntimeDescriptor)
+        case uninstall(StandardRuntime.RuntimeDescriptor)
+        case rollback(StandardRuntime.RuntimeDescriptor)
+        case installAppleRosetta
+        case switchProfile
+        case resetBottle
+        case restoreBottle
 
-    private var rosetta: Bool { RuntimeSession.bootRosetta }
-    private var busy: Bool { running != nil || !model.runtimeChangesAllowed }
-
-    var body: some View {
-        GroupBox("Runtime") {
-            VStack(alignment: .leading, spacing: 9) {
-                Text("Selected for this profile: " + (rosetta ? "Rosetta 2" : "FEX")).bold()
-                Text(model.wineProcessCount > 0 ? "Wine applications running" : "No active game detected")
-                    .font(.caption)
-                Text("FEX - Next Generation (bundled, recommended)")
-                Text("Preview 3.3.0 / Wine 11.13 r18 / macOS 26.5+ / KosmicKrisp or MTLD3D")
-                    .font(.caption)
-                HStack {
-                    Button("Verify FEX") { verify(false) }
-                    if rosetta { Button("Select FEX") { action = .select } }
-                }.disabled(busy)
-                Divider()
-                Text("Rosetta 2 - Compatibility")
-                Text("WoWSilicon v3.2.2 / Wine 11.13 r17 / MoltenVK, KosmicKrisp or MTLD3D")
-                    .font(.caption)
-                Text(StandardRuntime.installed
-                     ? "Installed" + (disk.map { " - " + ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "")
-                     : "160 MB download. Allow 1.5 GB temporary space plus a private game copy and bottle.")
-                    .font(.caption)
-                if apple == false {
-                    Button("Install Apple Rosetta 2...") { action = .apple }.disabled(busy)
-                }
-                HStack {
-                    Button("Check Apple Rosetta") { Task { await refresh() } }
-                    if StandardRuntime.installed {
-                        Button("Verify Wine") { verify(true) }
-                        if !rosetta { Button("Select Rosetta") { action = .select } }
-                    }
-                }.disabled(busy)
-                if !rosetta {
-                    HStack {
-                        Button(StandardRuntime.installed ? "Repair..." : "Download and Install...") { action = .download }
-                        if StandardRuntime.hasRollback { Button("Roll Back...") { action = .rollback } }
-                        if StandardRuntime.installed { Button("Uninstall...") { action = .remove } }
-                    }.disabled(busy)
-                }
-                if downloading {
-                    ProgressView(value: progress).accessibilityLabel("Rosetta Wine installation")
-                    Button("Cancel download") { running?.cancel() }
-                } else if running != nil { ProgressView().controlSize(.small) }
-                if let apple { Text(apple ? "Apple Rosetta available" : "Apple Rosetta required").font(.caption) }
-                if !status.isEmpty { Text(status).textSelection(.enabled).font(.caption) }
-                DisclosureGroup("Diagnostics and recovery") {
-                    VStack(alignment: .leading) {
-                        Text(model.wineBottlePath).textSelection(.enabled)
-                        Text("Legacy bottles are preserved. Each engine has a separate bottle. Gameplay has not been verified.")
-                        HStack {
-                            Button("New bottle...") { action = .reset }
-                            Button("Restore bottle...") { action = .restore }
-                        }.disabled(busy)
-                    }.font(.caption)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+        var id: String {
+            switch self {
+            case .download(let d): return "download-\(d.id)"
+            case .uninstall(let d): return "uninstall-\(d.id)"
+            case .rollback(let d): return "rollback-\(d.id)"
+            case .installAppleRosetta: return "apple-rosetta"
+            case .switchProfile: return "switch"
+            case .resetBottle: return "reset-bottle"
+            case .restoreBottle: return "restore-bottle"
+            }
         }
-        .confirmationDialog(action?.rawValue ?? "Runtime", isPresented: Binding(
-            get: { action != nil }, set: { if !$0 { action = nil } }
-        ), titleVisibility: .visible, presenting: action) { choice in
-            Button(choice.rawValue) { run(choice) }
-            Button("Cancel", role: .cancel) {}
-        } message: { choice in
-            switch choice {
-            case .select:
-                Text("Close every Wine app. First Rosetta use copies the selected client, including addons and settings. Changes stay separate. Reopen Tortoise WoW after the switch.")
-            case .download:
-                Text("Download the pinned 160 MB DMG from WoWSilicon on GitHub. Extract Wine and patch resources only. Apple Rosetta is a separate prerequisite.")
-            case .apple: Text("Review Apple's softwareupdate prompt in Terminal, then check availability again.")
-            case .remove: Text("Your game files, bottles and settings are kept. Other profiles using Rosetta will require a reinstall.")
-            case .rollback: Text("Replace the downloaded runtime with its verified previous version.")
-            case .reset, .restore: Text("Only the selected bottle changes. The previous directory is preserved.")
+
+        var title: String {
+            switch self {
+            case .download(let d): return "Download and install \(d.releaseTag)"
+            case .uninstall(let d): return "Remove \(d.releaseTag) runtime"
+            case .rollback(let d): return "Roll back \(d.releaseTag)"
+            case .installAppleRosetta: return "Open Apple Rosetta 2 installer"
+            case .switchProfile: return "Switch runtime for this profile and quit"
+            case .resetBottle: return "Archive current bottle and start fresh"
+            case .restoreBottle: return "Restore previous bottle"
             }
         }
     }
 
-    private func refresh() async {
-        apple = await RosettaInstaller.appleAvailable()
-        disk = await Task.detached { RuntimeSession.installedSize() }.value
-    }
+    private var activeIsRosetta: Bool { RuntimeSession.bootRosetta }
+    private var busy: Bool { runningTask != nil || !model.runtimeChangesAllowed }
 
-    private func verify(_ useRosetta: Bool) {
-        status = "Verifying..."
-        running = Task {
-            defer { running = nil }
-            do {
-                try await Task.detached { try RuntimeSession.verify(useRosetta) }.value
-                status = (useRosetta ? "Rosetta" : "FEX") + " files verified. Gameplay still requires testing."
-            } catch { status = error.localizedDescription }
-            disk = await Task.detached { RuntimeSession.installedSize() }.value
+    var body: some View {
+        GroupBox("Runtime") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Active for this profile: \(activeIsRosetta ? "Rosetta 2 (v3.2.2)" : "FEX (Preview 3.3.0)")")
+                        .bold()
+                    Spacer()
+                    Text(model.wineProcessCount > 0 ? "Wine running" : "Idle")
+                        .font(.caption)
+                        .foregroundStyle(model.wineProcessCount > 0 ? .orange : .secondary)
+                }
+
+                if RuntimeSession.universal {
+                    Text("Both runtimes are independently downloadable external packages. Neither is bundled inside the app.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                runtimeCard(
+                    descriptor: .fex,
+                    provider: RuntimeProviders.fex,
+                    installedBytes: fexBytes,
+                    isActive: !activeIsRosetta,
+                    sizeNote: "~199 MB ZIP download · macOS 26.5+ · DXVK 3.1.1 / KosmicKrisp or MTLD3D v0.13.0",
+                    extraNote: "Preview release status. Native ARM64 Wine 11.13 r18."
+                )
+
+                Divider()
+
+                runtimeCard(
+                    descriptor: .rosetta,
+                    provider: RuntimeProviders.rosetta,
+                    installedBytes: rosettaBytes,
+                    isActive: activeIsRosetta,
+                    sizeNote: "~160 MB DMG download · macOS 26.2+ (KosmicKrisp 26.5+) · MoltenVK, KosmicKrisp or MTLD3D v0.7.0",
+                    extraNote: appleRosetta.map {
+                        $0 ? "Apple Rosetta 2: Available" : "Apple Rosetta 2: Not installed (required)"
+                    } ?? "Check Apple Rosetta 2 before installing."
+                )
+
+                if appleRosetta == false {
+                    Button("Install Apple Rosetta 2...") {
+                        confirmation = .installAppleRosetta
+                    }
+                    .disabled(busy)
+                }
+
+                if let activeProgress {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ProgressView(value: activeProgress.fraction)
+                            .accessibilityLabel("Runtime installation progress")
+                        HStack {
+                            Text(activeProgress.detail).font(.caption)
+                            Spacer()
+                            if let bps = activeProgress.bytesPerSecond, bps > 0 {
+                                Text("\(ByteCountFormatter.string(fromByteCount: Int64(bps), countStyle: .file))/s")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if let eta = activeProgress.estimatedRemainingSeconds, eta.isFinite, eta > 0 {
+                                Text("\(Int(eta.rounded()))s left")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Button("Cancel") { runningTask?.cancel() }
+                                .controlSize(.small)
+                        }
+                    }
+                } else if runningTask != nil {
+                    ProgressView().controlSize(.small)
+                }
+
+                if !statusMessage.isEmpty {
+                    Text(statusMessage)
+                        .font(.caption)
+                        .textSelection(.enabled)
+                }
+
+                DisclosureGroup("Storage, import & diagnostics") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Active bottle: \(model.wineBottlePath)")
+                            .textSelection(.enabled)
+                        if let storageSummary {
+                            Text("Managed storage: \(formatBytes(storageSummary.totalBytes)) (Downloads: \(formatBytes(storageSummary.downloadCacheBytes)), Staging: \(formatBytes(storageSummary.stagingBytes)), Backups: \(formatBytes(storageSummary.backupBytes)))")
+                        }
+                        HStack {
+                            Button("Import Existing App...") { pickExistingAppForImport() }
+                            Button("Clean Downloads") { cleanDownloads() }
+                            Button("Clean Staging") { cleanStaging() }
+                            Button("Open Runtimes Folder") {
+                                NSWorkspace.shared.open(RuntimeSession.home.appendingPathComponent("Runtimes", isDirectory: true))
+                            }
+                        }
+                        .disabled(busy)
+                        Text("Uninstalling a runtime never deletes your game files or Wine bottles.")
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            Button("New bottle...") { confirmation = .resetBottle }
+                            Button("Restore bottle...") { confirmation = .restoreBottle }
+                        }
+                        .disabled(busy)
+                    }
+                    .font(.caption)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .task { await refresh() }
+        .confirmationDialog(
+            confirmation?.title ?? "Runtime",
+            isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmation
+        ) { action in
+            Button(action.title) { execute(action) }
+            Button("Cancel", role: .cancel) {}
+        } message: { action in
+            switch action {
+            case .download(let d):
+                Text("Download pinned \(d.releaseTag) directly from WoWSilicon on GitHub and verify exact size and SHA-256 before activation.")
+            case .uninstall(let d):
+                Text("Remove the managed \(d.releaseTag) runtime files. Your game assets, Wine bottles, and settings remain intact.")
+            case .rollback(let d):
+                Text("Restore the previously verified \(d.releaseTag) snapshot. Wine bottles are kept separate.")
+            case .installAppleRosetta:
+                Text("Review Apple's softwareupdate prompt in Terminal, then re-check Apple Rosetta 2 availability.")
+            case .switchProfile:
+                Text("Close every Wine app. First Rosetta use copies the selected client so changes stay isolated. Reopen Tortoise WoW after switching.")
+            case .resetBottle, .restoreBottle:
+                Text("Only the active engine's Wine bottle changes. The previous bottle is preserved.")
+            }
         }
     }
 
-    private func run(_ choice: Action) {
+    @ViewBuilder
+    private func runtimeCard(
+        descriptor: StandardRuntime.RuntimeDescriptor,
+        provider: any RuntimeProvider,
+        installedBytes: Int64?,
+        isActive: Bool,
+        sizeNote: String,
+        extraNote: String
+    ) -> some View {
+        let isInstalled = descriptor.engine == .fex
+            ? (StandardRuntime.isInstalled(descriptor: .fex, storageBase: RuntimeSession.home) || RuntimeSession.legacyStandard)
+            : StandardRuntime.isInstalled(descriptor: .rosetta, storageBase: RuntimeSession.home)
+        let hasRollback = StandardRuntime.hasRollback(descriptor: descriptor, storageBase: RuntimeSession.home)
+        let compat = provider.checkHostCompatibility(
+            currentMacOS: ProcessInfo.processInfo.operatingSystemVersion,
+            isARM64Host: RuntimeHostProbe.isARM64Host(),
+            isAppleRosettaInstalled: appleRosetta ?? false
+        )
+        let stateLabel = registry.records[descriptor.id]?.state.displayName
+            ?? (isActive && isInstalled ? "Active" : (isInstalled ? "Installed" : "Not installed"))
+        let isLastKnown = registry.lastKnownWorkingRuntimeID == descriptor.id
+
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(descriptor.displayName).fontWeight(.semibold)
+                if isActive {
+                    badge("Active", color: .accentColor)
+                } else if compat.isRecommended {
+                    badge("Recommended", color: .green)
+                }
+                if isLastKnown {
+                    badge("Last working", color: .blue)
+                }
+                Spacer()
+                Text(stateLabel).font(.caption).foregroundStyle(.secondary)
+            }
+            Text(sizeNote).font(.caption)
+            Text(extraNote).font(.caption).foregroundStyle(.secondary)
+            Text("Host check: \(compat.summary)")
+                .font(.caption)
+                .foregroundStyle(compat.isSupported ? .green : .orange)
+            if let installedBytes {
+                Text("Installed size: \(formatBytes(installedBytes))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                if isInstalled {
+                    Button("Verify") { verify(descriptor) }
+                    if !isActive {
+                        Button("Select") { confirmation = .switchProfile }
+                    }
+                    if !isActive {
+                        Button("Repair...") { confirmation = .download(descriptor) }
+                        if hasRollback { Button("Roll Back...") { confirmation = .rollback(descriptor) } }
+                        Button("Uninstall...") { confirmation = .uninstall(descriptor) }
+                    }
+                } else {
+                    Button("Download and Install...") { confirmation = .download(descriptor) }
+                        .disabled(!compat.isSupported)
+                }
+                Button("Local Archive...") { pickLocalArchive(for: descriptor) }
+                if descriptor.engine == .rosetta {
+                    Button("Check Apple Rosetta") { Task { await refresh() } }
+                }
+            }
+            .disabled(busy)
+        }
+    }
+
+    private func badge(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.caption2.bold())
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.15))
+            .clipShape(Capsule())
+    }
+
+    private func formatBytes(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    private func refresh() async {
+        appleRosetta = await RosettaInstaller.appleAvailable()
+        let home = RuntimeSession.home
+        let snapshot = await Task.detached { () -> (Int64?, Int64?, RuntimeStorageSummary, RuntimeRegistry) in
+            var loaded = RuntimeRegistry.load(storageBase: home).registry
+            loaded.discoverOffline(storageBase: home)
+            return (
+                RuntimeSession.installedSize(for: .fex),
+                RuntimeSession.installedSize(for: .rosetta),
+                RuntimeRegistry.storageSummary(storageBase: home, launcherAppURL: Bundle.main.bundleURL),
+                loaded
+            )
+        }.value
+        fexBytes = snapshot.0
+        rosettaBytes = snapshot.1
+        storageSummary = snapshot.2
+        registry = snapshot.3
+    }
+
+    private func verify(_ descriptor: StandardRuntime.RuntimeDescriptor) {
+        statusMessage = "Verifying \(descriptor.releaseTag)…"
+        runningTask = Task {
+            defer { runningTask = nil }
+            do {
+                try await Task.detached {
+                    try RuntimeSession.verify(descriptor.engine == .rosetta)
+                }.value
+                statusMessage = "\(descriptor.releaseTag) files verified. Gameplay still requires M4 testing."
+            } catch {
+                statusMessage = error.localizedDescription
+            }
+            await refresh()
+        }
+    }
+
+    private func execute(_ action: ConfirmationAction) {
         guard !busy else { return }
-        status = ""
-        progress = 0
+        statusMessage = ""
+        activeProgress = nil
         model.managingRuntime = true
-        downloading = choice == .download
-        running = Task {
-            defer { running = nil; downloading = false; model.managingRuntime = false }
+        runningTask = Task {
+            defer { runningTask = nil; activeProgress = nil; model.managingRuntime = false }
             do {
                 try await Task.detached { try RuntimeSession.ensureIdle() }.value
-                guard model.runtimeChangesAllowed else { throw RuntimeSession.fail("Close all active sessions first.") }
-                switch choice {
-                case .apple:
+                guard model.runtimeChangesAllowed else {
+                    throw RuntimeSession.fail("Close all active sessions first.")
+                }
+                switch action {
+                case .installAppleRosetta:
                     try await RosettaInstaller.installApple()
-                    status = "Finish in Terminal and check Apple Rosetta again."
-                case .download:
-                    let update: @MainActor @Sendable (Double) -> Void = { progress = $0 }
-                    try await RosettaInstaller.install { value in Task { @MainActor in update(value) } }
-                    status = "Installed. Select Rosetta when ready."
-                    await refresh()
-                case .select:
+                    statusMessage = "Finish in Terminal, then click Check Apple Rosetta."
+                case .download(let descriptor):
+                    let sink: @MainActor @Sendable (UniversalRuntimeManager.InstallProgress) -> Void = { p in
+                        activeProgress = p
+                    }
+                    _ = try await UniversalRuntimeManager.install(descriptor: descriptor) { progress in
+                        Task { @MainActor in sink(progress) }
+                    }
+                    statusMessage = "\(descriptor.releaseTag) installed and verified."
+                case .uninstall(let descriptor):
+                    try await UniversalRuntimeManager.uninstall(descriptor: descriptor)
+                    statusMessage = "\(descriptor.releaseTag) removed. Game files and bottles were kept."
+                case .rollback(let descriptor):
+                    try await UniversalRuntimeManager.rollback(descriptor: descriptor)
+                    statusMessage = "\(descriptor.releaseTag) rolled back to previous verified snapshot."
+                case .switchProfile:
                     try await model.switchRuntime()
-                case .remove, .rollback, .reset, .restore:
+                case .resetBottle, .restoreBottle:
+                    let restore = if case .restoreBottle = action { true } else { false }
                     try await Task.detached {
                         try RuntimeSession.ensureIdle()
-                        try RuntimeSession.validateManaged(StandardRuntime.installedRoot)
-                        switch choice {
-                        case .remove: try StandardRuntime.uninstall()
-                        case .rollback: try StandardRuntime.rollback()
-                        default: try RuntimeSession.changeBottle(restore: choice == .restore)
-                        }
+                        try RuntimeSession.changeBottle(restore: restore)
                     }.value
-                    status = "Completed."
-                    disk = await Task.detached { RuntimeSession.installedSize() }.value
+                    statusMessage = restore ? "Previous bottle restored." : "Current bottle archived; clean bottle ready."
                 }
             } catch is CancellationError {
-                status = "Installation cancelled."
-            } catch { status = error.localizedDescription }
+                statusMessage = "Operation cancelled. Resumable partial downloads are preserved if safe."
+            } catch {
+                let category = UniversalRuntimeManager.classifyFailure(error)
+                statusMessage = "\(error.localizedDescription) (Recovery: \(category.recommendedActions.first ?? "Open diagnostic log"))"
+            }
+            await refresh()
         }
+    }
+
+    private func pickLocalArchive(for descriptor: StandardRuntime.RuntimeDescriptor) {
+        let panel = NSOpenPanel()
+        panel.title = "Select Official \(descriptor.releaseTag) Archive"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        if let extType = UTType(filenameExtension: descriptor.archiveFormat.rawValue) {
+            panel.allowedContentTypes = [extType]
+        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        statusMessage = "Verifying \(url.lastPathComponent)…"
+        model.managingRuntime = true
+        runningTask = Task {
+            defer { runningTask = nil; activeProgress = nil; model.managingRuntime = false }
+            do {
+                let sink: @MainActor @Sendable (UniversalRuntimeManager.InstallProgress) -> Void = { p in
+                    activeProgress = p
+                }
+                _ = try await UniversalRuntimeManager.installFromLocalArchive(at: url, descriptor: descriptor) { progress in
+                    Task { @MainActor in sink(progress) }
+                }
+                statusMessage = "Local archive verified and installed for \(descriptor.releaseTag)."
+            } catch {
+                statusMessage = error.localizedDescription
+            }
+            await refresh()
+        }
+    }
+
+    private func pickExistingAppForImport() {
+        let panel = NSOpenPanel()
+        panel.title = "Select Existing Tortoise WoW or TurtleSilicon Application"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.applicationBundle]
+        guard panel.runModal() == .OK, let appURL = panel.url else { return }
+        guard let candidate = RuntimeImportService.inspectUserSelectedAppBundle(at: appURL) else {
+            statusMessage = "No compatible Wine runtime found inside \(appURL.lastPathComponent)."
+            return
+        }
+        model.managingRuntime = true
+        runningTask = Task {
+            defer { runningTask = nil; model.managingRuntime = false }
+            do {
+                _ = try await UniversalRuntimeManager.importExisting(candidate)
+                statusMessage = "Imported \(candidate.displayLabel). Source app was kept untouched."
+            } catch {
+                statusMessage = error.localizedDescription
+            }
+            await refresh()
+        }
+    }
+
+    private func cleanDownloads() {
+        let freed = RuntimeRegistry.cleanCompletedDownloads(storageBase: RuntimeSession.home)
+        statusMessage = "Cleared \(formatBytes(freed)) of completed downloads."
+        Task { await refresh() }
+    }
+
+    private func cleanStaging() {
+        let freed = RuntimeRegistry.cleanAbandonedStaging(storageBase: RuntimeSession.home)
+        statusMessage = "Cleared \(formatBytes(freed)) of abandoned staging files."
+        Task { await refresh() }
     }
 }

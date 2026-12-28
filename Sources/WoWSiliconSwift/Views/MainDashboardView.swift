@@ -110,6 +110,29 @@ struct MainDashboardView: View {
             )
             .frame(width: 780, height: 540)
         }
+        .sheet(isPresented: $viewModel.shouldShowRuntimeOnboarding) {
+            RuntimeOnboardingView(
+                onSelectDownload: { _ in
+                    viewModel.shouldShowRuntimeOnboarding = false
+                    showOptionsSheet = true
+                },
+                onImportCandidate: { _ in
+                    viewModel.shouldShowRuntimeOnboarding = false
+                    showOptionsSheet = true
+                },
+                onSelectLocalArchive: { _, _ in
+                    viewModel.shouldShowRuntimeOnboarding = false
+                    showOptionsSheet = true
+                },
+                onOpenSettings: {
+                    viewModel.shouldShowRuntimeOnboarding = false
+                    showOptionsSheet = true
+                },
+                onPostpone: {
+                    viewModel.shouldShowRuntimeOnboarding = false
+                }
+            )
+        }
         .alert(patchAlertTitle, isPresented: $showPatchAlert) {
             Button("OK", role: .cancel) { }
         } message: {

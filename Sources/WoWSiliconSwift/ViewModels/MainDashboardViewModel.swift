@@ -48,6 +48,7 @@ final class MainDashboardViewModel: ObservableObject {
     @Published private(set) var isRetinaModeBusy: Bool = false
     @Published private(set) var retinaModeStatus: OptionAsAltStatus = .unknown
     @Published var shouldShowRosettaInstallPrompt: Bool = false
+    @Published var shouldShowRuntimeOnboarding: Bool = false
     @Published private(set) var currentVersion: GameVersion?
     @Published private(set) var supportsAddons: Bool = false
     @Published private(set) var supportsMods: Bool = false
@@ -129,6 +130,9 @@ final class MainDashboardViewModel: ObservableObject {
         refreshSnapshot()
         updateTelemetryConsentPromptState()
         recordLaunchTelemetryIfNeeded()
+        if RuntimeSession.universal && !RuntimeSession.hasAnyInstalledRuntime {
+            shouldShowRuntimeOnboarding = true
+        }
     }
 
     @Published var managingRuntime = false
