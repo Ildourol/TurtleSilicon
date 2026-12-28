@@ -89,6 +89,9 @@ jobs:
       - name: Validate runtime manifests
         run: python3 scripts/ci/validate-runtime-manifests.py
 
+      - name: Validate optimization registry
+        run: python3 scripts/ci/validate-optimization-registry.py
+
       - name: Run CI helper unit tests
         run: python3 -m unittest discover -s scripts/ci/tests -v
 

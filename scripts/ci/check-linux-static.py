@@ -766,6 +766,30 @@ def check_runtime_manifests(root: Path, report: CheckReport) -> None:
             report.add_ok(cid, "Packaging/RuntimeManifests/*.json validated")
 
 
+def check_optimization_registry(root: Path, report: CheckReport) -> None:
+    cid = "optimization-registry"
+    registry_path = root / "config" / "performance" / "optimization-registry.json"
+    validator = root / "scripts" / "ci" / "validate-optimization-registry.py"
+    if not registry_path.is_file():
+        report.add_notice(cid, "config/performance/optimization-registry.json not present")
+        return
+    if not validator.is_file():
+        report.add_error(cid, "Missing scripts/ci/validate-optimization-registry.py")
+        return
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("validate_optimization_registry", validator)
+    if spec is None or spec.loader is None:
+        report.add_error(cid, "Could not load validate-optimization-registry.py")
+        return
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    errors, count = mod.validate_repo(root)
+    if errors:
+        report.add_error(cid, "; ".join(errors[:10]))
+    else:
+        report.add_ok(cid, f"config/performance/optimization-registry.json validated ({count} entries)")
+
+
 def run_checks(repo_root: Path, allow_missing_optional: bool = False) -> CheckReport:
     report = CheckReport(repo_root)
     check_info_plist(repo_root, report)
@@ -773,6 +797,7 @@ def run_checks(repo_root: Path, allow_missing_optional: bool = False) -> CheckRe
     check_legacy_versions(repo_root, report)
     check_lockfiles(repo_root, report, allow_missing_optional)
     check_runtime_manifests(repo_root, report)
+    check_optimization_registry(repo_root, report)
     check_swift_package(repo_root, report, allow_missing_optional)
     check_release_workflow(repo_root, report)
     check_ci_macos_workflow(repo_root, report, allow_missing_optional)
