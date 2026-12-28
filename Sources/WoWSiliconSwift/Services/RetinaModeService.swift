@@ -26,7 +26,10 @@ enum RetinaModeService {
         }
 
         let prefixURL = WineRegistrySupport.winePrefixURL()
-        if let running = WineProcessMonitor.processIDs(inBottle: prefixURL), !running.isEmpty {
+        guard let running = WineProcessMonitor.processIDs(inBottle: prefixURL) else {
+            throw RetinaModeServiceError.registryWriteFailed("Could not verify whether Wine processes are running in this bottle. High Resolution Mode was not changed.")
+        }
+        if !running.isEmpty {
             throw RetinaModeServiceError.registryWriteFailed("Close the game and Wine processes in this bottle before changing High Resolution Mode.")
         }
         try FileManager.default.createDirectory(at: prefixURL, withIntermediateDirectories: true)
@@ -37,7 +40,9 @@ enum RetinaModeService {
             enabled: enabled,
             customVariables: customVariables
         )
-        try setRegistryValueFast(enabled: enabled)
+        if let postBatchRunning = WineProcessMonitor.processIDs(inBottle: prefixURL), postBatchRunning.isEmpty {
+            try setRegistryValueFast(enabled: enabled)
+        }
     }
 
     static func isRetinaModeEnabled() -> Bool {
