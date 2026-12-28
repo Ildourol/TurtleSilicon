@@ -419,7 +419,7 @@ struct RuntimeSection: View {
     }
 
     private func syncActiveClientFiles() {
-        guard !busy, let version = model.versionManager.currentVersion else {
+        guard !busy, let version = model.currentVersion else {
             statusMessage = "No game profile selected."
             return
         }
