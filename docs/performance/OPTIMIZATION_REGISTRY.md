@@ -1,7 +1,7 @@
 # Optimization Registry & Preservation Policy
 
-**Machine-readable source of truth:** [`config/performance/optimization-registry.json`](../../config/performance/optimization-registry.json)  
-**Validator:** [`scripts/ci/validate-optimization-registry.py`](../../scripts/ci/validate-optimization-registry.py) (enforced in `check-linux-static.py` and `.github/workflows/ci-macos.yml` `docs-and-static`)  
+**Machine-readable source of truth:** [`config/performance/optimization-registry.json`](../../config/performance/optimization-registry.json)
+**Validator:** [`scripts/ci/validate-optimization-registry.py`](../../scripts/ci/validate-optimization-registry.py) (enforced in `check-linux-static.py` and `.github/workflows/ci-macos.yml` `docs-and-static`)
 **Unit tests:** [`scripts/ci/tests/test_optimization_registry.py`](../../scripts/ci/tests/test_optimization_registry.py)
 
 ## Preservation Policy

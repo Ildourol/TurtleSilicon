@@ -11,6 +11,12 @@ Tortoise WoW is an Apple Silicon launcher for Turtle WoW. This fork of [WoWSilic
 - **Rosetta 2 — Compatibility (WoWSilicon v3.2.2, r17):** **macOS 26.2 or later** for the verified v3.2.2 DMG Wine binaries (~160 MB DMG download; ~408 MB+ extracted), plus **Apple Rosetta 2** installed via Apple `softwareupdate`. KosmicKrisp inside r17 requires **macOS 26.5+**. *(Note: although the lightweight launcher binary itself targets macOS 14.0, measured Mach-O `LC_BUILD_VERSION` minimums in the v3.2.2 DMG are `bin/wine` & `bin/wineserver` **26.2**, `mtld3d.so` **15.0**, `libMoltenVK.dylib` **11.0**, and `libvulkan_kosmickrisp.dylib` **26.5**.)*
 - Your own writable copy of the game. The launcher recognizes Turtle WoW 1.18.1 builds 7272 and 7979 by size and SHA-256. Recognition alone does not confirm gameplay compatibility.
 
+## What lightweight means
+
+The lightweight DMG contains the full launcher. You can install FEX, Rosetta Wine or both, then select one for each game profile. Install at least one runtime before playing. Apple's Rosetta 2 is a separate system dependency for Rosetta Wine.
+
+The word *preview* describes test status. The same on-demand packaging is planned for 1.0. Keep an older bundled app available until you finish importing its runtime.
+
 ## First-Launch Runtime Setup
 
 On first launch, if no verified runtime is installed, **Tortoise WoW** opens the runtime setup screen:
@@ -29,10 +35,10 @@ Earlier builds bundled FEX inside the app (`standard-runtime`). Upgrading to the
 ## Install or update
 
 1. Download a test DMG and its checksum from this fork. For [GitHub Actions](https://github.com/Ildourol/TurtleSilicon/actions/workflows/ci-macos.yml), sign in, select a completed packaging run and unzip the DMG artifact. Static checks do not produce an installer.
-2. Open Terminal in the extracted folder containing the DMG and its matching checksum. For the FEX preview, run the command below. For another build, use its actual checksum filename. Continue only if the result is **OK** and you trust the source.
+2. Open Terminal in the extracted folder containing the DMG and its matching checksum. For the lightweight preview, run the command below. For another build, use its actual checksum filename. Continue only if the result is **OK** and you trust the source.
 
    ```sh
-   shasum -a 256 -c TortoiseWoW-Preview3.3.0-FEX-test.dmg.sha256
+   shasum -a 256 -c TortoiseWoW-Lightweight-test.dmg.sha256
    ```
 
 3. Quit the game and launcher. Open the DMG and drag **Tortoise WoW.app** into **Applications**. Choose **Replace** when updating. Updates are manual.

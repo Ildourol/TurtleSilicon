@@ -1,6 +1,6 @@
 # Rosetta v3.2.2 & FEX Preview 3.3.0 Upstream Parity Report
 
-**Updated:** 2026-12-28 · **Branch:** `feat/0.2.0-dll-manager` · **Base audited:** `6b93df41e2ea0a6b607d5fa1008dd9a240a60017`  
+**Updated:** 2026-12-28 · **Branch:** `feat/0.2.0-dll-manager` · **Base audited:** `6b93df41e2ea0a6b607d5fa1008dd9a240a60017`
 **References:** WoWSilicon `v3.2.2` (`5276d92627f26334f6580270eabadf22361d3717`), WoWSilicon `Preview3.3.0` (`2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e`), Tortoise-Mac `v0.4.5-test.1` (`74877eb9c0f27203c0455afdf661cfcf99658c8d`), OctoMac `v0.1.17` (`248bb41d4a55b19e7f24dbe4821784ef4a42a564`).
 
 > **Important evidence boundary:** All checks in this session were performed offline on Windows. **Zero Swift compilation, `swift test`, macOS CI dispatches, DMG builds, or M4 gameplay benchmarks were executed.** Performance parity is **NOT claimed** until matched five-way M4 MacBook Air measurements confirm it.
