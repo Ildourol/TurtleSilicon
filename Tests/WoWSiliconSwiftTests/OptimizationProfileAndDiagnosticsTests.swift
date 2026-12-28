@@ -187,6 +187,7 @@ final class OptimizationProfileAndDiagnosticsTests: XCTestCase {
         XCTAssertNoThrow(try PatchService.checkFEXLoader(in: gameDir))
     }
 
+    @MainActor
     func testPollingIntervalsBackOffWhenGameRunningOrIdle() {
         XCTAssertEqual(MainDashboardViewModel.wineProcessPollingIntervalSeconds(processCount: 0, isLaunchOrShutdownActive: true), 1)
         XCTAssertEqual(MainDashboardViewModel.wineProcessPollingIntervalSeconds(processCount: 1, isLaunchOrShutdownActive: false), 5)
