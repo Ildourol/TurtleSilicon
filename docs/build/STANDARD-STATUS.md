@@ -1,5 +1,7 @@
 ﻿# Standard runtime implementation and recovery
 
+> **Superseded default packaging:** The Universal On-Demand Runtime Architecture (`docs/architecture/UNIVERSAL_RUNTIME_ARCHITECTURE.md`, `docs/decisions/ADR-007-universal-on-demand-runtime.md`) supersedes bundling FEX in the default DMG. Both FEX Preview 3.3.0 r18 and Rosetta v3.2.2 r17 are now independently downloadable external runtimes; legacy `preview-3.3.0-fex` and `r17-rosetta` channels remain available only as opt-in integration modes. Note also that verified v3.2.2 DMG Mach-O `LC_BUILD_VERSION` `minos` is `26.2` for `bin/wine` & `wineserver` (`26.5` for KosmicKrisp), and Preview 3.3.0 `bin/wine` is a 240-byte bash wrapper executing `lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine`.
+
 ## Evidence and scope
 
 This feature branch adds an optional Wine engine to one launcher. Standard still requires Apple Silicon and macOS 26.5+. The older standalone r17 build has its own minimum. Installing Wine does not install Apple's Rosetta translator. No upstream app, installer or client was executed on Windows.

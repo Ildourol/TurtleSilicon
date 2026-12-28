@@ -39,6 +39,7 @@ For **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`), load the relevant role 
 | [release-readiness](../.agents/skills/release-readiness/SKILL.md) | `read-only` | Assess a proposed release without publishing |
 | [runtime-triage](../.agents/skills/runtime-triage/SKILL.md) | `read-only` | Investigate a failed launch or hang from sanitized evidence |
 | [session-handoff](../.agents/skills/session-handoff/SKILL.md) | `writes local files` (handoff/state docs only) | Prepare the next T3 session with evidence and a bounded next step |
+| [universal-runtime](../.agents/skills/universal-runtime/SKILL.md) | `read-only` / `writes local files` (scoped) | Audit or maintain on-demand FEX/Rosetta providers, manifests, downloader, extractors, import, and lightweight DMG |
 | [upstream-audit](../.agents/skills/upstream-audit/SKILL.md) | `read-only` | Compare pinned and current source without changing branches |
 
 ## Sequential manual workflow for single-agent or non-auto-discovery providers

@@ -1,20 +1,30 @@
 # Tortoise WoW
 
-Tortoise WoW is an Apple Silicon launcher for Turtle WoW. This fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon) bundles Wine and graphics translation inside **Tortoise WoW.app**. You do not need a separate Wine installation.
+Tortoise WoW is an Apple Silicon launcher for Turtle WoW. This fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon) uses a **universal on-demand runtime architecture**: both FEX and Rosetta integration providers are compiled into one lightweight **Tortoise WoW.app**, while the complete Wine runtime binaries are downloaded independently (or imported locally) outside the app bundle.
 
 [Install or update](#install-or-update) | [Test builds](https://github.com/Ildourol/TurtleSilicon/actions/workflows/ci-macos.yml) | [Releases](https://github.com/Ildourol/TurtleSilicon/releases) | [Engineering handbook](docs/migration/README.md)
 
 ## Requirements
 
-- Apple Silicon Mac with **macOS 26.5 or later** for the Preview 3.3.0 FEX build (ARM64 Wine 11.13 r18).
-- The separate r17 build uses Rosetta 2 and targets macOS 14 or later. Check the runtime channel before downloading. Compatibility testing is still in progress.
+- **Apple Silicon Mac** (arm64).
+- **FEX — Next Generation (WoWSilicon Preview 3.3.0, r18):** **macOS 26.5 or later** (~199 MB ZIP download, ~570 MB extracted). Uses ARM64 Wine 11.13, DXVK 3.1.1 / KosmicKrisp, or MTLD3D v0.13.0. Preview release status.
+- **Rosetta 2 — Compatibility (WoWSilicon v3.2.2, r17):** **macOS 26.2 or later** for the verified v3.2.2 DMG Wine binaries (~160 MB DMG download; ~408 MB+ extracted), plus **Apple Rosetta 2** installed via Apple `softwareupdate`. KosmicKrisp inside r17 requires **macOS 26.5+**. *(Note: although the lightweight launcher binary itself targets macOS 14.0, measured Mach-O `LC_BUILD_VERSION` minimums in the v3.2.2 DMG are `bin/wine` & `bin/wineserver` **26.2**, `mtld3d.so` **15.0**, `libMoltenVK.dylib` **11.0**, and `libvulkan_kosmickrisp.dylib` **26.5**.)*
 - Your own writable copy of the game. The launcher recognizes Turtle WoW 1.18.1 builds 7272 and 7979 by size and SHA-256. Recognition alone does not confirm gameplay compatibility.
 
-## Standard preview on the feature branch
+## First-Launch Runtime Setup
 
-Standard keeps FEX bundled. To try the optional WoWSilicon v3.2.2 Wine engine, open **Options > General > Runtime**, check Apple Rosetta 2, download Wine r17, then select Rosetta and reopen the launcher. Standard still requires macOS 26.5+. Use a disposable client copy. Each engine has a separate bottle and the first switch copies the game. Allow space for a second client. Select FEX to return.
+On first launch, if no verified runtime is installed, **Tortoise WoW** opens the runtime setup screen:
 
-This change awaits native testing and is not included in earlier downloads. See [runtime verification and rollback](docs/build/STANDARD-STATUS.md).
+- **Download and Install** either **FEX Preview 3.3.0** (~199 MB ZIP) or **Rosetta Compatibility v3.2.2** (~160 MB DMG) from pinned official upstream GitHub releases. Both runtimes are verified by exact byte size and SHA-256 before activation.
+- **Import Existing Runtime** if you already have a compatible previously bundled TurtleSilicon / Tortoise WoW installation (avoids re-downloading; keeps the source app untouched).
+- **Install from Local Archive** to import an official verified `.zip` or `.dmg` offline with the exact same integrity checks.
+- **Set Up Later / Open Settings** to inspect options before installing.
+
+Installed runtimes live under `~/Library/Application Support/TortoiseSiliconMod/Runtimes/` and survive launcher updates and DMG replacements. Each engine uses its own separate Wine bottle.
+
+## Legacy Standard Preview Note
+
+Earlier builds bundled FEX inside the app (`standard-runtime`). Upgrading to the lightweight universal launcher preserves existing settings and bottles and offers non-destructive import of an existing bundled runtime. See [runtime status and recovery](docs/build/STANDARD-STATUS.md) and [universal architecture](docs/architecture/UNIVERSAL_RUNTIME_ARCHITECTURE.md).
 
 ## Install or update
 

@@ -11,7 +11,7 @@ Derived/
 .DS_Store
 
 # Local read-only upstream reference archives/binaries (never commit)
-upstream/
+/upstream/
 
 # SPM
 .swiftpm/

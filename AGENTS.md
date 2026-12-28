@@ -2,7 +2,7 @@
 
 Repository: `https://github.com/Ildourol/TurtleSilicon` (fork of `https://github.com/WoWSilicon/WoWSilicon`).
 Product name: **Tortoise Silicon Mod**.
-Current stage: **Stage 1 — Baseline, Identity & Isolation (`stage1/isolation`)** (TS-01 documented; TS-02 and TS-03 implemented locally, pending macOS `swift build`/`swift test`; no pushes, tags, or releases).
+Current stage: **Universal On-Demand Runtime Architecture (`feat/0.2.0-dll-manager`)** (AGY1 primary orchestrator; both FEX Preview 3.3.0 r18 and Rosetta v3.2.2 r17 are independently downloadable external runtimes; neither complete runtime is bundled in the default `lightweight` DMG; compilation strictly on demand; no pushes, tags, or releases).
 
 Start with [docs/migration/README.md](docs/migration/README.md), [docs/migration/CURRENT-STATE.md](docs/migration/CURRENT-STATE.md), and [docs/migration/TASKS.md](docs/migration/TASKS.md).
 
@@ -70,4 +70,4 @@ Before closing any task or stage:
 
 ## Standard runtime checks
 
-Follow docs/build/STANDARD-STATUS.md. Record engine, bottle, loaded D3D9 path and hash. Verify the pinned ARM inventory before and after signing and on the mounted image. Keep r17 outside Standard, preserve private client copies and require approval for native builds.
+Follow docs/build/STANDARD-STATUS.md and docs/architecture/UNIVERSAL_RUNTIME_ARCHITECTURE.md. Record engine, bottle, loaded D3D9 path and hash. Verify the pinned ARM inventory before and after signing and on the mounted image for legacy Standard builds, and run `scripts/ci/lightweight_payload.py` + `scripts/ci/validate-runtime-manifests.py` for the default `lightweight` DMG. Do not equate the launcher `.macOS(.v14)` target with Rosetta r17 compatibility (verified v3.2.2 DMG `bin/wine` & `wineserver` Mach-O `LC_BUILD_VERSION` minos is **26.2**; `libvulkan_kosmickrisp.dylib` is **26.5**). Preview 3.3.0 `bin/wine` is a 240-byte bash wrapper executing `lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine` (arm64). Keep r17 outside the default DMG, preserve private client copies, and require explicit approval for native builds.

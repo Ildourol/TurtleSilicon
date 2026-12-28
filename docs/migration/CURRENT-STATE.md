@@ -2,6 +2,20 @@
 
 **Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## Universal On-Demand Runtime Architecture (feat/0.2.0-dll-manager)
+
+Supersedes the earlier bundled-FEX Standard layout: **both** FEX (`fex-preview-3.3.0-r18`, Preview 3.3.0 ZIP, `199,199,827` B, `b9d7c960...`, macOS **26.5+**) and Rosetta (`rosetta-v3.2.2-r17`, v3.2.2 DMG, `160,097,681` B, `53771ef7...`, conservative macOS **26.2+** / KosmicKrisp **26.5+**) are independently downloadable external runtime packages. Neither complete runtime is bundled in the default `lightweight` DMG (`TortoiseWoW-Lightweight-test.dmg`, estimated ~10–40 MB pending macOS build measurement).
+
+- **Verified audit fixes applied:**
+  - Preview 3.3.0 `Wine/bin/wine` is a 240-byte bash wrapper (`5df1faee...`) exec'ing `lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine` (`71,408` B, `arm64` Mach-O, `e17ca748...`). Removed `requiredArch: .arm64` from `bin/wine` and pinned the inner `wine.app` Mach-O.
+  - Measured v3.2.2 DMG Mach-O `LC_BUILD_VERSION` (platform 1) `minos`: `bin/wine` & `bin/wineserver` **26.2**, `mtld3d.so` **15.0**, `libMoltenVK.dylib` **11.0**, `libvulkan_kosmickrisp.dylib` **26.5**. Enforced conservative `26.2` minimum for `rosetta-v3.2.2-r17` (never equate launcher `.macOS(.v14)` target with r17 compatibility).
+  - Fixed dropped hex digit (`7`) in `Packaging/RuntimeManifests/rosetta-v3.2.2-r17.json` for `libvulkan_kosmickrisp.dylib`, verified against the extracted binary and `StandardRuntime.swift`.
+  - Anchored `.gitignore` `upstream/` → `/upstream/` so `docs/upstream/INTEGRATION_LEDGER.md` is tracked while the root reference dir remains ignored.
+- **New/updated modules:** Declarative manifests (`Packaging/RuntimeManifests/*.json`), `RuntimeModels`, `RuntimeProvider`, `RuntimeDownloader`, `RuntimeArchiveExtractor`, `RuntimeRegistry`, `RuntimeImportService`, `UniversalRuntimeManager`, `RuntimeOnboardingView`, upgraded `RuntimeSection`, `StandardRuntime`, `RosettaInstaller`, `RuntimeSession`, `BundledWineRuntime`, `PatchService`, `LaunchService`, `scripts/ci/{lightweight_payload,validate-runtime-manifests}.py`, updated `package-dmg.sh` & `ci-macos.yml`, `.agents/skills/universal-runtime/SKILL.md`, 13 architecture/runtime/security/testing/ADR docs, Python & Swift tests.
+- **Status:** Offline validation only (Windows). No Swift compilation, `swift test`, macOS CI dispatch, DMG build, push, or M4 gameplay verification performed.
+
+Next prompt after approval: Dispatch one `macos-26` `ci-macos.yml` run with `mode=package` and `runtime_channel=lightweight` to compile, run all Swift tests (including the new universal runtime suites), verify the signed and mounted lightweight DMG with `lightweight_payload.py`, and measure actual `.app` and DMG sizes. Do not publish.
+
 ## Standard preview
 
 Feature branch feat/0.2.0-dll-manager adds optional r17 at 5105794 and Standard packaging checks at 6172bb4. [Evidence, risks and rollback](../build/STANDARD-STATUS.md). No Mac build or gameplay verification yet.
