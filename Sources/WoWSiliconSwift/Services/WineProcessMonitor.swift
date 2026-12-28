@@ -103,10 +103,11 @@ enum WineProcessMonitor {
         guard let prefix = try? NSRegularExpression(pattern: pattern) else { return [] }
         return matchingProcessIDs(in: output) { commandAndEnv in
             // Avoid lowercasing and splitting unrelated processes and their environments.
-            guard commandAndEnv.contains(assignment),
-                  let match = prefix.firstMatch(in: commandAndEnv, range: NSRange(commandAndEnv.startIndex..., in: commandAndEnv)),
-                  let range = Range(match.range, in: commandAndEnv) else { return false }
-            return isWineProcess(String(commandAndEnv[..<range.lowerBound]), runtimeRoot: normalizedRuntime)
+            guard commandAndEnv.contains(assignment) else { return false }
+            let lineText = String(commandAndEnv)
+            guard let match = prefix.firstMatch(in: lineText, range: NSRange(lineText.startIndex..., in: lineText)),
+                  let range = Range(match.range, in: lineText) else { return false }
+            return isWineProcess(lineText[..<range.lowerBound], runtimeRoot: normalizedRuntime)
         }
     }
 
@@ -165,32 +166,37 @@ enum WineProcessMonitor {
     }
 
     static func processIDs(in processList: String, runtimeRoot: String?) -> Set<Int32> {
-        matchingProcessIDs(in: processList) { command in
-            isWineProcess(command, runtimeRoot: normalizedRuntimeRoot(runtimeRoot))
+        let normalizedRuntime = normalizedRuntimeRoot(runtimeRoot)
+        return matchingProcessIDs(in: processList) { command in
+            isWineProcess(command, runtimeRoot: normalizedRuntime)
         }
     }
 
     static func applicationProcessIDs(in processList: String, runtimeRoot: String?) -> Set<Int32> {
-        matchingProcessIDs(in: processList) { command in
-            isWineProcess(command, runtimeRoot: normalizedRuntimeRoot(runtimeRoot))
+        let normalizedRuntime = normalizedRuntimeRoot(runtimeRoot)
+        return matchingProcessIDs(in: processList) { command in
+            isWineProcess(command, runtimeRoot: normalizedRuntime)
                 && isWineApplicationProcess(command)
         }
     }
 
     private static func matchingProcessIDs(
         in processList: String,
-        where matches: (String) -> Bool
+        where matches: (Substring) -> Bool
     ) -> Set<Int32> {
-        return Set(processList.split(whereSeparator: \Character.isNewline).compactMap { line in
+        var result: Set<Int32> = []
+        for line in processList.split(whereSeparator: \Character.isNewline) {
             let fields = line.split(maxSplits: 1, whereSeparator: \Character.isWhitespace)
             guard fields.count == 2,
                   let processID = Int32(fields[0]) else {
-                return nil
+                continue
             }
 
-            let command = String(fields[1])
-            return matches(command) ? processID : nil
-        })
+            if matches(fields[1]) {
+                result.insert(processID)
+            }
+        }
+        return result
     }
 
     private static func normalizedRuntimeRoot(_ runtimeRoot: String?) -> String? {
@@ -199,10 +205,10 @@ enum WineProcessMonitor {
             .lowercased()
     }
 
-    private static func isWineApplicationProcess(_ command: String) -> Bool {
+    private static func isWineApplicationProcess(_ command: Substring) -> Bool {
         let executableNames = command
             .split { $0.isWhitespace || $0 == "\"" || $0 == "'" }
-            .map { executableName(String($0)) }
+            .map { executableName($0) }
             .filter { $0.hasSuffix(".exe") }
 
         return executableNames.contains {
@@ -210,60 +216,77 @@ enum WineProcessMonitor {
         }
     }
 
-    private static func isWineProcess(_ command: String, runtimeRoot: String?) -> Bool {
-        let normalizedCommand = command.lowercased()
+    private static func isWineProcess(_ command: Substring, runtimeRoot: String?) -> Bool {
+        let firstToken = command.prefix(while: { !$0.isWhitespace })
+        if !firstToken.isEmpty {
+            let name = executableName(trimmingQuotes(firstToken))
+            if wineHostExecutables.contains(name) || wineWindowsExecutables.contains(name) {
+                return true
+            }
+        }
 
         if let runtimeRoot, !runtimeRoot.isEmpty,
-           normalizedCommand.contains(runtimeRoot) {
+           command.range(of: runtimeRoot, options: .caseInsensitive) != nil {
             return true
         }
 
-        if normalizedCommand.contains("rosettax87")
-            || normalizedCommand.contains("x87sidecar") {
+        if command.range(of: "rosettax87", options: .caseInsensitive) != nil
+            || command.range(of: "x87sidecar", options: .caseInsensitive) != nil {
             return true
         }
 
-        let executable = command
-            .split(whereSeparator: \Character.isWhitespace)
-            .first
-            .map(String.init)?
-            .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-        if let executable {
-            let name = executableName(executable)
-            if wineHostExecutables.contains(name) {
-                return true
-            }
-            if wineWindowsExecutables.contains(name) {
-                return true
-            }
-        }
-
-        return looksLikeWindowsExecutable(normalizedCommand)
+        return looksLikeWindowsExecutable(command)
     }
 
-    private static func executableName(_ value: String) -> String {
-        value
-            .replacingOccurrences(of: "\\", with: "/")
-            .split(separator: "/")
-            .last
-            .map(String.init)?
-            .lowercased() ?? ""
+    private static func trimmingQuotes(_ value: Substring) -> Substring {
+        var start = value.startIndex
+        var end = value.endIndex
+        while start < end, value[start] == "\"" || value[start] == "'" {
+            value.formIndex(after: &start)
+        }
+        while end > start {
+            let prev = value.index(before: end)
+            guard value[prev] == "\"" || value[prev] == "'" else { break }
+            end = prev
+        }
+        return value[start..<end]
     }
 
-    private static func looksLikeWindowsExecutable(_ command: String) -> Bool {
-        guard command.contains(".exe") else { return false }
-
-        let characters = Array(command)
-        guard characters.count >= 4 else { return false }
-
-        for index in 0..<(characters.count - 2) {
-            if characters[index].isLetter,
-               characters[index + 1] == ":",
-               characters[index + 2] == "\\" {
-                return true
+    private static func executableName(_ value: Substring) -> String {
+        var end = value.endIndex
+        while end > value.startIndex {
+            let prev = value.index(before: end)
+            if value[prev] == "/" || value[prev] == "\\" {
+                end = prev
+            } else {
+                break
             }
         }
+        let trimmed = value[value.startIndex..<end]
+        if let lastSep = trimmed.lastIndex(where: { $0 == "/" || $0 == "\\" }) {
+            return trimmed[trimmed.index(after: lastSep)...].lowercased()
+        }
+        return trimmed.lowercased()
+    }
 
-        return command.contains("\\\\")
+    private static func looksLikeWindowsExecutable(_ command: Substring) -> Bool {
+        guard command.range(of: ".exe", options: .caseInsensitive) != nil else { return false }
+
+        var prev2: Character?
+        var prev1: Character?
+        for ch in command {
+            if ch == "\\" {
+                if prev1 == "\\" {
+                    return true
+                }
+                if prev1 == ":", let drive = prev2, drive.isLetter {
+                    return true
+                }
+            }
+            prev2 = prev1
+            prev1 = ch
+        }
+
+        return false
     }
 }

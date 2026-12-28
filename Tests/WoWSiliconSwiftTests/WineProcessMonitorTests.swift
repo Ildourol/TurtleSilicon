@@ -141,4 +141,25 @@ final class WineProcessMonitorTests: XCTestCase {
             inEnvironmentProcessList: output, bottlePath: path, runtimeRoot: nil
         ), [81, 82])
     }
+
+    func testCaseInsensitiveMatchingQuotedTokensAndWindowsPaths() {
+        let output = #"""
+          91 "/opt/custom/WINESERVER" -p0
+          92 /custom/helper --runtime /Applications/WoWSilicon.app/Contents/Resources/wine
+          93 /opt/ROSETTAX87/helper
+          94 /opt/X87Sidecar/helper
+          95 c:\games\WoW.EXE
+          96 \\server\share\Game.Exe
+          97 /usr/bin/tool --note foo.exe
+          98 /usr/bin/tool 1:\
+        """#
+
+        XCTAssertEqual(
+            WineProcessMonitor.processIDs(
+                in: output,
+                runtimeRoot: "  /Applications/WoWSilicon.app/Contents/Resources/Wine  "
+            ),
+            [91, 92, 93, 94, 95, 96]
+        )
+    }
 }
