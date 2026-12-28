@@ -307,6 +307,7 @@ verify_plist_and_app() {
   [[ -f "$app_dir/Contents/Resources/Audio/wowsilicon-audio.exe" ]] || die "Missing wowsilicon-audio.exe in $app_dir"
   [[ -f "$app_dir/Contents/Resources/turtle.icns" ]] || die "Missing turtle.icns in $app_dir"
   if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
+    python3 "$SCRIPT_DIR/standard_payload.py" "$app_dir/Contents/Resources"
     [[ -f "$app_dir/Contents/Resources/Wine/share/wowsilicon/arm64-runtime-lock.json" ]] \
       || die "Missing arm64-runtime-lock.json in $app_dir"
   else
@@ -366,7 +367,21 @@ cp "$INFO_PLIST_SRC" "$APP_BUNDLE/Contents/Info.plist"
 cp "$RELEASE_DIR/WoWSilicon" "$APP_BUNDLE/Contents/MacOS/WoWSilicon"
 chmod +x "$APP_BUNDLE/Contents/MacOS/WoWSilicon"
 cp -R "$RELEASE_DIR/Sparkle.framework" "$APP_BUNDLE/Contents/Frameworks/"
-cp -R "$RELEASE_DIR/$BUNDLE_DIR_NAME" "$APP_BUNDLE/Contents/Resources/"
+if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
+  printf '%s\n' "$CHANNEL" > "$APP_BUNDLE/Contents/Resources/standard-runtime"
+  python3 - "$SCRIPT_DIR" "$RELEASE_DIR/$BUNDLE_DIR_NAME" "$APP_BUNDLE/Contents/Resources/$BUNDLE_DIR_NAME" <<'PY'
+import pathlib, shutil, sys
+sys.path.insert(0, sys.argv[1])
+from standard_payload import EXCLUDED
+
+def ignore(directory, names):
+    return EXCLUDED.intersection(names) if pathlib.Path(directory).name == "Patching" else set()
+
+shutil.copytree(sys.argv[2], sys.argv[3], symlinks=True, ignore=ignore)
+PY
+else
+  cp -R "$RELEASE_DIR/$BUNDLE_DIR_NAME" "$APP_BUNDLE/Contents/Resources/"
+fi
 end_stage
 
 # 5. stage-resources
@@ -434,6 +449,7 @@ end_stage
 # 8. post-sign-verify
 begin_stage "post-sign-verify"
 codesign --verify --deep --strict "$APP_BUNDLE"
+verify_plist_and_app "$APP_BUNDLE"
 python3 "$VERIFIER" \
   --mode post-sign \
   --lock "$LOCK_FILE" \
