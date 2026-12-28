@@ -77,3 +77,7 @@ Use [templates/handoff.md](../docs/migration/templates/handoff.md): `TS-*` ID, b
 ```text
 Load agents/graphics.md and .agents/skills/graphics-audit/SKILL.md. Validate TS-13 fixture work for cursor scaling and config writes. Trace ConfigService.applyGraphicsSettings clobbering non-UTF-8 Config.wtf, OptionAsAltService/RetinaModeService rewriting user.reg while wineserver is live, and duplicate dxvk.conf/mtld3d.conf cursor writers. Use disposable fixtures only, compare unrelated bytes after two saves, verify rollback, run handbook checks on Windows, and return evidence and rollback.
 ```
+
+## FEX startup checks
+
+Compare the root d3d9.dll SHA-256 and PE machine with the selected channel. Verify the resolved ICD and both driver selectors. See [FEX recovery and rollback](../docs/build/TROUBLESHOOTING.md#fex-startup-failure-with-vk_khr_surface).

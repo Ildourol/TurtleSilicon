@@ -93,3 +93,28 @@ If any check fails, fix the source/plist regression. Do not relax or bypass the 
 - **Last known test-passing candidate prior to DMG layout fix:** `4c29c0c` (196/196 tests passed on `macos-26`; DMG verification fixed starting at `93adaee`).
 - **Publishing safety:** Keep `.github/workflows/release.yml` disabled. Never push `v*.*.*` tags or publish to `WoWSilicon/wowsilicon.github.io`.
 - **Reverting a bad DMG artifact:** Do not distribute failed/unverified artifacts; re-run `workflow_dispatch` from the last clean commit SHA and compare `.dmg.sha256` + `build-manifest.json` before M4 end testing.
+
+## FEX startup failure with VK_KHR_surface
+
+Turtle 1.18.1 build 7272, macOS 26.6, Wine 11.13 r18 FEX, MTLd3D 0.13.0. Reported DXVK 1.10.3-20230507-async followed by missing VK_KHR_surface, DxvkError and exit 3. Other DLLs reached initialization. No evidence identifies a custom DLL as the cause. Exit 3 alone is nonspecific.
+
+### Evidence and limits
+
+At 73317497afd4ef94129456a9d83cd95916f71484 the supplied tag source and fork defaulted to MoltenVK (Models/GameVersion.swift:159,228). PatchService.swift:227-248 selected Patching/d9vk for that preference. LaunchService.swift:214-221,764-771 allowed an absent MoltenVK manifest and omitted the driver assignment. Direct DXVK launches request native d3d9=n. An existing DLL next to the executable can supply the renderer, and the launcher itself could install that same older binary. Neither the log nor a filename identifies the loaded path. Compare the client hash and Wine module load trace before assigning provenance.
+
+The supplied Preview app has only KosmicKrisp_icd.json. Static inspection of Wine/bin/wowsilicon-launch found VK_DRIVER_FILES and VK_ICD_FILENAMES. This establishes available components, not execution order. The fork still launches Wine directly. Preview helper FEX tuning was not copied without verified values. The extracted Windows tree has a zero-byte lib/wine/aarch64-unix/libvulkan.1.dylib entry. The lock expects the hash of lib/external/libvulkan.1.dylib. Verify the resolved link on the packaged Mac, never substitute the Windows extraction.
+
+| Native client DLL, all PE i386 | SHA-256 |
+|---|---|
+| Inherited D9VK with the reported version string | 033cef34aafc409075c764684cd97751903f5850b4f8b9d9c09eb5b6e882045e |
+| Repository KosmicKrisp resource | 61fb0493fff3ece22496a905c7cf56e4b0ee8b04cb145b487aea51866068a7aa |
+| Preview r18 KosmicKrisp resource required for FEX | 2a8f5f76a0332665623c96bef0669f5a8ca2de55297f76cf0fcb00951f1ddfab |
+
+At 6ccd9d7b5c1913a50c6124d1a199b415283eac2c see Services/GraphicsRuntime.swift:19,69,86 (validateRuntime, check, install), Services/BundledWineRuntime.swift:75 (driverAssignments), Services/WineOutputClassifier.swift:64 and ViewModels/MainDashboardViewModel.swift:1104 (repairGraphics). Paths relative to Sources/WoWSiliconSwift. FEX resolves a saved MoltenVK selection to KosmicKrisp without modifying the saved Rosetta preference. Both selectors point to the same bundled ICD. The launcher checks the runtime lock hash, component availability and native DLL pins. CI still verifies the runtime archive and staged DLLs independently. Source-only builds with the inherited KosmicKrisp resource must fail FEX validation.
+
+### Recovery and verification
+
+1. Close the game and Wine. Keep the original bottle and client. Use a disposable client copy and a separate fresh FEX bottle. Do not migrate a Rosetta registry, copy system DLLs or change dlls.txt. Record the original client hash with shasum -a 256 d3d9.dll in the game folder.
+2. In the corrected build select Graphics > DXVK > Repair Graphics and confirm. Only the graphics DLL is targeted. A differing original is preserved beside it as d3d9.dll.backup-UUID. Check the installed hash against the Preview row. Re-export shortcuts. Avoid a full client repatch for this error.
+3. On Apple Silicon verify the manifest target, Vulkan loader link, actual module paths, world entry, rendering, restart and all nine mods. If Vulkan still fails, select MTLD3D and confirm. This requests Wine built-in d3d9=b and checks the Metal components. Existing patch integrity gates still apply. No automatic retry. Test this path separately. Neither renderer is gameplay-verified yet.
+4. To roll back, quit Wine, move the replacement aside and copy the matching backup back as d3d9.dll. Verify its original hash. If absent originally, move the new file aside. Restore the earlier app and its matching isolated bottle and re-export shortcuts. To undo the source change revert 6ccd9d7 on a clean branch.

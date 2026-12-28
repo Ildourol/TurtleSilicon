@@ -81,3 +81,7 @@ Use [templates/handoff.md](../docs/migration/templates/handoff.md): `TS-*` ID, b
 ```text
 Load agents/runtime.md, .agents/skills/isolation-audit/SKILL.md and .agents/skills/runtime-triage/SKILL.md. Audit TS-03/TS-05 risks using synthetic fixtures only: trace LaunchService.forceQuitWine() and WineProcessMonitor.isWineProcess for system-wide SIGKILL matching, the MigrationService legacyDirectoryName = "TurtleSilicon" deletion, and the handleExistingWineBeforeLaunch busy-flag deadlock. Do not launch, install or terminate anything. Run handbook checks on Windows and return a handoff with file:line evidence and rollback.
 ```
+
+## FEX startup checks
+
+Capture the first graphics error, actual module path, bottle origin and runtime lock. Distinguish built-in Metal from native DXVK. Never infer the cause from exit 3 alone. See [FEX recovery and rollback](../docs/build/TROUBLESHOOTING.md#fex-startup-failure-with-vk_khr_surface).

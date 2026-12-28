@@ -34,3 +34,7 @@ description: "Investigate a failed launch or hang for Tortoise Silicon Mod (Ildo
 **Stop conditions:** Stop on any process outside the test prefix, any global Wine termination request, live bottle/client access, unredacted logs, missing sanitized timeline, or unlimited retry/hang reproduction risk.
 
 **Example invocation:** "Load runtime-triage and follow the RUNTIME playbook for TS-05. Capture sanitized timestamps from preflight to exit, separate no-spawn from early exit and login timeout, check the isGameOperationInProgress deadlock, isAudioBusy poll and global forceQuitWine() kill, and reproduce with a fake runner so Play returns an actionable message. Show the evidence."
+
+## FEX startup checks
+
+Capture the first graphics error, actual module path, bottle origin and runtime lock. Distinguish built-in Metal from native DXVK. Never infer the cause from exit 3 alone. See [FEX recovery and rollback](../../../docs/build/TROUBLESHOOTING.md#fex-startup-failure-with-vk_khr_surface).

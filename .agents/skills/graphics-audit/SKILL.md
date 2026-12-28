@@ -35,3 +35,7 @@ description: "Validate a proposed graphics setting for Tortoise Silicon Mod (Ild
 **Stop conditions:** Stop on an unverified renderer key, destructive settings edit, non-UTF-8 or encoding clobber, a write to a live `Config.wtf`/`dxvk.conf`/`mtld3d.conf`/`user.reg`, a `user.reg` write while `wineserver` is live, missing fixture snapshot, or Stage 4/5 prerequisites not met.
 
 **Example invocation:** "Load graphics-audit and follow the GRAPHICS playbook for TS-13. Identify the effective backend and supported version, trace ConfigService.applyGraphicsSettings, OptionAsAltService, RetinaModeService and both cursor config writers, then change a temporary fixture twice and compare unrelated bytes and rollback. Show the evidence."
+
+## FEX startup checks
+
+Compare the root d3d9.dll SHA-256 and PE machine with the selected channel. Verify the resolved ICD and both driver selectors. See [FEX recovery and rollback](../../../docs/build/TROUBLESHOOTING.md#fex-startup-failure-with-vk_khr_surface).

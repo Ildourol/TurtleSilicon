@@ -2,6 +2,12 @@
 
 **Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## FEX graphics follow-up
+
+TS-09 / TS-15 diagnostic follow-up at 6ccd9d7 on feat/0.2.0-dll-manager. [Evidence, component pins and recovery](../build/TROUBLESHOOTING.md#fex-startup-failure-with-vk_khr_surface). Windows offline checks only. The reported Mac module path, Vulkan surface creation and Metal fallback are unverified. No live client files touched.
+
+Next prompt: With approval push the graphics fix and run one macos-26 FEX package workflow. Check all Swift tests and the mounted DMG, then validate both renderers separately on disposable 7272 copies without changing the nine-DLL list.
+
 ## 0.2.0 development
 
 See [DLL manager and roadmap](V0.2.0.md). Local branch feat/0.2.0-dll-manager adds an inventory, import guards and root TortoiseCamera loader toggling. The DLL owns its INI. No launcher camera editor is planned. No new build or runtime validation yet.
