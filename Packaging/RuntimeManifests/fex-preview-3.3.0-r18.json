@@ -1,0 +1,276 @@
+{
+  "schemaVersion": 2,
+  "id": "fex-preview-3.3.0-r18",
+  "family": "fex",
+  "displayName": "FEX — Next Generation (WoWSilicon Preview 3.3.0)",
+  "channel": "fex-preview",
+  "upstreamRepository": "WoWSilicon/WoWSilicon",
+  "upstreamTag": "Preview3.3.0",
+  "upstreamCommitSHA": "2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e",
+  "runtimeRevision": 18,
+  "wineVersion": "11.13",
+  "wineCommitSHA": "37540b5d94ac1c86e2599ef55d7f3a15e3237ce8",
+  "fexCommitSHA": "e9c103412a616ef3f8e2dddb10a0c114d0f9d9e6",
+  "downloadURL": "https://github.com/WoWSilicon/WoWSilicon/releases/download/Preview3.3.0/WoWSilicon_3.3.0_Preview.zip",
+  "archiveFormat": "zip",
+  "archiveFilename": "WoWSilicon_3.3.0_Preview.zip",
+  "expectedArchiveBytes": 199199827,
+  "archiveSHA256": "b9d7c9606c526903da017066dc643b656517fef368a3d14f39c1d7a417392e8a",
+  "extractedWineBytes": 569826843,
+  "extractionLayout": {
+    "archiveRootApp": "WoWSilicon_3.3.0_Preview.app",
+    "wineSourceRelativePath": "Contents/Resources/Wine",
+    "patchingSourceRelativePath": "Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Contents/Resources/Patching",
+    "stagedWineDirectory": "Wine",
+    "stagedPatchingDirectory": "Patching",
+    "optionalX87SourceRelativePath": null
+  },
+  "supportedHostArchitectures": [
+    "arm64"
+  ],
+  "minimumMacOSVersion": "26.5",
+  "measuredBinaryMinOS": {
+    "bin/wineserver": "26.5.0",
+    "bin/wowsilicon-launch": "26.5.0",
+    "lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine": "11.0.0",
+    "lib/wine/aarch64-unix/libarm64ecfex_macos.so": "26.5.0",
+    "lib/wine/aarch64-unix/libwow64fex_macos.so": "26.5.0",
+    "lib/wine/aarch64-unix/mtld3d.so": "15.0.0",
+    "lib/external/libvulkan.1.dylib": "11.0.0",
+    "lib/external/libvulkan_kosmickrisp.dylib": "11.0.0",
+    "note": "bin/wine is a 240-byte bash wrapper invoking lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine."
+  },
+  "requiredSystemComponents": [],
+  "graphicsCapabilities": {
+    "availableBackends": [
+      "d9vk",
+      "mtld3d"
+    ],
+    "availableVulkanDrivers": [
+      "kosmickrisp"
+    ],
+    "defaultBackend": "d9vk",
+    "defaultVulkanDriver": "kosmickrisp",
+    "mtld3dVersion": "v0.13.0",
+    "dxvkVersion": "3.1.1",
+    "kosmicKrispVersion": "26.2.99",
+    "kosmicKrispMinimumMacOSVersion": "26.5",
+    "dxvkD3D9SHA256": "2a8f5f76a0332665623c96bef0669f5a8ca2de55297f76cf0fcb00951f1ddfab"
+  },
+  "supportedX87Strategies": [
+    "disabled"
+  ],
+  "dllLoaderMetadata": {
+    "relativePath": "Patching/DllLoader/libDllLdr.dll",
+    "sha256": "f7ac6193767e092bd6c972cd6203a08bd969275a5c19df3e243b76a7c6007acd",
+    "bytes": 11776,
+    "requiresWineRosetta": false
+  },
+  "libSiliconPatchMetadata": {
+    "relativePath": "Patching/libSiliconPatch/vanilla/libSiliconPatch.dll",
+    "sha256": "1ec2b165160b43249f5c1376eaf79f877f9ca11cc9854f1b830ae4dc20248592",
+    "bytes": 373248
+  },
+  "requiredWineDirectories": [
+    "lib/wine/aarch64-unix",
+    "lib/wine/aarch64-windows",
+    "lib/wine/i386-windows"
+  ],
+  "requiredWineFiles": [
+    {
+      "relativePath": "bin/wine",
+      "sha256": "5df1faeee98b8b8cd1a8ca01c683466c352387c87e15aa4e79b13616865b0427",
+      "bytes": 240,
+      "isExecutable": true,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine",
+      "sha256": "e17ca748b1b8bf717d558b864d8b57068341c2f7195cc73067f48656ff372dad",
+      "bytes": 71408,
+      "isExecutable": true,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "bin/wineserver",
+      "sha256": "a9eb4580aa43eb2a7b35caee8bbd012ca13fe5daf49c3d73efcf021e4dd69f64",
+      "bytes": null,
+      "isExecutable": true,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "bin/wowsilicon-launch",
+      "sha256": "d8f509d0d346adfa66e5b308ca99712cba96f3c5d232831b6d816857d5265afc",
+      "bytes": 34880,
+      "isExecutable": true,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "share/wowsilicon/runtime-lock.json",
+      "sha256": "3f1a063abd52c16a0c098e3e40ea6c50773bc287d1ef4e5a62eab2439e1b03b6",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "share/wowsilicon/arm64-runtime-lock.json",
+      "sha256": "4b47fbc1d15730e6df73f8726e7731558610e1695cb0d7f115e056c3598219ca",
+      "bytes": 187181,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "share/wowsilicon/arm64-components.json",
+      "sha256": "6b1aa88ab40d231faded1038b877228f0f707d2dbb148882e7295ec6cd6aba8b",
+      "bytes": 6982,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "share/wowsilicon/arm64-pe-layout.json",
+      "sha256": "9c50648be1299e4afb4b227be6b12640e08f777823acb312d7a35b1122d663e3",
+      "bytes": 83575,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/mtld3d.conf",
+      "sha256": "fdced27bd37d600669f07a33f642ad8a1d91c3c5a3dcb29e88f56c05947c59d5",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/i386-windows/d3d9.dll",
+      "sha256": "d9c04787c9e7d1bddd25b340d363074f4d3071e5bac3735267bacde5ed7412a7",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/i386-windows/mtld3d.dll",
+      "sha256": "ccbf14ed363442f0fb8dedb811b851b6e6e70d54d5c0aca2b5ec7977087581a3",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/aarch64-unix/mtld3d.so",
+      "sha256": "f255e4cb6cf135419c0972296bfe344bd8a45799b4c08f4dbccaa2dc8bce9e70",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/aarch64-unix/libarm64ecfex_macos.so",
+      "sha256": "d586926ec93509f785212430185d7250bd8d383fe633b42b86516db1bb693f2e",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/aarch64-unix/libwow64fex_macos.so",
+      "sha256": "fe7ff2399a0d44c6209bba1ccb2db7c882153b025cc4a857219fd6f2edd1c424",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/vulkan/icd.d/KosmicKrisp_icd.json",
+      "sha256": "1013f83cd326ae1570ef244d1bfb4c147287bd3f633a94ecdec1d064c9e79d7f",
+      "bytes": 146,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/aarch64-unix/libvulkan.1.dylib",
+      "sha256": "2f2bacd1f5d3dcc3b7103801bd9371b5b40fbe0cf68869ed419dc77ab380233c",
+      "bytes": 1555360,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": true
+    },
+    {
+      "relativePath": "lib/external/libvulkan.1.dylib",
+      "sha256": "2f2bacd1f5d3dcc3b7103801bd9371b5b40fbe0cf68869ed419dc77ab380233c",
+      "bytes": 1555360,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libvulkan_kosmickrisp.dylib",
+      "sha256": "52d7b68364e19d744882533d663d69b898bfd294f4248b3313785ad801e23e58",
+      "bytes": 15453184,
+      "isExecutable": false,
+      "requiredArch": "arm64",
+      "allowRelativeSymlink": false
+    }
+  ],
+  "requiredPatchingFiles": [
+    {
+      "relativePath": "DllLoader/libDllLdr.dll",
+      "sha256": "f7ac6193767e092bd6c972cd6203a08bd969275a5c19df3e243b76a7c6007acd",
+      "bytes": 11776,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "dxvk-kosmickrisp/d3d9.dll",
+      "sha256": "2a8f5f76a0332665623c96bef0669f5a8ca2de55297f76cf0fcb00951f1ddfab",
+      "bytes": 20064716,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "libSiliconPatch/vanilla/libSiliconPatch.dll",
+      "sha256": "1ec2b165160b43249f5c1376eaf79f877f9ca11cc9854f1b830ae4dc20248592",
+      "bytes": 373248,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    }
+  ],
+  "forbiddenPatchingEntries": [
+    "winerosetta",
+    "d9vk",
+    "rosettax87",
+    "x87sidecar"
+  ],
+  "supportedGameProfiles": [
+    "world_of_warcraft:1.12.1:7272",
+    "world_of_warcraft:1.12.1:7979"
+  ],
+  "compatibilityStatus": "preview",
+  "minimumLauncherVersion": "0.2.0",
+  "maximumLauncherVersion": null,
+  "licenseAttribution": {
+    "upstream": "WoWSilicon (GPL-3.0)",
+    "components": [
+      "Wine 11.13 (LGPL-2.1+)",
+      "FEX (MIT)",
+      "DXVK 3.1.1 (zlib/libpng)",
+      "KosmicKrisp (MIT)",
+      "mtld3d v0.13.0 (see MTLD3D-LICENSE)",
+      "vanilla-tweaks (MIT)"
+    ],
+    "sourceAvailabilityNote": "Preview 3.3.0 release distributes binary ZIP without matching r18 source tarball (patches 0014-0018 absent from tag). Verify source availability before public redistribution."
+  }
+}

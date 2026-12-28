@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 2,
+  "id": "rosetta-v3.2.2-r17",
+  "family": "rosetta",
+  "displayName": "Rosetta 2 \u2014 Compatibility (WoWSilicon v3.2.2)",
+  "channel": "rosetta-compatibility",
+  "upstreamRepository": "WoWSilicon/WoWSilicon",
+  "upstreamTag": "v3.2.2",
+  "upstreamCommitSHA": "5276d92627f26334f6580270eabadf22361d3717",
+  "runtimeRevision": 17,
+  "wineVersion": "11.13",
+  "wineCommitSHA": "37540b5d94ac1c86e2599ef55d7f3a15e3237ce8",
+  "fexCommitSHA": null,
+  "downloadURL": "https://github.com/WoWSilicon/WoWSilicon/releases/download/v3.2.2/WoWSilicon-3.2.2.dmg",
+  "archiveFormat": "dmg",
+  "archiveFilename": "WoWSilicon-3.2.2.dmg",
+  "expectedArchiveBytes": 160097681,
+  "archiveSHA256": "53771ef7595371cdd31db1a1269df481750c4e33f479ad862bb94376427d894c",
+  "extractedWineBytes": 427819008,
+  "extractionLayout": {
+    "archiveRootApp": "WoWSilicon.app",
+    "wineSourceRelativePath": "Contents/Resources/Wine",
+    "patchingSourceRelativePath": "Contents/Resources/WoWSilicon-swift_WoWSiliconSwift.bundle/Contents/Resources/Patching",
+    "stagedWineDirectory": "Wine",
+    "stagedPatchingDirectory": "Patching",
+    "optionalX87SourceRelativePath": "Contents/Resources/X87"
+  },
+  "supportedHostArchitectures": [
+    "arm64"
+  ],
+  "minimumMacOSVersion": "26.2",
+  "measuredBinaryMinOS": {
+    "bin/wine": "26.2.0",
+    "bin/wineserver": "26.2.0",
+    "lib/wine/x86_64-unix/mtld3d.so": "15.0.0",
+    "lib/external/libMoltenVK.dylib": "11.0.0",
+    "lib/external/libvulkan_kosmickrisp.dylib": "26.5.0",
+    "note": "Parsed from actual v3.2.2 DMG Mach-O LC_BUILD_VERSION platform 1. Do not equate launcher deployment target macOS 14.0 with r17 Wine binary compatibility."
+  },
+  "requiredSystemComponents": [
+    "apple-rosetta-2"
+  ],
+  "graphicsCapabilities": {
+    "availableBackends": [
+      "d9vk",
+      "mtld3d"
+    ],
+    "availableVulkanDrivers": [
+      "moltenvk",
+      "kosmickrisp"
+    ],
+    "defaultBackend": "d9vk",
+    "defaultVulkanDriver": "moltenvk",
+    "mtld3dVersion": "v0.7.0",
+    "dxvkVersion": "r17-bundled",
+    "kosmicKrispVersion": "r17-bundled",
+    "kosmicKrispMinimumMacOSVersion": "26.5",
+    "dxvkD3D9SHA256": "033cef34aafc409075c764684cd97751903f5850b4f8b9d9c09eb5b6e882045e",
+    "kosmicKrispD3D9SHA256": "61fb0493fff3ece22496a905c7cf56e4b0ee8b04cb145b487aea51866068a7aa"
+  },
+  "supportedX87Strategies": [
+    "disabled",
+    "rosettax87",
+    "x87sidecar"
+  ],
+  "dllLoaderMetadata": {
+    "relativePath": "Patching/winerosetta/libDllLdr.dll",
+    "sha256": "ff9955bdd994c27afcca4d319d6a41c6a5bac6091eacae5fd86a58148a1492c3",
+    "bytes": 17408,
+    "requiresWineRosetta": true
+  },
+  "libSiliconPatchMetadata": {
+    "relativePath": "Patching/libSiliconPatch/vanilla/libSiliconPatch.dll",
+    "sha256": "1ec2b165160b43249f5c1376eaf79f877f9ca11cc9854f1b830ae4dc20248592",
+    "bytes": 373248
+  },
+  "requiredWineDirectories": [
+    "lib/wine/i386-windows",
+    "lib/wine/x86_64-windows",
+    "lib/wine/x86_64-unix"
+  ],
+  "requiredWineFiles": [
+    {
+      "relativePath": "share/wowsilicon/runtime-lock.json",
+      "sha256": "b6762c1917f0d66421e3120e12ee6c79a3d9b1be6c6d8134d082e974c75d9c23",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/vulkan/icd.d/MoltenVK_icd.json",
+      "sha256": "2ae0bb2cf23ac9da9128dd2ffc159858bec3176c16ec286bd91db679126efc86",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/vulkan/icd.d/KosmicKrisp_icd.json",
+      "sha256": "d8ffd12d0310f38a07ab1a6dfe643889d62852a1707ff29668d2aac25bb4d94c",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libvulkan_kosmickrisp.dylib",
+      "sha256": "240fa2709c71c65b54d86bd794d3f9077bf25864e71ea83f70925f01bc04c415",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libvulkan.1.dylib",
+      "sha256": "028ae4b064efa4bef93ff421905fa1a30d6d994ec0d0a662459042201b72244f",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "bin/wine",
+      "sha256": "40a46b7eb1f2474c35ebff23c07fb00b282eda543c483a209c0023742978c007",
+      "bytes": null,
+      "isExecutable": true,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "bin/wineserver",
+      "sha256": "eedd70702f29e5fa24fad647a045d1880768bab92ad10527b27c99302efc8aaa",
+      "bytes": null,
+      "isExecutable": true,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/x86_64-unix/secur32.so",
+      "sha256": "d40df0e7b66094738d9f6dfb3163ca06656289675bc2a5ebfd650c382af85422",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/mtld3d.conf",
+      "sha256": "7d6292a82cecd8ee190f53aac444157f98822aa264d08329ba3344b57cf16917",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/i386-windows/d3d9.dll",
+      "sha256": "daeb5f40f07ccf901a07947b44f5caac6206adeb8022058c7b90257e6d6bf4fd",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/i386-windows/mtld3d.dll",
+      "sha256": "19ae5c0a90dba32c8faf1543c80e521737677b3401499282a090e26af27d24cd",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/wine/x86_64-unix/mtld3d.so",
+      "sha256": "6f7ec6e4d000c25000ac114c80d90dae86a75aeef3057c0d43590ee6c51de982",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "lib/external/libMoltenVK.dylib",
+      "sha256": "db1a839363fd92d0ca002b2c229469710fff105583594f03066e30a9b21926b7",
+      "bytes": null,
+      "isExecutable": false,
+      "requiredArch": "x86_64",
+      "allowRelativeSymlink": false
+    }
+  ],
+  "requiredPatchingFiles": [
+    {
+      "relativePath": "vanilla-tweaks/vanilla-tweaks.exe",
+      "sha256": "263126914eba9d921305173c0b512823611c71fb3d4a5d2c93a142a2bfcb7721",
+      "bytes": 5920384,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "d9vk/d3d9.dll",
+      "sha256": "033cef34aafc409075c764684cd97751903f5850b4f8b9d9c09eb5b6e882045e",
+      "bytes": 3399680,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "dxvk-kosmickrisp/d3d9.dll",
+      "sha256": "61fb0493fff3ece22496a905c7cf56e4b0ee8b04cb145b487aea51866068a7aa",
+      "bytes": 7843840,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "winerosetta/libDllLdr.dll",
+      "sha256": "ff9955bdd994c27afcca4d319d6a41c6a5bac6091eacae5fd86a58148a1492c3",
+      "bytes": 17408,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "winerosetta/winerosetta.dll",
+      "sha256": "6178fac1e7b00ce67b3fa9868b577789bb8d2911d97836b2bd06168cb1b6ec29",
+      "bytes": 11264,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    },
+    {
+      "relativePath": "libSiliconPatch/vanilla/libSiliconPatch.dll",
+      "sha256": "1ec2b165160b43249f5c1376eaf79f877f9ca11cc9854f1b830ae4dc20248592",
+      "bytes": 373248,
+      "isExecutable": false,
+      "requiredArch": null,
+      "allowRelativeSymlink": false
+    }
+  ],
+  "forbiddenPatchingEntries": [
+    "DllLoader"
+  ],
+  "supportedGameProfiles": [
+    "world_of_warcraft:1.12.1:7272",
+    "world_of_warcraft:1.12.1:7979"
+  ],
+  "compatibilityStatus": "compatibility",
+  "minimumLauncherVersion": "0.2.0",
+  "maximumLauncherVersion": null,
+  "licenseAttribution": {
+    "upstream": "WoWSilicon (GPL-3.0)",
+    "components": [
+      "Wine 11.13 (LGPL-2.1+)",
+      "MoltenVK (Apache-2.0)",
+      "KosmicKrisp (MIT)",
+      "DXVK / d9vk (zlib/libpng)",
+      "mtld3d v0.7.0 (see license)",
+      "vanilla-tweaks (MIT)"
+    ],
+    "sourceAvailabilityNote": "Verified v3.2.2 release DMG (160,097,681 bytes). Apple Rosetta 2 is NOT redistributed and must be installed through Apple softwareupdate."
+  }
+}

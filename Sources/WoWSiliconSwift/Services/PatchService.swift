@@ -573,13 +573,34 @@ enum PatchService {
     }
 
     static func resourceURL(named name: String, extension ext: String?, subdirectory: String) -> URL? {
-        if RuntimeSession.downloaded && subdirectory.hasPrefix("Patching/") {
+        if (RuntimeSession.universal || RuntimeSession.downloaded) && subdirectory.hasPrefix("Patching/") {
             let path = subdirectory + "/" + name + (ext.map { "." + $0 } ?? "")
             guard StandardRuntime.isSafeRelativePath(path) else { return nil }
-            let file = StandardRuntime.installedRoot.appendingPathComponent(path)
-            guard file.resolvingSymlinksInPath().path.hasPrefix(StandardRuntime.installedRoot.path + "/"),
-                  FileManager.default.fileExists(atPath: file.path) else { return nil }
-            return file
+            let runtimeRoot = RuntimeSession.universal
+                ? RuntimeSession.activeInstalledRoot
+                : StandardRuntime.installedRoot
+            let file = runtimeRoot.appendingPathComponent(path)
+            let resolvedRoot = runtimeRoot.resolvingSymlinksInPath().standardizedFileURL.path
+            let resolvedFile = file.resolvingSymlinksInPath().standardizedFileURL.path
+            if resolvedFile.hasPrefix(resolvedRoot + "/"),
+               FileManager.default.fileExists(atPath: file.path) {
+                return file
+            }
+            // In universal mode, never fall back to bundled runtime-specific DLLs for
+            // FEX/Rosetta payloads (prevents cross-runtime contamination).
+            if RuntimeSession.universal {
+                let relativeInPatching = String(subdirectory.dropFirst("Patching/".count))
+                let topEntry = relativeInPatching.split(separator: "/").first.map(String.init) ?? ""
+                let runtimeSpecificEntries: Set<String> = [
+                    "d9vk", "dxvk-kosmickrisp", "winerosetta", "DllLoader",
+                    "rosettax87", "x87sidecar", "libSiliconPatch"
+                ]
+                if runtimeSpecificEntries.contains(topEntry) {
+                    return nil
+                }
+            } else {
+                return nil
+            }
         }
         for bundle in CandidateBundles.all {
             if let url = bundle.url(forResource: name, withExtension: ext, subdirectory: subdirectory) {

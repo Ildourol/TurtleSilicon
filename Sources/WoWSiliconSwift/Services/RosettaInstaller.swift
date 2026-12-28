@@ -116,8 +116,10 @@ enum RosettaInstaller {
                 #endif
             },
             isSupportedMacOS: {
+                // Conservative verified Mach-O LC_BUILD_VERSION minos for v3.2.2 DMG
+                // bin/wine and bin/wineserver is 26.2 (KosmicKrisp dylib is 26.5).
                 ProcessInfo.processInfo.isOperatingSystemAtLeast(
-                    OperatingSystemVersion(majorVersion: 14, minorVersion: 0, patchVersion: 0)
+                    OperatingSystemVersion(majorVersion: 26, minorVersion: 2, patchVersion: 0)
                 )
             },
             availableDiskBytes: { url in
@@ -310,7 +312,7 @@ enum RosettaInstaller {
                 throw RosettaInstallerError.unsupportedHost("Rosetta requires an Apple Silicon (arm64) Mac.")
             }
             guard dependencies.host.isSupportedMacOS() else {
-                throw RosettaInstallerError.unsupportedHost("macOS 14 or later is required.")
+                throw RosettaInstallerError.unsupportedHost("macOS 26.2 or later is required for WoWSilicon v3.2.2 Wine binaries.")
             }
 
             // 3. Ensure managed staging root exists safely (no symlink traversal).

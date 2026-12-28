@@ -123,6 +123,11 @@ enum StandardRuntime {
     /// Authoritative pinned Rosetta compatibility runtime (WoWSilicon v3.2.2 DMG, standalone r17).
     /// Source reference: `WoWSilicon/WoWSilicon` tag `v3.2.2` (`5276d92627f26334f6580270eabadf22361d3717`),
     /// `Packaging/WineRuntime/runtime-lock.json`, and `Sources/WoWSiliconSwift/Resources/Patching/`.
+    ///
+    /// Verified Mach-O LC_BUILD_VERSION (platform 1) minos in the actual v3.2.2 DMG:
+    /// `bin/wine` 26.2, `bin/wineserver` 26.2, `mtld3d.so` 15.0, `libMoltenVK.dylib` 11.0,
+    /// `libvulkan_kosmickrisp.dylib` 26.5. Do not equate the launcher's `.macOS(.v14)` target
+    /// with r17 Wine compatibility.
     static let rosetta = RuntimeDescriptor(
         schemaVersion: manifestSchemaVersion,
         id: "rosetta-v3.2.2-r17",
@@ -137,7 +142,7 @@ enum StandardRuntime {
         wineCommit: "37540b5d94ac1c86e2599ef55d7f3a15e3237ce8",
         fexCommit: nil,
         mtld3dVersion: "v0.7.0",
-        minimumMacOSVersion: "14.0",
+        minimumMacOSVersion: "26.2",
         architecture: .x86_64,
         archiveFormat: .dmg,
         lockFileRelativePath: "share/wowsilicon/runtime-lock.json",
@@ -319,9 +324,19 @@ enum StandardRuntime {
             "lib/wine/i386-windows",
         ],
         requiredWineFiles: [
+            // bin/wine in Preview 3.3.0 is a 240-byte bash wrapper script that execs
+            // lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine (arm64 Mach-O).
             FilePin(
                 relativePath: "bin/wine",
                 sha256: "5df1faeee98b8b8cd1a8ca01c683466c352387c87e15aa4e79b13616865b0427",
+                bytes: 240,
+                isExecutable: true,
+                requiredArch: nil
+            ),
+            FilePin(
+                relativePath: "lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine",
+                sha256: "e17ca748b1b8bf717d558b864d8b57068341c2f7195cc73067f48656ff372dad",
+                bytes: 71_408,
                 isExecutable: true,
                 requiredArch: .arm64
             ),
@@ -337,6 +352,10 @@ enum StandardRuntime {
                 bytes: 34_880,
                 isExecutable: true,
                 requiredArch: .arm64
+            ),
+            FilePin(
+                relativePath: "share/wowsilicon/runtime-lock.json",
+                sha256: "3f1a063abd52c16a0c098e3e40ea6c50773bc287d1ef4e5a62eab2439e1b03b6"
             ),
             FilePin(
                 relativePath: "share/wowsilicon/arm64-runtime-lock.json",
@@ -426,6 +445,8 @@ enum StandardRuntime {
         forbiddenPatchingEntries: [
             "winerosetta",
             "d9vk",
+            "rosettax87",
+            "x87sidecar",
         ]
     )
 
@@ -446,6 +467,10 @@ enum StandardRuntime {
         "WoWSilicon_WoWSiliconSwift",
         "WoWSiliconSwift_WoWSiliconSwift",
     ]
+
+    static func defaultStorageBase(fileManager: FileManager = .default) -> URL {
+        defaultApplicationSupportRoot(fileManager: fileManager)
+    }
 
     private static func defaultApplicationSupportRoot(fileManager: FileManager = .default) -> URL {
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -548,9 +573,14 @@ enum StandardRuntime {
         try verifyInstalled(descriptor: rosetta, storageBase: defaultApplicationSupportRoot())
     }
 
-    /// Verifies the bundled FEX runtime directly from `Bundle.main.resourceURL`
-    /// with no circular dependency on runtime path resolution.
+    /// Verifies the FEX runtime from external managed storage first, falling back to
+    /// `Bundle.main.resourceURL` only in legacy bundled-FEX builds.
     static func verifyFEX() throws {
+        let managed = installedRoot(descriptor: fex, storageBase: defaultApplicationSupportRoot())
+        if isRealDirectory(managed, fileManager: .default) {
+            try verifyInstalled(descriptor: fex, storageBase: defaultApplicationSupportRoot())
+            return
+        }
         guard let resourceURL = Bundle.main.resourceURL else {
             throw StandardRuntimeError.missingComponent("Bundle.main.resourceURL")
         }

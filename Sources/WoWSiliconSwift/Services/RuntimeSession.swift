@@ -5,10 +5,15 @@ import CryptoKit
 /// transaction can temporarily resolve a different engine, scoped to its own task.
 enum RuntimeSession {
     static let home = URL.applicationSupportDirectory.appendingPathComponent(AppIdentity.supportDirectoryName)
-    static let standard = Bundle.main.resourceURL.map {
+    static let universal: Bool = Bundle.main.resourceURL.map {
+        FileManager.default.fileExists(atPath: $0.appendingPathComponent("universal-runtime").path)
+        || FileManager.default.fileExists(atPath: $0.appendingPathComponent("RuntimeManifests/fex-preview-3.3.0-r18.json").path)
+    } ?? false
+    static let legacyStandard: Bool = Bundle.main.resourceURL.map {
         FileManager.default.fileExists(atPath: $0.appendingPathComponent("standard-runtime").path)
         || FileManager.default.fileExists(atPath: $0.appendingPathComponent("Wine/share/wowsilicon/arm64-runtime-lock.json").path)
     } ?? false
+    static let standard: Bool = universal || legacyStandard
     static let bootRosetta: Bool = {
         guard standard, let data = try? Data(contentsOf: home.appendingPathComponent("versions.json")),
               let manager = try? JSONDecoder().decode(VersionManager.self, from: data) else { return false }
@@ -16,16 +21,39 @@ enum RuntimeSession {
     }()
     @TaskLocal static var preparing: Bool?
     static var downloaded: Bool { preparing ?? bootRosetta }
+    static var activeDescriptor: StandardRuntime.RuntimeDescriptor {
+        downloaded ? StandardRuntime.rosetta : StandardRuntime.fex
+    }
+    static var activeProvider: any RuntimeProvider {
+        downloaded ? RuntimeProviders.rosetta : RuntimeProviders.fex
+    }
     static var bottle: URL { home.appendingPathComponent("Bottles/rosetta-v3.2.2-r17") }
     static var fexBottle: URL { home.appendingPathComponent("Bottles/fex-preview-3.3.0-r18") }
     static var selectedBottle: URL { downloaded ? bottle : fexBottle }
     static var installedWine: URL { StandardRuntime.installedRoot.appendingPathComponent("Wine") }
+    static var activeInstalledRoot: URL {
+        StandardRuntime.installedRoot(descriptor: activeDescriptor, storageBase: home)
+    }
+    static var activeInstalledWine: URL {
+        activeInstalledRoot.appendingPathComponent("Wine", isDirectory: true)
+    }
+    static var hasAnyInstalledRuntime: Bool {
+        StandardRuntime.isInstalled(descriptor: .fex, storageBase: home)
+            || StandardRuntime.isInstalled(descriptor: .rosetta, storageBase: home)
+    }
+    static func isActiveRuntimeInstalled() -> Bool {
+        if universal {
+            return StandardRuntime.isInstalled(descriptor: activeDescriptor, storageBase: home)
+        }
+        return downloaded ? StandardRuntime.isInstalled(descriptor: .rosetta, storageBase: home) : legacyStandard
+    }
 
     private static let trustedSession = (try? verify(bootRosetta)) != nil
 
     static func allowExecutable() -> Bool {
         guard standard else { return true }
         guard preparing != nil || trustedSession else { return false }
+        guard isActiveRuntimeInstalled() else { return false }
         do {
             try validateManaged(selectedBottle)
             try FileManager.default.createDirectory(at: selectedBottle.deletingLastPathComponent(),
@@ -61,14 +89,95 @@ enum RuntimeSession {
 
     static func verify(_ rosetta: Bool) throws {
         if rosetta {
-            try validateManaged(StandardRuntime.installedRoot)
-            try StandardRuntime.verifyRosetta()
+            let root = StandardRuntime.installedRoot(descriptor: .rosetta, storageBase: home)
+            try validateManaged(root)
+            try StandardRuntime.verifyInstalled(descriptor: .rosetta, storageBase: home)
+            let compat = RuntimeProviders.rosetta.checkHostCompatibility(
+                currentMacOS: ProcessInfo.processInfo.operatingSystemVersion,
+                isARM64Host: RuntimeHostProbe.isARM64Host(),
+                isAppleRosettaInstalled: DependencyService.isRosettaInstalled()
+            )
+            guard compat.isSupported else { throw fail(compat.summary) }
             guard DependencyService.isRosettaInstalled() else { throw fail("Install Apple Rosetta 2 first.") }
         } else {
-            guard ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 5, patchVersion: 0))
-            else { throw fail("FEX requires macOS 26.5 or later.") }
-            try StandardRuntime.verifyFEX()
+            let compat = RuntimeProviders.fex.checkHostCompatibility(
+                currentMacOS: ProcessInfo.processInfo.operatingSystemVersion,
+                isARM64Host: RuntimeHostProbe.isARM64Host(),
+                isAppleRosettaInstalled: false
+            )
+            guard compat.isSupported else { throw fail(compat.summary) }
+            if universal {
+                let root = StandardRuntime.installedRoot(descriptor: .fex, storageBase: home)
+                try validateManaged(root)
+                try StandardRuntime.verifyInstalled(descriptor: .fex, storageBase: home)
+            } else {
+                try StandardRuntime.verifyFEX()
+            }
         }
+    }
+
+    /// Builds and validates a single complete launch context binding runtime binaries,
+    /// bottle, graphics stack, DLL loader, LibSiliconPatch, and cache paths.
+    static func buildLaunchContext(
+        for version: GameVersion,
+        gameExecutableURL: URL
+    ) throws -> RuntimeLaunchContext {
+        let provider = activeProvider
+        let descriptor = activeDescriptor
+        let installRoot = activeInstalledRoot
+        let wineRoot = universal || downloaded
+            ? installRoot.appendingPathComponent("Wine", isDirectory: true)
+            : (Bundle.main.resourceURL?.appendingPathComponent("Wine", isDirectory: true) ?? installRoot.appendingPathComponent("Wine", isDirectory: true))
+        let patchingRoot = installRoot.appendingPathComponent("Patching", isDirectory: true)
+        let wineExe = wineRoot.appendingPathComponent("bin/wine", isDirectory: false)
+        let wineserverExe = wineRoot.appendingPathComponent("bin/wineserver", isDirectory: false)
+        let prefix = selectedBottle
+        let driver = provider.effectiveVulkanDriver(saved: version.settings.graphicsSettings.vulkanDriver)
+        let backend = version.settings.graphicsSettings.backend
+        let manifestURL = backend == .d9vk
+            ? wineRoot.appendingPathComponent("lib/vulkan/icd.d/\(driver.manifestFileName)", isDirectory: false)
+            : nil
+        let d3d9Subdir = PatchService.d3d9ResourceSubdirectory(for: driver)
+        let d3d9URL = patchingRoot.appendingPathComponent(
+            "\(d3d9Subdir.replacingOccurrences(of: "Patching/", with: ""))/d3d9.dll",
+            isDirectory: false
+        )
+        let loaderRel = provider.dllLoaderSubdirectory.replacingOccurrences(of: "Patching/", with: "") + "/libDllLdr.dll"
+        let loaderURL = patchingRoot.appendingPathComponent(loaderRel, isDirectory: false)
+        let patchURL = patchingRoot.appendingPathComponent("libSiliconPatch/vanilla/libSiliconPatch.dll", isDirectory: false)
+        let x87 = provider.effectiveX87Backend(saved: version.settings.x87Backend)
+        let compat = provider.checkHostCompatibility(
+            currentMacOS: ProcessInfo.processInfo.operatingSystemVersion,
+            isARM64Host: RuntimeHostProbe.isARM64Host(),
+            isAppleRosettaInstalled: descriptor.engine == .rosetta ? DependencyService.isRosettaInstalled() : false
+        )
+        let context = RuntimeLaunchContext(
+            runtimeID: descriptor.id,
+            family: descriptor.engine,
+            runtimeVersion: descriptor.releaseTag,
+            runtimeInstallRoot: installRoot,
+            wineRoot: wineRoot,
+            patchingRoot: patchingRoot,
+            wineExecutable: wineExe,
+            wineserverExecutable: wineserverExe,
+            winePrefix: prefix,
+            graphicsBackend: backend,
+            vulkanDriver: driver,
+            vulkanManifestURL: manifestURL,
+            d3d9SourceURL: d3d9URL,
+            expectedD3D9SHA256: provider.expectedD3D9SHA256(for: driver),
+            dllLoaderURL: loaderURL,
+            libSiliconPatchURL: patchURL,
+            x87Backend: x87,
+            cacheDirectory: prefix.appendingPathComponent("graphics-cache", isDirectory: true),
+            gameExecutableURL: gameExecutableURL,
+            provenanceRevision: descriptor.runtimeRevision,
+            hostCompatibility: compat
+        )
+        if universal || downloaded {
+            try context.validate()
+        }
+        return context
     }
 
     static func validateClient(_ version: GameVersion) throws {
@@ -173,8 +282,13 @@ extension VersionManager {
 
 extension RuntimeSession {
     static func installedSize() -> Int64? {
-        guard StandardRuntime.installed,
-              let items = FileManager.default.enumerator(at: StandardRuntime.installedRoot,
+        installedSize(for: StandardRuntime.rosetta)
+    }
+
+    static func installedSize(for descriptor: StandardRuntime.RuntimeDescriptor) -> Int64? {
+        let root = StandardRuntime.installedRoot(descriptor: descriptor, storageBase: home)
+        guard StandardRuntime.isInstalled(descriptor: descriptor, storageBase: home),
+              let items = FileManager.default.enumerator(at: root,
                 includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]) else { return nil }
         var bytes: Int64 = 0
         for case let file as URL in items {

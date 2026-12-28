@@ -7,7 +7,11 @@ enum BundledWineRuntime {
         resourceURL: URL? = Bundle.main.resourceURL,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> URL? {
-        if RuntimeSession.standard, resourceURL == Bundle.main.resourceURL {
+        if RuntimeSession.universal, resourceURL == Bundle.main.resourceURL {
+            guard RuntimeSession.isActiveRuntimeInstalled() else { return nil }
+            return RuntimeSession.activeInstalledWine
+        }
+        if RuntimeSession.legacyStandard, resourceURL == Bundle.main.resourceURL {
             if RuntimeSession.downloaded {
                 guard StandardRuntime.installed else { return nil }
                 return RuntimeSession.installedWine

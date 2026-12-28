@@ -113,7 +113,9 @@ final class LaunchService: @unchecked Sendable {
         let preparation = Task.detached(priority: .userInitiated) { [self] in
             try Task.checkCancellation()
             try RuntimeSession.validateClient(version)
-            if RuntimeSession.downloaded { try RuntimeSession.verify(true) }
+            if RuntimeSession.universal || RuntimeSession.downloaded {
+                try RuntimeSession.verify(RuntimeSession.downloaded)
+            }
             if version.settings.enableVanillaTweaks,
                let mismatch = checkVersionMismatch(for: version) {
                 throw LaunchServiceError.versionMismatch(mismatch.base, mismatch.tweaked)
@@ -207,8 +209,10 @@ final class LaunchService: @unchecked Sendable {
         }
 
         guard let wineExecutableURL = BundledWineRuntime.wineExecutableURL() else {
-            let expectedPath = BundledWineRuntime.rootURL()?
-                .appendingPathComponent("bin/wine", isDirectory: false).path ?? "Contents/Resources/Wine/bin/wine"
+            let expectedPath = RuntimeSession.universal
+                ? "No verified runtime installed (open Options > Runtime)"
+                : (BundledWineRuntime.rootURL()?
+                    .appendingPathComponent("bin/wine", isDirectory: false).path ?? "Contents/Resources/Wine/bin/wine")
             throw LaunchServiceError.wineMissing(expectedPath)
         }
 
@@ -248,6 +252,10 @@ final class LaunchService: @unchecked Sendable {
 
         guard fileManager.fileExists(atPath: wowExecutableURL.path) else {
             throw LaunchServiceError.executableMissing(wowExecutableURL.path)
+        }
+
+        if RuntimeSession.universal {
+            _ = try RuntimeSession.buildLaunchContext(for: version, gameExecutableURL: wowExecutableURL)
         }
 
         try Task.checkCancellation()
