@@ -509,9 +509,12 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     func setGamePath(_ url: URL) {
-        guard !RuntimeSession.downloaded, !managingRuntime,
-              !url.resolvingSymlinksInPath().path.hasPrefix(RuntimeSession.home.appendingPathComponent("Clients").path + "/") else {
-            patchFeedback = PatchFeedback(title: "Isolated client", message: "Choose an original game folder with FEX selected.", isError: true)
+        guard !managingRuntime else {
+            patchFeedback = PatchFeedback(title: "Runtime busy", message: "Wait for the current runtime operation to finish before changing the game folder.", isError: true)
+            return
+        }
+        guard !url.resolvingSymlinksInPath().path.hasPrefix(RuntimeSession.home.appendingPathComponent("Clients").path + "/") else {
+            patchFeedback = PatchFeedback(title: "Managed client path", message: "Choose your WoW game folder directly instead of a folder inside TortoiseSiliconMod/Clients.", isError: true)
             return
         }
         updateCurrentVersion { version in
