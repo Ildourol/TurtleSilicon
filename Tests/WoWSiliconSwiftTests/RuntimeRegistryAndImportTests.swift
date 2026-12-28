@@ -98,7 +98,10 @@ final class RuntimeRegistryAndImportTests: XCTestCase {
         try FileManager.default.createDirectory(at: bottleFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("REG".utf8).write(to: bottleFile)
 
-        let summaryBefore = RuntimeRegistry.storageSummary(storageBase: base, launcherAppURL: nil)
+        let summaryBefore = RuntimeRegistry.storageSummary(
+            storageBase: base,
+            launcherAppURL: base.appendingPathComponent("Launcher.app", isDirectory: true)
+        )
         XCTAssertEqual(summaryBefore.stagingBytes, 64)
         XCTAssertEqual(summaryBefore.fexBottleBytes, 3)
 
