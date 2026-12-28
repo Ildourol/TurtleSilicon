@@ -136,6 +136,83 @@ final class ConfigServiceTests: XCTestCase {
         XCTAssertEqual(settings.shadowQuality, .low)
     }
 
+    func testReadGraphicsSettingsDoesNotCreateWTFDirectory() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let wtfURL = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        let version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path)
+
+        let settings = ConfigService.readGraphicsSettings(for: version)
+
+        XCTAssertEqual(settings, GraphicsSettings())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: wtfURL.path), "Read-only inspection must not create WTF/")
+    }
+
+    func testReadGraphicsSettingsIgnoresCommentedLinesAndReadsLatin1() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let wtfURL = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        try FileManager.default.createDirectory(at: wtfURL, withIntermediateDirectories: true)
+        let original = "SET realmName \"Royaume d\u{E9}j\u{E0}\"\r\n# SET gxResolution \"800x600\"\r\nSET gxResolution \"1920x1080\"\r\nSET gxVSync \"1\"\r\n"
+        let bytes = try XCTUnwrap(original.data(using: .isoLatin1))
+        XCTAssertNil(String(data: bytes, encoding: .utf8), "fixture must not be valid UTF-8")
+        try bytes.write(to: wtfURL.appendingPathComponent("Config.wtf"))
+        let version = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path)
+
+        let settings = ConfigService.readGraphicsSettings(for: version)
+
+        XCTAssertEqual(settings.resolution, "1920x1080")
+        XCTAssertTrue(settings.vsync)
+    }
+
+    func testUpdateMtld3dSettingPreservesCRLFAndComments() {
+        let content = "# Header comment\r\n# color.hdr.enable = false\r\ncursor.scale = 2\r\n"
+        let updated = ConfigService.updateMtld3dSetting(
+            content: content,
+            key: "color.hdr.enable",
+            value: "true"
+        )
+
+        XCTAssertEqual(updated, "# Header comment\r\ncolor.hdr.enable = true\r\ncursor.scale = 2\r\n")
+        let nonCRLF = updated.replacingOccurrences(of: "\r\n", with: "")
+        XCTAssertFalse(nonCRLF.contains("\n"), "Expected consistent CRLF line endings")
+    }
+
+    func testApplyGraphicsSettingsPreservesCommentsAndCRLFAcrossRepeatedSaves() throws {
+        let gameURL = try makeTemporaryDirectory()
+        let wtfURL = gameURL.appendingPathComponent("WTF", isDirectory: true)
+        try FileManager.default.createDirectory(at: wtfURL, withIntermediateDirectories: true)
+        let configURL = wtfURL.appendingPathComponent("Config.wtf")
+        let mtld3dURL = gameURL.appendingPathComponent("mtld3d.conf")
+
+        try "# user comment\r\nSET realmName \"Turtle\"\r\nSET gxVSync \"0\"\r\n"
+            .data(using: .utf8)!
+            .write(to: configURL)
+        try "# mtld3d comment\r\ncolor.hdr.enable = false\r\nother.key = 1\r\n"
+            .data(using: .utf8)!
+            .write(to: mtld3dURL)
+
+        var settings = GraphicsSettings()
+        settings.backend = .mtld3d
+        settings.hdrEnabled = true
+        settings.vsync = true
+        let version1 = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path, settings: settings)
+        try ConfigService.applyGraphicsSettings(for: version1)
+
+        settings.backend = .d9vk
+        settings.hdrEnabled = false
+        settings.vsync = false
+        let version2 = makeVersion(wowVersion: "1.12.1", gamePath: gameURL.path, settings: settings)
+        try ConfigService.applyGraphicsSettings(for: version2)
+
+        let finalConfig = try String(contentsOf: configURL, encoding: .utf8)
+        XCTAssertTrue(finalConfig.contains("# user comment\r\n"))
+        XCTAssertTrue(finalConfig.contains("SET realmName \"Turtle\"\r\n"))
+        XCTAssertTrue(finalConfig.contains("SET gxVSync \"0\"\r\n"))
+        XCTAssertFalse(finalConfig.replacingOccurrences(of: "\r\n", with: "").contains("\n"))
+
+        let finalMtld3d = try String(contentsOf: mtld3dURL, encoding: .utf8)
+        XCTAssertEqual(finalMtld3d, "# mtld3d comment\r\ncolor.hdr.enable = false\r\nother.key = 1\r\n")
+    }
+
     private func makeVersion(
         wowVersion: String,
         gamePath: String,

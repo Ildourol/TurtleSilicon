@@ -101,11 +101,11 @@ struct ConfigService {
 
     static func applyMtld3dSettings(for version: GameVersion) throws {
         guard let gameURL = version.gameDirectoryURL else { return }
-        let configURL = gameURL.appendingPathComponent("mtld3d.conf", isDirectory: false)
+        let configURL = gameURL.appendingPathComponent("mtld3d.conf", isDirectory: false).resolvingSymlinksInPath()
         guard FileManager.default.fileExists(atPath: configURL.path) else { return }
 
         do {
-            let content = try String(contentsOf: configURL, encoding: .utf8)
+            let (content, encoding) = try readConfigText(from: configURL, label: "mtld3d.conf")
             let graphics = version.settings.graphicsSettings
             let hdrEnabled = graphics.backend == .mtld3d && graphics.hdrEnabled
             let updated = updateMtld3dSetting(
@@ -113,18 +113,25 @@ struct ConfigService {
                 key: "color.hdr.enable",
                 value: hdrEnabled ? "true" : "false"
             )
-            try updated.write(to: configURL, atomically: true, encoding: .utf8)
+            guard let output = updated.data(using: encoding) else {
+                throw ConfigServiceError.writeFailed("mtld3d.conf at \(configURL.path) was left untouched: the new settings cannot be saved in its text encoding.")
+            }
+            try output.write(to: configURL, options: .atomic)
+        } catch let error as ConfigServiceError {
+            throw error
         } catch {
             throw ConfigServiceError.writeFailed("Failed to update mtld3d.conf: \(error.localizedDescription)")
         }
     }
 
     static func updateMtld3dSetting(content: String, key: String, value: String) -> String {
-        var lines = content.components(separatedBy: .newlines)
+        let eol = content.contains("\r\n") ? "\r\n" : "\n"
+        var lines = content.components(separatedBy: "\n")
         let replacement = "\(key) = \(value)"
 
         if let index = lines.firstIndex(where: { line in
-            var candidate = line.trimmingCharacters(in: .whitespaces)
+            let body = line.utf8.last == 0x0D ? String(line.dropLast()) : line
+            var candidate = body.trimmingCharacters(in: .whitespaces)
             if candidate.hasPrefix("#") {
                 candidate.removeFirst()
                 candidate = candidate.trimmingCharacters(in: .whitespaces)
@@ -134,19 +141,24 @@ struct ConfigService {
             }
             return String(rawKey).trimmingCharacters(in: .whitespaces) == key
         }) {
-            lines[index] = replacement
+            let hasCR = lines[index].utf8.last == 0x0D
+            lines[index] = hasCR ? replacement + "\r" : replacement
         } else {
-            if lines.last?.isEmpty == false {
-                lines.append("")
+            let lastBody = lines.last.map { $0.utf8.last == 0x0D ? String($0.dropLast()) : $0 } ?? ""
+            if !lastBody.isEmpty {
+                lines.append(eol == "\r\n" ? replacement + "\r" : replacement)
+            } else if lines.count == 1 && content.isEmpty {
+                lines = [replacement]
+            } else {
+                lines.append(eol == "\r\n" ? replacement + "\r" : replacement)
             }
-            lines.append(replacement)
         }
         return lines.joined(separator: "\n")
     }
 
     static func readGraphicsSettings(for version: GameVersion) -> GraphicsSettings {
-        guard let configURL = try? configFileURL(for: version),
-              let content = try? String(contentsOf: configURL) else {
+        guard let configURL = existingConfigFileURL(for: version),
+              let (content, _) = try? readConfigText(from: configURL) else {
             return GraphicsSettings()
         }
 
@@ -306,6 +318,15 @@ struct ConfigService {
 
     // MARK: - File helpers
 
+    private static func existingConfigFileURL(for version: GameVersion) -> URL? {
+        let trimmed = version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let gameURL = version.gameDirectoryURL else { return nil }
+        let wtfDir = gameURL.appendingPathComponent("WTF", isDirectory: true).resolvingSymlinksInPath()
+        let configURL = wtfDir.appendingPathComponent("Config.wtf", isDirectory: false).resolvingSymlinksInPath()
+        guard FileManager.default.fileExists(atPath: configURL.path) else { return nil }
+        return configURL
+    }
+
     private static func configFileURL(for version: GameVersion) throws -> URL {
         let trimmed = version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let gameURL = version.gameDirectoryURL else { throw ConfigServiceError.gamePathMissing }
@@ -321,7 +342,7 @@ struct ConfigService {
         return wtfDir.appendingPathComponent("Config.wtf", isDirectory: false).resolvingSymlinksInPath()
     }
 
-    private static func readConfigText(from configURL: URL) throws -> (String, String.Encoding) {
+    private static func readConfigText(from configURL: URL, label: String = "Config.wtf") throws -> (String, String.Encoding) {
         guard FileManager.default.fileExists(atPath: configURL.path) else {
             return ("", .utf8)
         }
@@ -330,7 +351,7 @@ struct ConfigService {
         do {
             data = try Data(contentsOf: configURL)
         } catch {
-            throw ConfigServiceError.readFailed("Could not read Config.wtf at \(configURL.path), so it was left untouched. \(error.localizedDescription)")
+            throw ConfigServiceError.readFailed("Could not read \(label) at \(configURL.path), so it was left untouched. \(error.localizedDescription)")
         }
 
         if let utf8 = String(data: data, encoding: .utf8) {
@@ -338,7 +359,7 @@ struct ConfigService {
         }
         // ISO Latin-1 maps every byte losslessly so non-UTF-8 lines round-trip byte-for-byte.
         guard let latin1 = String(data: data, encoding: .isoLatin1) else {
-            throw ConfigServiceError.readFailed("Config.wtf at \(configURL.path) uses an unsupported text encoding and was left untouched.")
+            throw ConfigServiceError.readFailed("\(label) at \(configURL.path) uses an unsupported text encoding and was left untouched.")
         }
         return (latin1, .isoLatin1)
     }
@@ -394,8 +415,8 @@ struct ConfigService {
 
     private static func readSetting(content: String, key: String) -> String? {
         let escapedKey = NSRegularExpression.escapedPattern(for: key)
-        let pattern = "SET\\s+\(escapedKey)\\s+\"([^\"]*)\""
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        let pattern = "(?im)^[ \\t]*SET[ \\t]+\(escapedKey)[ \\t]+\"([^\"]*)\""
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else { return nil }
         let range = NSRange(content.startIndex..., in: content)
         guard let match = regex.firstMatch(in: content, options: [], range: range),
               match.numberOfRanges > 1,
