@@ -12,11 +12,7 @@ DEBUG_BIN := $(BUILD_DIR)/arm64-apple-macosx/debug/$(BINARY_NAME)
 APP_BUNDLE := $(BUILD_DIR)/$(APP_NAME).app
 
 # Fork release automation and Sparkle appcast publishing are intentionally
-# disabled on Ildourol/TurtleSilicon (TS-02 / ADR-005). Variables and targets
-# below preserve the inherited Makefile contract without enabling publishing.
-SPARKLE_ACCOUNT ?= com.wowsilicon.updates
-SPARKLE_GENERATE_APPCAST := $(BUILD_DIR)/artifacts/sparkle/Sparkle/bin/generate_appcast
-DOWNLOAD_URL_PREFIX ?= https://github.com/WoWSilicon/WoWSilicon/releases/download/v$(VERSION)/
+# disabled on Ildourol/TurtleSilicon (TS-02 / ADR-005).
 CODESIGN_IDENTITY ?= -
 ARCHIVE_DIR := $(BUILD_DIR)/release-archives
 DMG_STAGING_DIR := $(BUILD_DIR)/dmg-staging
@@ -191,35 +187,6 @@ dmg: bundle
 # inherited Makefile contract until fork-owned signing/keys/feed are approved.
 appcast: dmg
 	@echo "ERROR: appcast publishing is disabled on Ildourol/TurtleSilicon (TS-02 / ADR-005)." >&2; exit 1
-	@echo "Generating Sparkle appcast..."
-	@test -x "$(SPARKLE_GENERATE_APPCAST)" || (echo "Sparkle generate_appcast not found. Run swift build first." >&2; exit 1)
-	@rm -rf "$(APPCAST_DIR)"
-	@mkdir -p "$(APPCAST_DIR)"
-	@cp "$(DMG_PATH)" "$(APPCAST_DIR)/"
-	@if [ -n "$${RELEASE_NOTES_FILE:-}" ] && [ -f "$${RELEASE_NOTES_FILE}" ]; then \
-		cp "$${RELEASE_NOTES_FILE}" "$(APPCAST_DIR)/$(APP_NAME)-$(VERSION).md"; \
-	else \
-		printf '# WoWSilicon %s\n\nSee the GitHub release for changes.\n' "$(VERSION)" > "$(APPCAST_DIR)/$(APP_NAME)-$(VERSION).md"; \
-	fi
-	@if [ -n "$${EXISTING_APPCAST:-}" ] && [ -f "$${EXISTING_APPCAST}" ]; then \
-		cp "$${EXISTING_APPCAST}" "$(APPCAST_PATH)"; \
-	fi
-	@if [ -n "$${SPARKLE_PRIVATE_KEY:-}" ]; then \
-		printf '%s' "$${SPARKLE_PRIVATE_KEY}" | "$(SPARKLE_GENERATE_APPCAST)" \
-			--ed-key-file - \
-			--embed-release-notes \
-			--download-url-prefix "$(DOWNLOAD_URL_PREFIX)" \
-			--link "https://wowsilicon.github.io/" \
-			"$(APPCAST_DIR)"; \
-	else \
-		"$(SPARKLE_GENERATE_APPCAST)" \
-			--account "$(SPARKLE_ACCOUNT)" \
-			--embed-release-notes \
-			--download-url-prefix "$(DOWNLOAD_URL_PREFIX)" \
-			--link "https://wowsilicon.github.io/" \
-			"$(APPCAST_DIR)"; \
-	fi
-	@echo "Appcast generated at $(APPCAST_PATH)"
 
 clean:
 	@echo "Cleaning build artifacts..."

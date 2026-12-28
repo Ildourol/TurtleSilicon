@@ -141,7 +141,7 @@ struct FEXRuntimeProvider: RuntimeProvider {
         return RuntimeHostCompatibility(
             runtimeID: descriptor.id,
             isSupported: supported,
-            isRecommended: supported,
+            isRecommended: false,
             hostArchitectureOK: isARM64Host,
             macOSVersionOK: osOK,
             requiredMacOSVersion: descriptor.minimumMacOSVersion,
@@ -239,7 +239,7 @@ struct RosettaRuntimeProvider: RuntimeProvider {
         return RuntimeHostCompatibility(
             runtimeID: descriptor.id,
             isSupported: supported,
-            isRecommended: false,
+            isRecommended: supported,
             hostArchitectureOK: isARM64Host,
             macOSVersionOK: osOK,
             requiredMacOSVersion: Self.minimumWineMacOSVersion,

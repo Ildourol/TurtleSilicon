@@ -1,4 +1,4 @@
-#!usr/bin/env bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 OLD_VERSION="${1:-2.5.0}"

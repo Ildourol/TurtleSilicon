@@ -55,6 +55,7 @@ final class UniversalRuntimeArchitectureTests: XCTestCase {
 
         let rosetta26_2 = RuntimeProviders.rosetta.checkHostCompatibility(currentMacOS: mac26_2, isARM64Host: true, isAppleRosettaInstalled: false)
         XCTAssertTrue(rosetta26_2.isSupported)
+        XCTAssertTrue(rosetta26_2.isRecommended)
         XCTAssertTrue(rosetta26_2.missingSystemDependencies.contains("Apple Rosetta 2"))
         XCTAssertTrue(rosetta26_2.notes.contains { $0.contains("26.5") })
 
@@ -63,7 +64,7 @@ final class UniversalRuntimeArchitectureTests: XCTestCase {
 
         let fex26_5 = RuntimeProviders.fex.checkHostCompatibility(currentMacOS: mac26_5, isARM64Host: true, isAppleRosettaInstalled: false)
         XCTAssertTrue(fex26_5.isSupported)
-        XCTAssertTrue(fex26_5.isRecommended)
+        XCTAssertFalse(fex26_5.isRecommended)
 
         let fexIntel = RuntimeProviders.fex.checkHostCompatibility(currentMacOS: mac26_5, isARM64Host: false, isAppleRosettaInstalled: false)
         XCTAssertFalse(fexIntel.isSupported)
