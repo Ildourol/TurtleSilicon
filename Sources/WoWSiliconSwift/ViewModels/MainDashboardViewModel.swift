@@ -422,7 +422,8 @@ final class MainDashboardViewModel: ObservableObject {
             }.value
 
             if !isForceQuittingWine, !isAudioOutputBusy, let processCount {
-                wineProcessCount = processCount
+                guard !Task.isCancelled else { return }
+                if wineProcessCount != processCount { wineProcessCount = processCount }
                 TelemetryService.shared.updateGameRunning(processCount > 0)
             }
 

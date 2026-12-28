@@ -94,17 +94,19 @@ enum WineProcessMonitor {
             ? String(bottlePath.dropLast())
             : bottlePath
         let normalizedRuntime = normalizedRuntimeRoot(runtimeRoot)
+        // ps eww prints unquoted paths. Match the entire prefix and require the
+        // next environment key or end of line, including for Application Support.
+        guard !normalizedTarget.isEmpty else { return [] }
+        let assignment = "WINEPREFIX=" + normalizedTarget
+        let pattern = #"(?:^|\s)"# + NSRegularExpression.escapedPattern(for: assignment)
+            + #"/?(?=$|\s+[A-Za-z_][A-Za-z0-9_]*=)"#
+        guard let prefix = try? NSRegularExpression(pattern: pattern) else { return [] }
         return matchingProcessIDs(in: output) { commandAndEnv in
-            guard isWineProcess(commandAndEnv, runtimeRoot: normalizedRuntime) else { return false }
-            let tokens = commandAndEnv.split(whereSeparator: \.isWhitespace)
-            return tokens.contains { token in
-                guard token.hasPrefix("WINEPREFIX=") else { return false }
-                let rawValue = String(token.dropFirst("WINEPREFIX=".count))
-                let trimmed = rawValue.hasSuffix("/") && rawValue.count > 1
-                    ? String(rawValue.dropLast())
-                    : rawValue
-                return trimmed == normalizedTarget
-            }
+            // Avoid lowercasing and splitting unrelated processes and their environments.
+            guard commandAndEnv.contains(assignment),
+                  let match = prefix.firstMatch(in: commandAndEnv, range: NSRange(commandAndEnv.startIndex..., in: commandAndEnv)),
+                  let range = Range(match.range, in: commandAndEnv) else { return false }
+            return isWineProcess(String(commandAndEnv[..<range.lowerBound]), runtimeRoot: normalizedRuntime)
         }
     }
 

@@ -126,4 +126,19 @@ final class WineProcessMonitorTests: XCTestCase {
 
         XCTAssertEqual(result, [701, 703])
     }
+
+    func testManagedBottleWithSpacesAndSimilarSiblings() {
+        let path = "/Users/Test/Library/Application Support/TortoiseSiliconMod/Bottles/fex.1"
+        let output = """
+        81 /bin/wine WoW.exe WINEPREFIX=\(path) WINEDEBUG=-all
+        82 /bin/wine WoW.exe WINEPREFIX=\(path)/
+        83 /bin/wine WoW.exe WINEPREFIX=\(path) backup LANG=en
+        84 /bin/wine WoW.exe OTHER_WINEPREFIX=\(path)
+        85 /bin/wine WoW.exe WINEPREFIX=\(path)/other
+        86 /bin/editor WINEPREFIX=\(path) PATH=/bin/wine
+        """
+        XCTAssertEqual(WineProcessMonitor.processIDs(
+            inEnvironmentProcessList: output, bottlePath: path, runtimeRoot: nil
+        ), [81, 82])
+    }
 }
