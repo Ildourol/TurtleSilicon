@@ -90,8 +90,11 @@ enum PatchService {
         guard let mtld3dConfigurationURL = BundledWineRuntime.mtld3dConfigurationURL() else {
             throw PatchServiceError.resourceMissing("mtld3d.conf")
         }
-        try copyItem(from: mtld3dConfigurationURL, to: gameURL.appendingPathComponent("mtld3d.conf"))
-        try ConfigService.applyMtld3dSettings(for: version)
+        let metalConfig = gameURL.appendingPathComponent("mtld3d.conf")
+        if !FileManager.default.fileExists(atPath: metalConfig.path) {
+            try FileManager.default.copyItem(at: mtld3dConfigurationURL, to: metalConfig)
+            try ConfigService.applyMtld3dSettings(for: version)
+        }
         try DXVKConfigService.setCursorSizeMultiplier(
             gamePath: version.gamePath,
             multiplier: version.settings.cursorSizeMultiplier
@@ -238,14 +241,14 @@ enum PatchService {
             throw PatchServiceError.gamePathMissing
         }
 
-        try copyResource(
-            named: "d3d9",
-            extension: "dll",
-            subdirectory: d3d9ResourceSubdirectory(
-                for: version.settings.graphicsSettings.vulkanDriver
-            ),
-            to: gameURL.appendingPathComponent("d3d9.dll")
-        )
+        let fex = BundledWineRuntime.usesFEX()
+        let driver = version.settings.graphicsSettings.runtimeDriver
+        if fex, let root = BundledWineRuntime.rootURL() {
+            try GraphicsRuntime.validateRuntime(root: root, backend: version.settings.graphicsSettings.backend)
+        }
+        let source = try GraphicsRuntime.source(driver, fex: fex)
+        try GraphicsRuntime.install(source: source, destination: gameURL.appendingPathComponent("d3d9.dll"),
+                                    expected: GraphicsRuntime.expectedHash(driver, fex: fex))
     }
 
     static func removeGamePatch(for version: GameVersion) throws {

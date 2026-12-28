@@ -3,6 +3,7 @@ import Foundation
 /// A known way for an integrated Wine launch to fail, with an actionable user message.
 enum WineLaunchFailure: Equatable, Sendable {
     case executableNotFound
+    case vulkanSurfaceMissing
     case vulkanUnavailable
     case clientCrashed
     case runtimeFault
@@ -15,8 +16,10 @@ enum WineLaunchFailure: Equatable, Sendable {
         switch self {
         case .executableNotFound:
             return "Wine could not find the game executable. Check the game path and executable name for this profile." + logLine
+        case .vulkanSurfaceMissing:
+            return "DXVK could not start because Vulkan did not expose VK_KHR_surface. Close the game and use Repair Graphics. FEX needs KosmicKrisp. If the error persists, confirm MTLD3D in Graphics." + logLine
         case .vulkanUnavailable:
-            return "The game could not create a Vulkan instance, so the graphics driver is unavailable. Check your Graphics settings (MoltenVK is the safe choice) and ensure the Wine runtime is complete." + logLine
+            return "The game could not create a Vulkan instance, so the graphics driver is unavailable. Check your Graphics settings and ensure the Wine runtime is complete." + logLine
         case .clientCrashed:
             return "The game client reported a fatal exception. Check the game?s Errors folder for a crash report." + logLine
         case .runtimeFault:
@@ -57,6 +60,10 @@ enum WineOutputClassifier {
             return .clientCrashed
         }
 
+        if (exitCode != 0 || terminationReason == .uncaughtSignal),
+           outputTail.localizedCaseInsensitiveContains("VK_KHR_surface not supported") {
+            return .vulkanSurfaceMissing
+        }
         if terminationReason == .uncaughtSignal {
             return .terminatedBySignal(exitCode)
         }

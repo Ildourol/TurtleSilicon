@@ -69,7 +69,12 @@ enum BundledWineRuntime {
 
     static func vulkanDriverShellAssignment(for driver: VulkanDriver) -> String? {
         guard let manifestURL = vulkanDriverManifestURL(for: driver) else { return nil }
-        return shellEnvironmentAssignment(key: "VK_DRIVER_FILES", value: manifestURL.path)
+        return driverAssignments(manifestURL, fex: usesFEX())
+    }
+
+    static func driverAssignments(_ manifest: URL, fex: Bool) -> String {
+        let keys = fex ? ["VK_ICD_FILENAMES", "VK_DRIVER_FILES"] : ["VK_DRIVER_FILES"]
+        return keys.map { shellEnvironmentAssignment(key: $0, value: manifest.path) }.joined(separator: " ")
     }
 
     static func makeEnvironment(
@@ -81,6 +86,7 @@ enum BundledWineRuntime {
         var result = environment
         result.merge(parseEnvironmentVariables(customVariables)) { _, custom in custom }
         result = BundledX87Runtime.removingWineEnvironmentKeys(from: result)
+        for key in graphicsEnvironmentKeys { result.removeValue(forKey: key) }
         result["WINEPREFIX"] = winePrefixURL.path
         guard let rootURL = rootURL(
             resourceURL: resourceURL,
@@ -129,6 +135,11 @@ enum BundledWineRuntime {
 
     /// Environment keys managed exclusively by the launcher so user overrides cannot redirect
     /// bottle isolation, audio control files, or dynamic library loading.
+    static let graphicsEnvironmentKeys: Set<String> = [
+        "VK_ICD_FILENAMES", "VK_DRIVER_FILES", "VK_ADD_DRIVER_FILES",
+        "VK_LOADER_DRIVERS_SELECT", "VK_LOADER_DRIVERS_DISABLE"
+    ]
+
     static let protectedEnvironmentKeys: Set<String> = [
         "WINEPREFIX",
         "DYLD_LIBRARY_PATH",
@@ -140,7 +151,7 @@ enum BundledWineRuntime {
         var variables = BundledX87Runtime.removingWineEnvironmentKeys(
             from: parseEnvironmentVariables(rawValue)
         )
-        for key in protectedEnvironmentKeys {
+        for key in protectedEnvironmentKeys.union(graphicsEnvironmentKeys) {
             variables.removeValue(forKey: key)
         }
         return variables.sorted { $0.key < $1.key }

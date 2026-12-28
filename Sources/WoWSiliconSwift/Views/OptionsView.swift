@@ -130,6 +130,7 @@ struct OptionsView: View {
     private var graphicsSection: some View {
         GraphicsSectionView(
             settings: viewModel.graphicsSettingsBinding(),
+            repairGraphics: { viewModel.repairGraphics() },
             showsWoWSettings: viewModel.currentVersion?.supportsCustomGraphicsSettings ?? true
         )
     }

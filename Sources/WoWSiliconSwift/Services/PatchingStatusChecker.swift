@@ -64,15 +64,15 @@ enum PatchingStatusChecker {
                 named: "d3d9",
                 extension: "dll",
                 subdirectory: PatchService.d3d9ResourceSubdirectory(
-                    for: version.settings.graphicsSettings.vulkanDriver
+                    for: version.settings.graphicsSettings.runtimeDriver
                 )
             ) != nil,
                fileChecksum(at: d3d9URL) != bundledD3D9Checksum(
-                   for: version.settings.graphicsSettings.vulkanDriver
+                   for: version.settings.graphicsSettings.runtimeDriver
                ) {
                 return PatchStatusDescriptor(
                     applied: false,
-                    text: "d3d9.dll outdated",
+                    text: "d3d9.dll outdated - use Repair Graphics",
                     level: .warning,
                     actionable: true
                 )
@@ -134,7 +134,7 @@ enum PatchingStatusChecker {
             if let outdated = outdatedResource(in: gamePath, for: version) {
                 return PatchStatusDescriptor(
                     applied: false,
-                    text: "\(outdated) outdated",
+                    text: outdated == "d3d9.dll" ? "Use Repair Graphics for d3d9.dll" : "\(outdated) outdated",
                     level: .warning,
                     actionable: true
                 )
@@ -195,7 +195,7 @@ enum PatchingStatusChecker {
                 continue
             }
             let sourceChecksum = expectation.relativePath == "d3d9.dll"
-                ? bundledD3D9Checksum(for: version.settings.graphicsSettings.vulkanDriver)
+                ? bundledD3D9Checksum(for: version.settings.graphicsSettings.runtimeDriver)
                 : fileChecksum(at: sourceURL)
             guard let sourceChecksum else { continue }
 
@@ -220,7 +220,7 @@ enum PatchingStatusChecker {
                 resourceName: "d3d9",
                 resourceExtension: "dll",
                 resourceSubdirectory: PatchService.d3d9ResourceSubdirectory(
-                    for: version.settings.graphicsSettings.vulkanDriver
+                    for: version.settings.graphicsSettings.runtimeDriver
                 ),
                 displayName: "d3d9.dll"
             ),

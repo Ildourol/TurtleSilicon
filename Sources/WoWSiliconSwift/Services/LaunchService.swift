@@ -210,8 +210,9 @@ final class LaunchService: @unchecked Sendable {
             throw LaunchServiceError.wineMissing(expectedPath)
         }
 
+        try GraphicsRuntime.check(version)
         if version.settings.graphicsSettings.backend == .d9vk {
-            let driver = version.settings.graphicsSettings.vulkanDriver
+            let driver = version.settings.graphicsSettings.runtimeDriver
             guard driver.isSupportedOnCurrentMacOS else {
                 throw LaunchServiceError.vulkanDriverUnsupported(driver.displayName)
             }
@@ -306,6 +307,13 @@ final class LaunchService: @unchecked Sendable {
             "/usr/bin/printf '%s\\n' \(shellQuote(spatialMode)) > \(shellQuote(spatialControlURL.path))",
             "/usr/bin/printf '%s\\n' \(shellQuote(normalizeMode)) > \(shellQuote(normalizeControlURL.path))"
         ]
+        if version.settings.graphicsSettings.backend == .d9vk {
+            let dll = shellQuote(configuration.gameURL.appendingPathComponent("d3d9.dll").path)
+            let expected = GraphicsRuntime.expectedHash(version.settings.graphicsSettings.runtimeDriver, fex: BundledWineRuntime.usesFEX())
+            setupCommands.insert("""
+            [ ! -L \(dll) ] && [ -f \(dll) ] && [ "$(/usr/bin/shasum -a 256 < \(dll) | /usr/bin/cut -d ' ' -f 1)" = '\(expected)' ] || { echo 'Graphics DLL changed. Repair Graphics and export this shortcut again.' >&2; exit 1; }
+            """, at: 0)
+        }
         setupCommands.append(contentsOf: try AudioOutputService.shortcutSelectionCommands(
             outputID: version.settings.audioOutputDeviceID,
             inputID: version.settings.audioInputDeviceID,
@@ -515,7 +523,7 @@ final class LaunchService: @unchecked Sendable {
         let vulkanDriver = vulkanDriverShellAssignment(for: settings.graphicsSettings)
         let spatialAudioControl = shellQuote(SpatialAudioService.controlURL().path)
         let normalizeAudioControl = shellQuote(SpatialAudioService.normalizeAudioControlURL().path)
-        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver) WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue) MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS=1 DXVK_ASYNC=1"
+        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver) WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue)" + (BundledWineRuntime.usesFEX() ? "" : " MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS=1 DXVK_ASYNC=1")
         let custom = BundledWineRuntime.shellEnvironmentAssignments(settings.environmentVariables)
         let envPart = custom.isEmpty ? baseEnv : "\(custom) \(baseEnv)"
 
@@ -663,8 +671,18 @@ final class LaunchService: @unchecked Sendable {
 
     @MainActor
     func launchThirdPartyLauncher(version: GameVersion, completion: @escaping @Sendable (Result<Void, LaunchServiceError>) -> Void) {
+        // The installer/launcher can run before a game folder has been patched.
+        do {
+            if BundledWineRuntime.usesFEX(), let root = BundledWineRuntime.rootURL() {
+                try GraphicsRuntime.validateRuntime(root: root, backend: version.settings.graphicsSettings.backend)
+            }
+        }
+        catch {
+            completion(.failure(.processLaunchFailed(error.localizedDescription)))
+            return
+        }
         if version.settings.graphicsSettings.backend == .d9vk {
-            let driver = version.settings.graphicsSettings.vulkanDriver
+            let driver = version.settings.graphicsSettings.runtimeDriver
             guard driver.isSupportedOnCurrentMacOS else {
                 completion(.failure(.vulkanDriverUnsupported(driver.displayName)))
                 return
@@ -726,7 +744,7 @@ final class LaunchService: @unchecked Sendable {
         let vulkanDriver = vulkanDriverShellAssignment(for: version.settings.graphicsSettings)
         let spatialAudioControl = shellQuote(spatialAudioControlURL.path)
         let normalizeAudioControl = shellQuote(normalizeAudioControlURL.path)
-        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver) WINE_D3D_CONFIG=renderer=vulkan WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue) MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS=1 DXVK_ASYNC=1"
+        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver) WINE_D3D_CONFIG=renderer=vulkan WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue)" + (BundledWineRuntime.usesFEX() ? "" : " MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS=1 DXVK_ASYNC=1")
         let custom = BundledWineRuntime.shellEnvironmentAssignments(version.settings.environmentVariables)
         let envPart = custom.isEmpty ? baseEnv : "\(custom) \(baseEnv)"
 
@@ -764,7 +782,7 @@ final class LaunchService: @unchecked Sendable {
     private func vulkanDriverShellAssignment(for settings: GraphicsSettings) -> String {
         guard settings.backend == .d9vk,
               let assignment = BundledWineRuntime.vulkanDriverShellAssignment(
-                for: settings.vulkanDriver
+                for: settings.runtimeDriver
               ) else {
             return ""
         }

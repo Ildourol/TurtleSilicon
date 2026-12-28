@@ -2,6 +2,9 @@ import SwiftUI
 
 struct GraphicsSectionView: View {
     @Binding var settings: GraphicsSettings
+    var repairGraphics: () -> Void
+    @State private var confirmMetal = false
+    @State private var confirmRepair = false
     var showsWoWSettings: Bool = true
 
     var body: some View {
@@ -9,10 +12,21 @@ struct GraphicsSectionView: View {
 
             GroupBox("Graphics Backend") {
                 VStack(alignment: .leading, spacing: 10) {
-                    Picker("Graphics Backend", selection: $settings.backend) {
+                    Picker("Graphics Backend", selection: Binding(
+                        get: { settings.backend },
+                        set: { value in
+                            if value == .mtld3d && settings.backend != value { confirmMetal = true }
+                            else { settings.backend = value }
+                        }
+                    )) {
                         ForEach(GraphicsBackend.allCases, id: \.self) { backend in
                             Text(backend.displayName).tag(backend)
                         }
+                    }
+                    .confirmationDialog("Use experimental MTLD3D on the next launch?", isPresented: $confirmMetal, titleVisibility: .visible) {
+                        Button("Use MTLD3D") { settings.backend = .mtld3d }
+                    } message: {
+                        Text("Uses Wine built-in Direct3D 9 instead of DXVK. Choose DXVK to switch back.")
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
@@ -22,7 +36,15 @@ struct GraphicsSectionView: View {
                         }
                     }
 
-                    if settings.backend == .d9vk {
+                    Button("Repair Graphics") { confirmRepair = true }
+                        .confirmationDialog("Close the game before repairing graphics", isPresented: $confirmRepair, titleVisibility: .visible) {
+                            Button("Back up and install matching d3d9.dll") { repairGraphics() }
+                        } message: {
+                            Text("A different client DLL is saved beside it as d3d9.dll.backup-UUID. Other files stay unchanged.")
+                        }
+                    if settings.backend == .d9vk && BundledWineRuntime.usesFEX() {
+                        Text("FEX Vulkan driver: KosmicKrisp")
+                    } else if settings.backend == .d9vk {
                         Picker("Vulkan Driver", selection: $settings.vulkanDriver) {
                             ForEach(VulkanDriver.allCases, id: \.self) { driver in
                                 Text(vulkanDriverLabel(driver))
@@ -92,20 +114,20 @@ struct GraphicsSectionView: View {
     }
 
     private var backendHelpText: String {
-        if settings.backend == .d9vk && !settings.vulkanDriver.isSupportedOnCurrentMacOS {
+        if settings.backend == .d9vk && !settings.runtimeDriver.isSupportedOnCurrentMacOS {
             return "KosmicKrisp requires macOS 26 or later. Select MoltenVK to use this profile on the current Mac."
         }
         if !showsWoWSettings {
             return settings.backend == .mtld3d
                 ? "Uses the bundled Metal-based Direct3D 9 renderer."
-                : (settings.vulkanDriver == .kosmicKrisp
+                : (settings.runtimeDriver == .kosmicKrisp
                     ? "Uses the bundled DXVK 3.1 Direct3D 9 renderer."
                     : "Uses the bundled macOS D9VK Direct3D 9 renderer.")
         }
         if settings.backend == .mtld3d {
             return "Experimental Metal backend. Some WoW clients or configurations may have rendering issues or crashes."
         }
-        if settings.vulkanDriver == .kosmicKrisp {
+        if settings.runtimeDriver == .kosmicKrisp {
             return "DXVK 3.1 through the experimental Metal 4 Vulkan driver. Requires macOS 26 or newer."
         }
         return "Default Vulkan-based backend with broad compatibility. MTLD3D is required for HDR mode."
@@ -113,7 +135,7 @@ struct GraphicsSectionView: View {
 
     private var backendHelpIsWarning: Bool {
         settings.backend == .mtld3d
-            || (settings.backend == .d9vk && !settings.vulkanDriver.isSupportedOnCurrentMacOS)
+            || (settings.backend == .d9vk && !settings.runtimeDriver.isSupportedOnCurrentMacOS)
     }
 
     private func vulkanDriverLabel(_ driver: VulkanDriver) -> String {

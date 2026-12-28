@@ -1101,6 +1101,25 @@ final class MainDashboardViewModel: ObservableObject {
         )
     }
 
+    func repairGraphics() {
+        guard let version = versionManager.currentVersion, !version.profileKind.isUnknown,
+              version.gameDirectoryURL != nil, !version.gamePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !isWineProcessPollingActive, wineProcessCount == 0 else {
+            patchFeedback = PatchFeedback(title: "Repair Graphics", message: "Select a game folder and close all Wine sessions first.", isError: true)
+            return
+        }
+        isGameOperationInProgress = true
+        Task {
+            defer { isGameOperationInProgress = false; refreshSnapshot() }
+            do {
+                try await Task.detached { try PatchService.installD3D9DLL(for: version) }.value
+                patchFeedback = PatchFeedback(title: "Graphics Repaired", message: "Verified d3d9.dll for " + version.settings.graphicsSettings.runtimeDriver.displayName, isError: false)
+            } catch {
+                patchFeedback = PatchFeedback(title: "Repair Graphics", message: error.localizedDescription, isError: true)
+            }
+        }
+    }
+
     func graphicsSettingsBinding() -> Binding<GraphicsSettings> {
         Binding(
             get: {
