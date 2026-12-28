@@ -7,10 +7,19 @@ struct RuntimeSection: View {
     @State private var confirmation: ConfirmationAction?
     @State private var appleRosetta: Bool?
     @State private var storageSummary: RuntimeStorageSummary?
+    @State private var showStorageDetails = false
+    @State private var isLoadingStorageSummary = false
+    @State private var cardSnapshots: [String: RuntimeCardSnapshot] = [:]
     @State private var registry: RuntimeRegistry = .makeDefault()
     @State private var statusMessage = ""
     @State private var activeProgress: UniversalRuntimeManager.InstallProgress?
     @State private var runningTask: Task<Void, Never>?
+
+    private struct RuntimeCardSnapshot: Equatable, Sendable {
+        let isInstalled: Bool
+        let hasRollback: Bool
+        let compatibility: RuntimeHostCompatibility
+    }
 
     private enum ConfirmationAction: Identifiable {
         case download(StandardRuntime.RuntimeDescriptor)
@@ -125,12 +134,15 @@ struct RuntimeSection: View {
                         .textSelection(.enabled)
                 }
 
-                DisclosureGroup("Storage, import & diagnostics") {
+                DisclosureGroup("Storage, import & diagnostics", isExpanded: $showStorageDetails) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Active bottle: \(model.wineBottlePath)")
                             .textSelection(.enabled)
                         if let storageSummary {
                             Text("Managed storage: \(formatBytes(storageSummary.totalBytes)) (Downloads: \(formatBytes(storageSummary.downloadCacheBytes)), Staging: \(formatBytes(storageSummary.stagingBytes)), Backups: \(formatBytes(storageSummary.backupBytes)))")
+                        } else if isLoadingStorageSummary {
+                            Text("Calculating managed storage…")
+                                .foregroundStyle(.secondary)
                         }
                         HStack {
                             Button("Import Existing App...") { pickExistingAppForImport() }
@@ -155,6 +167,11 @@ struct RuntimeSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .task { await refresh() }
+        .onChange(of: showStorageDetails) { _, isExpanded in
+            if isExpanded && storageSummary == nil && !isLoadingStorageSummary {
+                Task { await refreshStorageSummary() }
+            }
+        }
         .confirmationDialog(
             confirmation?.title ?? "Runtime",
             isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
@@ -189,11 +206,10 @@ struct RuntimeSection: View {
         sizeNote: String,
         extraNote: String
     ) -> some View {
-        let isInstalled = descriptor.engine == .fex
-            ? (StandardRuntime.isInstalled(descriptor: .fex, storageBase: RuntimeSession.home) || RuntimeSession.legacyStandard)
-            : StandardRuntime.isInstalled(descriptor: .rosetta, storageBase: RuntimeSession.home)
-        let hasRollback = StandardRuntime.hasRollback(descriptor: descriptor, storageBase: RuntimeSession.home)
-        let compat = provider.checkHostCompatibility(
+        let snapshot = cardSnapshots[descriptor.id]
+        let isInstalled = snapshot?.isInstalled ?? false
+        let hasRollback = snapshot?.hasRollback ?? false
+        let compat = snapshot?.compatibility ?? provider.checkHostCompatibility(
             currentMacOS: ProcessInfo.processInfo.operatingSystemVersion,
             isARM64Host: RuntimeHostProbe.isARM64Host(),
             isAppleRosettaInstalled: appleRosetta ?? false
@@ -267,19 +283,67 @@ struct RuntimeSection: View {
     }
 
     private func refresh() async {
-        appleRosetta = await RosettaInstaller.appleAvailable()
+        let rosettaAvailable = await RosettaInstaller.appleAvailable()
+        guard !Task.isCancelled else { return }
+        if appleRosetta != rosettaAvailable {
+            appleRosetta = rosettaAvailable
+        }
         let home = RuntimeSession.home
-        let snapshot = await Task.detached { () -> (RuntimeStorageSummary, RuntimeRegistry) in
+        let legacyStandard = RuntimeSession.legacyStandard
+        let includeStorage = showStorageDetails
+        let launcherURL = Bundle.main.bundleURL
+        let snapshot = await Task.detached { () -> (RuntimeStorageSummary?, RuntimeRegistry, [String: RuntimeCardSnapshot]) in
             var loaded = RuntimeRegistry.load(storageBase: home).registry
             loaded.discoverOffline(storageBase: home)
-            return (
-                RuntimeRegistry.storageSummary(storageBase: home, launcherAppURL: Bundle.main.bundleURL),
-                loaded
-            )
+            let osVersion = ProcessInfo.processInfo.operatingSystemVersion
+            let isARM64 = RuntimeHostProbe.isARM64Host()
+            var cards: [String: RuntimeCardSnapshot] = [:]
+            for descriptor in [StandardRuntime.fex, StandardRuntime.rosetta] {
+                let installed = descriptor.engine == .fex
+                    ? (StandardRuntime.isInstalled(descriptor: .fex, storageBase: home) || legacyStandard)
+                    : StandardRuntime.isInstalled(descriptor: .rosetta, storageBase: home)
+                let rollback = StandardRuntime.hasRollback(descriptor: descriptor, storageBase: home)
+                let compat = RuntimeProviders.provider(for: descriptor.engine).checkHostCompatibility(
+                    currentMacOS: osVersion,
+                    isARM64Host: isARM64,
+                    isAppleRosettaInstalled: rosettaAvailable
+                )
+                cards[descriptor.id] = RuntimeCardSnapshot(
+                    isInstalled: installed,
+                    hasRollback: rollback,
+                    compatibility: compat
+                )
+            }
+            let summary = includeStorage
+                ? RuntimeRegistry.storageSummary(storageBase: home, launcherAppURL: launcherURL)
+                : nil
+            return (summary, loaded, cards)
         }.value
         guard !Task.isCancelled else { return }
-        storageSummary = snapshot.0
-        registry = snapshot.1
+        if includeStorage, let summary = snapshot.0, storageSummary != summary {
+            storageSummary = summary
+        }
+        if registry != snapshot.1 {
+            registry = snapshot.1
+        }
+        if cardSnapshots != snapshot.2 {
+            cardSnapshots = snapshot.2
+        }
+    }
+
+    private func refreshStorageSummary() async {
+        guard !isLoadingStorageSummary else { return }
+        isLoadingStorageSummary = true
+        defer { isLoadingStorageSummary = false }
+        let home = RuntimeSession.home
+        let launcherURL = Bundle.main.bundleURL
+        let summary = await Task.detached {
+            RuntimeRegistry.storageSummary(storageBase: home, launcherAppURL: launcherURL)
+        }.value
+        guard !Task.isCancelled else { return }
+        if storageSummary != summary {
+            storageSummary = summary
+        }
     }
 
     private func verify(_ descriptor: StandardRuntime.RuntimeDescriptor) {
