@@ -1,6 +1,6 @@
 # Tortoise WoW
 
-**Tortoise WoW v1.0.0** is an Apple Silicon launcher for Turtle WoW. Built as a fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon), it uses a **universal on-demand runtime architecture**: both FEX and Rosetta integration providers are compiled into one lightweight **Tortoise WoW.app**, while the complete official Wine runtime archives are downloaded independently (or imported locally) outside the app bundle.
+**Tortoise WoW v1.1.0** is an Apple Silicon launcher for Turtle WoW. Built as a fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon), it uses a **universal on-demand runtime architecture**: both FEX and Rosetta integration providers are compiled into one lightweight **Tortoise WoW.app**, while the complete official Wine runtime archives are downloaded independently (or imported locally) outside the app bundle.
 
 [Install or update](#install-or-update) | [Test builds](https://github.com/Ildourol/TurtleSilicon/actions/workflows/ci-macos.yml) | [Releases](https://github.com/Ildourol/TurtleSilicon/releases) | [Engineering handbook](docs/migration/README.md)
 
@@ -32,7 +32,9 @@ Installed runtimes live under `~/Library/Application Support/TortoiseSiliconMod/
 
 - **Universal on-demand runtimes:** Download or import official **FEX Preview 3.3.0 (r18)** and **Rosetta v3.2.2 (r17)** runtimes independently, verified by byte size and SHA-256, with separate Wine bottles per engine
 - **Client profiles:** Dedicated support for Turtle WoW `1.12.1` / `1.18.1` (builds `7272` & `7979`) and other 32-bit Direct3D 9 games
-- **Unblocked DLL & mod manager:** Install and toggle any DLL on both FEX and Rosetta with advisory compatibility warnings (no hard policy blocks), order-preserving `dlls.txt` edits, companion trial backup/restore, and root vs `mods/` visibility
+- **Unblocked DLL & mod manager (Root + `mods/`):** Install and toggle any DLL — both inside `mods/` and beside `WoW.exe` (labeled with a `Root` badge, including `actioncamera.dll`, `twow-voice-bridge.dll`, `nampower.dll`, `VanillaHelpers.dll`, etc.) — on both FEX and Rosetta with advisory compatibility warnings, order-preserving `dlls.txt` edits, and companion trial backup/restore
+- **One-click `MTLD3D_CONFIG` controls:** Set `color.space` (`accurate` / `passthrough`) and `present.maxFps` cap directly from Graphics settings (applied only on `.mtld3d`, respecting user overrides)
+- **Actionable runtime-switch diagnostics:** Clear exact-reason messages if switching between FEX and Rosetta is blocked by running Wine processes or background checks
 - **`wow_turbo` status & overlap helper:** Dedicated status card in **DLL load order** with conflict warnings (`UnitXP_SP3.dll`, `libSiliconPatch.dll`, `transmogfix.dll`, `weirdperformance.dll`), one-click **Disable overlapping DLLs** (preserves `VanillaHelpers.dll`), and rollback via `Backups/WowTurbo`
 - **Read-only MPQ & patch inspection:** **Inspect (RO)** tab parses `Data/*.mpq` headers (bounded 64-byte read), client fingerprint, patch status, and `dlls.txt` diagnostics with zero client writes
 - **Performance profiles & upstream parity:** Selectable `upstreamReference`, `enhanced`, `safeMode`, and `experimental` profiles, shader cache isolation, cross-runtime env leak stripping, and automated `optimization-registry.json` validation

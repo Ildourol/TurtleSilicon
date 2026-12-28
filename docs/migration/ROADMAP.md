@@ -212,3 +212,17 @@ flowchart TD
 - **Tested on macOS:** Metal Validation on qualifying M4 hardware; matrix for INTZ and D24S8, 1x copies, 2x/4x sample-zero resolves, both discard hints, stencil and live color/depth preservation, body-mask and water color resolves; rollback restores stock renderer and MSAA 1x.
 - **Verified in game:** M4 validation with genuine `depth:` and `water:` log excerpts; water/fog/volumetric light/shadows/sun rays/SSAO reviewed separately; failures remain isolated from stable platform features.
 - **Released:** only after a separate release-readiness approval with fork-owned signing, appcast, notarization, and completed [SECURITY-LICENSING.md](SECURITY-LICENSING.md)/[RELEASE.md](RELEASE.md) audit; otherwise remain unreleased and deferred.
+
+## Queued for Next Release (`v1.1.0`)
+
+- **One-click `MTLD3D_CONFIG` UI (`color.space` + `present.maxFps`):** Add optional `mtld3dColorSpace` (`accurate` / `passthrough`) and `mtld3dMaxFPS` fields on `GraphicsSettings`, emit `MTLD3D_CONFIG` in `LaunchService` only when `.mtld3d` is active (without overwriting user-set `MTLD3D_CONFIG`), and strip it on `.d9vk` (pattern observed in OctoMac `GameLauncher.swift:314-315`).
+- **Actionable runtime-switch error message:** Replace the generic `"Profile unavailable or busy."` in `MainDashboardViewModel.switchRuntime()` (`MainDashboardViewModel.swift:179-180`) with the exact blocking reason (e.g. `wineProcessCount > 0`, active poll/check/config/audio flag, missing profile, or `versionsPersistenceBlocked`).
+- **Show & toggle root DLLs directly in Mod Manager:** Extend `ModService.scanMods` / `ModManagerView` to list and toggle root DLLs beside `WoW.exe` (such as `actioncamera.dll`, `twow-voice-bridge.dll`, `nampower.dll`, `VanillaHelpers.dll`, `UnitXP_SP3.dll`, `ClassicAPI.dll`, `lexara112.dll`) alongside `mods/`, clearly labeling Root vs `mods/`.
+- **Evaluate `mtld3d v0.15.5` & `x87sidecar v1.9.1` (upstream `athei/mtld3d`, `athei/x87sidecar`):**
+  - `mtld3d v0.15.5` (`2026-11-17`): caps scaled Retina drawables to panel pixels (#1236, avoids wasted GPU work on MacBook Air) and zero-fills unwritten `MANAGED`/`SYSTEMMEM`/`SCRATCH` texture regions (#1238/#1237, fixes thin-line font atlas artifacts like `lexara112`).
+  - `x87sidecar v1.9.1` (`2026-11-03`): fixes attach hang on macOS 15.8.1+ (#47), maps Rosetta opcode IDs by name (#37), and targets macOS 14.0 (CI-tested on 15, 26, 27).
+  - Verify as an opt-in upgrade on M4 after `v1.0.0` baseline testing (do not change pinned official `r17`/`r18` archives silently).
+- **Investigate `actioncamera.dll` & `twow-voice-bridge.dll` under Rosetta r17 (and FEX r18):**
+  - `Project Voice/docs/architecture/MAC_CLIENT_COMPATIBILITY.md` confirms `TwowVoice` Lua 5.0 addon is expected to work on macOS, while `twow-voice-bridge.dll` (live mic/audio capture, UDP 9442 relay, worker spawn) is unverified under Wine/FEX/Rosetta. Note: headless TTS/STT workers run server-side on Oracle Cloud ARM64; the Mac only needs audio I/O / bridge support.
+  - `Project tortoisecamera` marks the Wine/Proton track as separate/untested (`docs/compatibility/CLIENTS.md`).
+  - Capture actual load/crash logs on Rosetta r17 once root DLLs are surfaced in Mod Manager.

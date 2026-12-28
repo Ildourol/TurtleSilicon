@@ -146,6 +146,9 @@ struct ModManagerView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(mod.name).font(.headline)
+                            if mod.description.hasPrefix("Client root.") {
+                                Text("Root").font(.caption2).padding(4).background(Color.blue.opacity(0.2)).cornerRadius(4)
+                            }
                             if mod.required { Text("Required").font(.caption2).padding(4).background(Color.orange.opacity(0.2)).cornerRadius(4) }
                             if mod.enabled && !mod.required {
                                 Text("Enabled").font(.caption2).padding(4).background(Color.green.opacity(0.2)).cornerRadius(4)

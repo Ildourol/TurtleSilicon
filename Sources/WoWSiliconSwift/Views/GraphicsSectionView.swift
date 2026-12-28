@@ -58,6 +58,25 @@ struct GraphicsSectionView: View {
                         Toggle("HDR Mode", isOn: $settings.hdrEnabled)
                             .toggleStyle(.switch)
                             .disabled(settings.backend != .mtld3d)
+                        Picker("MTLd3D Color Space", selection: Binding(
+                            get: { settings.mtld3dColorSpace ?? "" },
+                            set: { settings.mtld3dColorSpace = $0.isEmpty ? nil : $0 }
+                        )) {
+                            Text("Default (mtld3d.conf)").tag("")
+                            Text("Accurate (sRGB)").tag("accurate")
+                            Text("Vivid (passthrough)").tag("passthrough")
+                        }
+                        .disabled(settings.backend != .mtld3d)
+                        Stepper(
+                            "MTLd3D FPS Cap: \((settings.mtld3dMaxFPS ?? 0) > 0 ? "\(settings.mtld3dMaxFPS!)" : "Uncapped")",
+                            value: Binding(
+                                get: { settings.mtld3dMaxFPS ?? 0 },
+                                set: { settings.mtld3dMaxFPS = $0 > 0 ? $0 : nil }
+                            ),
+                            in: 0...360,
+                            step: 10
+                        )
+                        .disabled(settings.backend != .mtld3d)
                     }
 
                     Text(backendHelpText)

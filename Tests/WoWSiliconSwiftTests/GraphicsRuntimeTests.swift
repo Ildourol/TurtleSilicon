@@ -2,6 +2,28 @@ import XCTest
 @testable import WoWSiliconSwift
 
 final class GraphicsRuntimeTests: XCTestCase {
+    func testMTLD3DConfigEnvironmentValueRespectsBackendAndCustomOverride() {
+        var gs = GraphicsSettings(backend: .mtld3d, mtld3dColorSpace: "accurate", mtld3dMaxFPS: 120)
+        XCTAssertEqual(gs.mtld3dConfigEnvironmentValue(customEnvironment: ""), "color.space=accurate;present.maxFps=120")
+        XCTAssertNil(gs.mtld3dConfigEnvironmentValue(customEnvironment: "MTLD3D_CONFIG=color.space=passthrough"))
+
+        gs.backend = .d9vk
+        XCTAssertNil(gs.mtld3dConfigEnvironmentValue(customEnvironment: ""))
+
+        var empty = GraphicsSettings(backend: .mtld3d)
+        XCTAssertNil(empty.mtld3dConfigEnvironmentValue(customEnvironment: ""))
+        empty.mtld3dColorSpace = "passthrough"
+        XCTAssertEqual(empty.mtld3dConfigEnvironmentValue(customEnvironment: ""), "color.space=passthrough")
+    }
+
+    func testGraphicsSettingsDecodesLegacyJSONWithoutMTLD3DFields() throws {
+        let json = Data(#"{"backend":"mtld3d","hdrEnabled":false,"windowMode":"windowed","resolution":"1920x1080","refreshRate":60,"vsync":false}"#.utf8)
+        let decoded = try JSONDecoder().decode(GraphicsSettings.self, from: json)
+        XCTAssertEqual(decoded.backend, .mtld3d)
+        XCTAssertNil(decoded.mtld3dColorSpace)
+        XCTAssertNil(decoded.mtld3dMaxFPS)
+    }
+
     func testSwitchPreservesRosettaPreferenceButFEXUsesPreview() {
         for saved in VulkanDriver.allCases {
             XCTAssertEqual(GraphicsRuntime.driver(saved, fex: true), .kosmicKrisp)

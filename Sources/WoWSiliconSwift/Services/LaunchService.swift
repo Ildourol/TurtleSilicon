@@ -606,7 +606,14 @@ final class LaunchService: @unchecked Sendable {
                 + " " + BundledWineRuntime.shellEnvironmentAssignment(key: "MESA_SHADER_CACHE_DIR", value: cachePath)
         }()
         let providerPart = providerEnvAssignments.isEmpty ? "" : " \(providerEnvAssignments)"
-        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver)\(cacheEnvPart) WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue)\(providerPart)"
+        let mtld3dConfigPart: String = {
+            let customForCheck = allowCustomEnvironment ? settings.environmentVariables : ""
+            guard let configValue = settings.graphicsSettings.mtld3dConfigEnvironmentValue(customEnvironment: customForCheck) else {
+                return ""
+            }
+            return " " + BundledWineRuntime.shellEnvironmentAssignment(key: "MTLD3D_CONFIG", value: configValue)
+        }()
+        let baseEnv = "\(winePrefix) DYLD_LIBRARY_PATH=\(dyldLibraryPath)\(vulkanDriver)\(cacheEnvPart)\(mtld3dConfigPart) WINE_LARGE_ADDRESS_AWARE=1 WINEDLLOVERRIDES=\(shellQuote(dllOverride))\(outputDeviceOverride)\(inputDeviceOverride) WOWSILICON_SPATIAL_AUDIO_MODE=\(spatialAudioMode) WOWSILICON_NORMALIZE_AUDIO=\(normalizeAudio) WOWSILICON_SPATIAL_AUDIO_CONTROL=\(spatialAudioControl) WOWSILICON_NORMALIZE_AUDIO_CONTROL=\(normalizeAudioControl) MTL_HUD_ENABLED=\(mtlValue)\(providerPart)"
         let custom = allowCustomEnvironment ? BundledWineRuntime.shellEnvironmentAssignments(settings.environmentVariables) : ""
         let envPart = custom.isEmpty ? baseEnv : "\(custom) \(baseEnv)"
 

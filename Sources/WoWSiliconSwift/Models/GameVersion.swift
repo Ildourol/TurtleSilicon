@@ -173,6 +173,9 @@ struct GraphicsSettings: Codable, Equatable, Sendable {
         shadowQuality: .off
     )
 
+    var mtld3dColorSpace: String?
+    var mtld3dMaxFPS: Int?
+
     static let commonResolutions = [
         "1280x720", "1280x800", "1440x900", "1600x900", "1680x1050",
         "1920x1080", "1920x1200", "2560x1440", "2560x1600", "3840x2160"
@@ -184,6 +187,7 @@ struct GraphicsSettings: Codable, Equatable, Sendable {
         case backend, vulkanDriver, hdrEnabled, windowMode, resolution, refreshRate, vsync, multisampling
         case textureFiltering, specular, projectedTextures
         case viewDistance, groundEffectDensity, weatherDensity, particleDensity, shadowQuality
+        case mtld3dColorSpace, mtld3dMaxFPS
     }
 
     init(
@@ -202,7 +206,9 @@ struct GraphicsSettings: Codable, Equatable, Sendable {
         groundEffectDensity: Int = 3,
         weatherDensity: Int = 3,
         particleDensity: Double = 1.0,
-        shadowQuality: ShadowQuality = .off
+        shadowQuality: ShadowQuality = .off,
+        mtld3dColorSpace: String? = nil,
+        mtld3dMaxFPS: Int? = nil
     ) {
         self.backend = backend
         self.vulkanDriver = vulkanDriver
@@ -220,6 +226,8 @@ struct GraphicsSettings: Codable, Equatable, Sendable {
         self.weatherDensity = weatherDensity
         self.particleDensity = particleDensity
         self.shadowQuality = shadowQuality
+        self.mtld3dColorSpace = mtld3dColorSpace
+        self.mtld3dMaxFPS = mtld3dMaxFPS
     }
 
     init(from decoder: Decoder) throws {
@@ -252,6 +260,34 @@ struct GraphicsSettings: Codable, Equatable, Sendable {
         weatherDensity = try c.decodeIfPresent(Int.self, forKey: .weatherDensity) ?? 3
         particleDensity = try c.decodeIfPresent(Double.self, forKey: .particleDensity) ?? 1.0
         shadowQuality = try c.decodeIfPresent(ShadowQuality.self, forKey: .shadowQuality) ?? .off
+        mtld3dColorSpace = try c.decodeIfPresent(String.self, forKey: .mtld3dColorSpace)
+        mtld3dMaxFPS = try c.decodeIfPresent(Int.self, forKey: .mtld3dMaxFPS)
+    }
+
+    /// Computes an optional `MTLD3D_CONFIG` override string for `.mtld3d` launches.
+    /// Returns `nil` when running another backend, when no overrides are configured,
+    /// or when the user already supplied `MTLD3D_CONFIG=` in custom environment variables.
+    func mtld3dConfigEnvironmentValue(customEnvironment: String) -> String? {
+        guard backend == .mtld3d else { return nil }
+        let userSetMTLD3DConfig = customEnvironment
+            .split(whereSeparator: \.isNewline)
+            .contains { line in
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { return false }
+                let key = trimmed.split(separator: "=", maxSplits: 1).first?
+                    .trimmingCharacters(in: .whitespaces) ?? ""
+                return key.caseInsensitiveCompare("MTLD3D_CONFIG") == .orderedSame
+            }
+        guard !userSetMTLD3DConfig else { return nil }
+        var parts: [String] = []
+        if let space = mtld3dColorSpace?.trimmingCharacters(in: .whitespacesAndNewlines),
+           space == "accurate" || space == "passthrough" {
+            parts.append("color.space=\(space)")
+        }
+        if let fps = mtld3dMaxFPS, fps > 0 {
+            parts.append("present.maxFps=\(fps)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: ";")
     }
 }
 

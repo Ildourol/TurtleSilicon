@@ -148,7 +148,56 @@ enum ModService {
                 size: Int64(info.fileSize ?? 0), lastModified: info.contentModificationDate ?? .distantPast,
                 description: paired ? "Client root. Camera settings are managed by the DLL." : "Client root. TortoiseCamera.ini is missing."))
         }
+
+        // Also surface root-level companion/mod DLLs beside WoW.exe (e.g. actioncamera.dll,
+        // twow-voice-bridge.dll, nampower.dll, VanillaHelpers.dll, UnitXP_SP3.dll, ClassicAPI.dll, lexara112.dll).
+        if let rootEntries = try? FileManager.default.contentsOfDirectory(
+            at: gameURL,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey],
+            options: .skipsHiddenFiles
+        ) {
+            for entry in rootEntries {
+                guard entry.pathExtension.lowercased() == "dll" else { continue }
+                let lowerName = entry.lastPathComponent.lowercased()
+                guard lowerName != "tortoisecamera.dll", !isIgnoredRootDLL(lowerName) else { continue }
+                guard let info = try? entry.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey]),
+                      info.isRegularFile == true, info.isSymbolicLink == false else { continue }
+                let name = entry.lastPathComponent
+                let required = requiredMods.contains(lowerName)
+                let enabled = enabledMods.contains(normalizedDllEntry(name))
+                let desc = "Client root. " + descriptionForMod(name)
+                mods.append(ModInfo(
+                    id: entry.path,
+                    name: name,
+                    path: entry.path,
+                    enabled: enabled || required,
+                    required: required,
+                    size: Int64(info.fileSize ?? 0),
+                    lastModified: info.contentModificationDate ?? Date.distantPast,
+                    description: desc
+                ))
+            }
+        }
         return mods.sorted { $0.name.lowercased() < $1.name.lowercased() }
+    }
+
+    static func isRootDLL(_ mod: ModInfo, in gameURL: URL) -> Bool {
+        URL(fileURLWithPath: mod.path).deletingLastPathComponent().standardizedFileURL.path
+            == gameURL.standardizedFileURL.path
+    }
+
+    private static let ignoredRootDLLNames: Set<String> = [
+        "fmod.dll", "divxdecoder.dll", "divxtac.dll", "unicows.dll", "d3d9.dll",
+        "vfpatcher.dll", "libdllldr.dll", "mtld3d.dll", "dbghelp.dll", "wow_dbghelp.dll",
+        "winerosetta.dll", "nvapi.dll"
+    ]
+
+    static func isIgnoredRootDLL(_ lowercasedName: String) -> Bool {
+        if ignoredRootDLLNames.contains(lowercasedName) { return true }
+        return lowercasedName.hasPrefix("d3dx9")
+            || lowercasedName.hasPrefix("msvcr")
+            || lowercasedName.hasPrefix("msvcp")
+            || lowercasedName.hasPrefix("vcruntime")
     }
 
     static func installMod(from sourceURL: URL, version: GameVersion, supportsDLL: Bool) throws -> ModInfo {
@@ -220,14 +269,20 @@ enum ModService {
         } else {
             let requiredMods = getRequiredMods(for: version)
             var enabledMods = enabledModSet(gamePath: version.gamePath, requiredMods: requiredMods)
+            let dllEntry: String
+            if let root = version.gameDirectoryURL, isRootDLL(mod, in: root) {
+                dllEntry = mod.name
+            } else {
+                dllEntry = "mods/" + mod.name
+            }
             if enabled {
                 if mod.isCamera { throw ModServiceError.writeFailed("Use the camera DLL and INI beside WoW.exe.") }
-                enabledMods.insert(normalizedDllEntry("mods/" + mod.name))
+                enabledMods.insert(normalizedDllEntry(dllEntry))
             } else {
-                enabledMods.remove(normalizedDllEntry("mods/" + mod.name))
+                enabledMods.remove(normalizedDllEntry(dllEntry))
             }
 
-            try writeDllsFile(enabledMods: enabledMods, displayEntries: ["mods/" + mod.name], gamePath: version.gamePath)
+            try writeDllsFile(enabledMods: enabledMods, displayEntries: [dllEntry], gamePath: version.gamePath)
         }
         return ModInfo(
             id: mod.id,
@@ -410,13 +465,35 @@ enum ModService {
     private static func descriptionForMod(_ name: String) -> String {
         switch name.lowercased() {
         case "wow_turbo.dll":
-            return "Optional SSE optimization DLL (athei/wow-mods v1.13.3, MIT). Disabled by default; fails closed until client runtime compatibility is verified."
+            return "Optional SSE optimization DLL (athei/wow-mods v1.13.3, MIT). Unblocked for manual testing; overlaps UnitXP_SP3, libSiliconPatch, and transmogfix."
         case "libsiliconpatch.dll":
-            return "Replaces X87 instructions with SSE2 instructions for significant FPS gains."
+            return "Replaces X87 instructions with SSE2 instructions for FPS gains. Note: loading before nampower.dll may block nampower."
         case "winerosetta.dll":
             return "Required Wine shim that enables WoW to run under Rosetta on Apple Silicon."
         case "d3d9.dll":
             return "Direct3D 9 wrapper providing compatibility and performance improvements."
+        case "nampower.dll":
+            return "Spell queueing and combat event extensions."
+        case "superwowhook.dll":
+            return "SuperWoW client hook and addon event extensions."
+        case "unitxp_sp3.dll":
+            return "Distance, line-of-sight, nameplate range, and camera extensions."
+        case "vanillahelpers.dll":
+            return "HD texture allocator and Lua helper extensions. Reported FEX startup issues; unblocked for testing."
+        case "comfyatmos.dll":
+            return "Atmosphere and lighting mod (experimental on Apple Silicon)."
+        case "transmogfix.dll":
+            return "Transmog coalescing and disk-lookup patch (overlaps wow_turbo.dll)."
+        case "twow-voice-bridge.dll":
+            return "Proximity voice bridge DLL (audio/UDP 9442/TCP 9444 unverified under Wine/FEX/Rosetta)."
+        case "actioncamera.dll":
+            return "Action camera DLL (unverified under Wine/Rosetta/FEX; check launch logs if inactive)."
+        case "classicapi.dll":
+            return "Modern WoW API compatibility layer for 1.12 clients."
+        case "lexara112.dll":
+            return "Sharp text renderer DLL (use v1.1.0+ on FEX; earlier versions crash under FEX)."
+        case "tortoisecamera.dll":
+            return "TortoiseCamera DLL. Camera settings are managed by TortoiseCamera.ini."
         default:
             return "No description available."
         }

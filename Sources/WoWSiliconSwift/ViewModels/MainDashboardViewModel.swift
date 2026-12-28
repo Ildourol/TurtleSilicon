@@ -159,9 +159,25 @@ final class MainDashboardViewModel: ObservableObject {
     @Published var managingRuntime = false
 
     var runtimeChangesAllowed: Bool {
-        !isWineProcessPollingActive && !isApplyingVanillaTweaks && !isWineConfigurationLoading
-            && !isWineTerminalLoading && !isAudioOutputBusy && wineProcessCount == 0
-            && !isShortcutExportInProgress && !wineMigration.isMigrationInProgress
+        runtimeChangeBlockReason() == nil
+    }
+
+    func runtimeChangeBlockReason() -> String? {
+        if !RuntimeSession.standard { return "Managed runtime mode is inactive." }
+        if versionsPersistenceBlocked { return "Profile storage is locked due to a corrupt versions.json backup." }
+        if versionManager.currentVersion == nil { return "No game profile is selected." }
+        if wineProcessCount > 0 { return "\(wineProcessCount) Wine process(es) still running. Close the game or click Force Quit Wine." }
+        if isForceQuittingWine { return "Wine force-quit is in progress." }
+        if isGameOperationInProgress { return "A game launch or shutdown operation is in progress." }
+        if isCheckingWineProcesses { return "Wine process check is still running. Wait a moment and retry." }
+        if isLauncherLoading { return "Launcher is still loading." }
+        if isApplyingVanillaTweaks { return "Vanilla Tweaks is running." }
+        if isWineConfigurationLoading { return "Wine configuration is loading." }
+        if isWineTerminalLoading { return "Wine terminal is loading." }
+        if isAudioOutputBusy { return "Audio output helper is busy." }
+        if isShortcutExportInProgress { return "Shortcut export is in progress." }
+        if wineMigration.isMigrationInProgress { return "Bottle migration is in progress." }
+        return nil
     }
 
     private func persistAndQuit(_ next: VersionManager) throws {
@@ -176,8 +192,12 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     func switchRuntime() async throws {
-        guard RuntimeSession.standard, runtimeChangesAllowed, !versionsPersistenceBlocked,
-              let version = versionManager.currentVersion else { throw RuntimeSession.fail("Profile unavailable or busy.") }
+        if let reason = runtimeChangeBlockReason() {
+            throw RuntimeSession.fail(reason)
+        }
+        guard let version = versionManager.currentVersion else {
+            throw RuntimeSession.fail("No game profile is selected.")
+        }
         let saved = versionManager.alternateProfiles?[version.id]
         let rosetta = !RuntimeSession.bootRosetta
         isGameOperationInProgress = true

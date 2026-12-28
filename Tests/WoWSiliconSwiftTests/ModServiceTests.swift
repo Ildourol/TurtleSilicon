@@ -153,6 +153,39 @@ final class ModServiceTests: XCTestCase {
         XCTAssertEqual(updated, "# Header\r\nmods/winerosetta.dll\r\nmods/Zeta.dll # keep note\r\n")
     }
 
+    func testScanAndToggleRootDLLsIgnoresGameSystemDLLs() throws {
+        let root = try makeTemporaryDirectory()
+        for name in ["actioncamera.dll", "twow-voice-bridge.dll", "fmod.dll", "DivxDecoder.dll", "d3d9.dll"] {
+            try Data("fixture".utf8).write(to: root.appendingPathComponent(name))
+        }
+        let version = makeVersion(gameURL: root)
+        let mods = try ModService.scanMods(version: version, supportsDLL: true)
+        let names = Set(mods.map { $0.name.lowercased() })
+        XCTAssertTrue(names.contains("actioncamera.dll"))
+        XCTAssertTrue(names.contains("twow-voice-bridge.dll"))
+        XCTAssertFalse(names.contains("fmod.dll"))
+        XCTAssertFalse(names.contains("divxdecoder.dll"))
+        XCTAssertFalse(names.contains("d3d9.dll"))
+
+        let actionCam = try XCTUnwrap(mods.first { $0.name.lowercased() == "actioncamera.dll" })
+        XCTAssertTrue(actionCam.description.hasPrefix("Client root."))
+        _ = try ModService.setMod(actionCam, enabled: true, version: version)
+
+        let voiceBridge = try XCTUnwrap(mods.first { $0.name.lowercased() == "twow-voice-bridge.dll" })
+        _ = try ModService.setMod(voiceBridge, enabled: true, version: version)
+
+        let dllsText = try String(contentsOf: root.appendingPathComponent("dlls.txt"), encoding: .utf8)
+        XCTAssertTrue(dllsText.contains("actioncamera.dll"))
+        XCTAssertTrue(dllsText.contains("twow-voice-bridge.dll"))
+        XCTAssertFalse(dllsText.contains("mods/actioncamera.dll"))
+        XCTAssertFalse(dllsText.contains("mods/twow-voice-bridge.dll"))
+
+        _ = try ModService.setMod(actionCam, enabled: false, version: version)
+        let updated = try String(contentsOf: root.appendingPathComponent("dlls.txt"), encoding: .utf8)
+        XCTAssertFalse(updated.contains("actioncamera.dll"))
+        XCTAssertTrue(updated.contains("twow-voice-bridge.dll"))
+    }
+
     private func makeVersion(gameURL: URL) -> GameVersion {
         GameVersion(
             id: "test",
