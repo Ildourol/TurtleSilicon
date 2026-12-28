@@ -42,3 +42,13 @@ Template: [`docs/migration/templates/five-way-benchmark.csv`](../migration/templ
 | Game memory footprint | > 10% increase |
 | Startup time | > 10% increase |
 | Launcher idle/game CPU overhead | Persistent measurable increase |
+
+### Comparing recorded runs
+
+Use a separate copy of the five-way CSV for each scene and cache state. Replace HEAD and TBD metadata with the tested values. Match run indices across variants and keep at least three pairs. Keep the same DLL set for a direct comparison. Record missing measurements as unavailable.
+
+```sh
+python -B scripts/ci/compare_benchmark.py runs.csv original_v3.2.2 rosetta_reference
+```
+
+The report compares medians across the matched runs. A null metric means incomplete data. A null percentage means the baseline was zero. A flag calls for further investigation using the thresholds above. Inspect individual runs and thermal drift before drawing conclusions.

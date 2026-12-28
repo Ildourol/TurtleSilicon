@@ -2,6 +2,12 @@
 
 **Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## 0.2.0 test candidate and efficiency follow-up
+
+Runner validation at 8b854ca now accepts lightweight ARM64 packages. The efficiency follow-up filters unrelated process rows before parsing, recognizes bottles with spaces and avoids publishing unchanged counts. Check Wine process ownership and shutdown on both managed prefixes. The benchmark comparison tool uses recorded data only. No measured performance or stability claim.
+
+Next prompt: Verify the lightweight CI artifact and checksum, then test clean install, upgrade, private client recovery and every required DLL on M4 before promoting the candidate. Keep WowTurbo disabled.
+
 ## `wow_turbo` Integration Phase (0.2.0 preview, fail-closed)
 
 Local Windows toolchain verified at 0111c16 plus integration changes. [Native build evidence](../WOW_TURBO_BUILD.md) records the unmodified upstream x86 build. It remains outside the client and repository. Next prompt: Review the local artifact and remaining FMOD and companion compatibility gates without changing the official hash or enabling Turbo.
