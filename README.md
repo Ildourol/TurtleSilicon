@@ -1,21 +1,21 @@
 # Tortoise WoW
 
-Tortoise WoW is an Apple Silicon launcher for Turtle WoW. This fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon) uses a **universal on-demand runtime architecture**: both FEX and Rosetta integration providers are compiled into one lightweight **Tortoise WoW.app**, while the complete Wine runtime binaries are downloaded independently (or imported locally) outside the app bundle.
+**Tortoise WoW v1.0.0** is an Apple Silicon launcher for Turtle WoW. Built as a fork of [WoWSilicon](https://github.com/WoWSilicon/WoWSilicon), it uses a **universal on-demand runtime architecture**: both FEX and Rosetta integration providers are compiled into one lightweight **Tortoise WoW.app**, while the complete official Wine runtime archives are downloaded independently (or imported locally) outside the app bundle.
 
 [Install or update](#install-or-update) | [Test builds](https://github.com/Ildourol/TurtleSilicon/actions/workflows/ci-macos.yml) | [Releases](https://github.com/Ildourol/TurtleSilicon/releases) | [Engineering handbook](docs/migration/README.md)
 
 ## Requirements
 
 - **Apple Silicon Mac** (arm64).
-- **FEX — Next Generation (WoWSilicon Preview 3.3.0, r18):** **macOS 26.5 or later** (~199 MB ZIP download, ~570 MB extracted). Uses ARM64 Wine 11.13, DXVK 3.1.1 / KosmicKrisp, or MTLD3D v0.13.0. Preview release status.
+- **FEX — Next Generation (WoWSilicon Preview 3.3.0, r18):** **macOS 26.5 or later** (~199 MB ZIP download, ~570 MB extracted). Uses ARM64 Wine 11.13, DXVK 3.1.1 / KosmicKrisp, or MTLD3D v0.13.0.
 - **Rosetta 2 — Compatibility (WoWSilicon v3.2.2, r17):** **macOS 26.2 or later** for the verified v3.2.2 DMG Wine binaries (~160 MB DMG download; ~408 MB+ extracted), plus **Apple Rosetta 2** installed via Apple `softwareupdate`. KosmicKrisp inside r17 requires **macOS 26.5+**. *(Note: although the lightweight launcher binary itself targets macOS 14.0, measured Mach-O `LC_BUILD_VERSION` minimums in the v3.2.2 DMG are `bin/wine` & `bin/wineserver` **26.2**, `mtld3d.so` **15.0**, `libMoltenVK.dylib` **11.0**, and `libvulkan_kosmickrisp.dylib` **26.5**.)*
-- Your own writable copy of the game. The launcher recognizes Turtle WoW 1.18.1 builds 7272 and 7979 by size and SHA-256. Recognition alone does not confirm gameplay compatibility.
+- Your own writable copy of the game. The launcher recognizes Turtle WoW 1.18.1 builds `7272` and `7979` by size and SHA-256. Recognition alone does not confirm gameplay compatibility.
 
-## What lightweight means
+## What Lightweight Means
 
-The lightweight DMG contains the full launcher. You can install FEX, Rosetta Wine or both, then select one for each game profile. Install at least one runtime before playing. Apple's Rosetta 2 is a separate system dependency for Rosetta Wine.
+The default lightweight DMG contains the full **Tortoise WoW** launcher. You can install FEX, Rosetta Wine, or both, then select one per game profile. Install at least one runtime before playing. Apple's Rosetta 2 is a separate system dependency for Rosetta Wine.
 
-The word *preview* describes test status. The same on-demand packaging is planned for 1.0. Keep an older bundled app available until you finish importing its runtime.
+Keep an older bundled app available until you finish importing its runtime.
 
 ## First-Launch Runtime Setup
 
@@ -28,14 +28,21 @@ On first launch, if no verified runtime is installed, **Tortoise WoW** opens the
 
 Installed runtimes live under `~/Library/Application Support/TortoiseSiliconMod/Runtimes/` and survive launcher updates and DMG replacements. Each engine uses its own separate Wine bottle.
 
-## Legacy Standard Preview Note
+## Features
 
-Earlier builds bundled FEX inside the app (`standard-runtime`). Upgrading to the lightweight universal launcher preserves existing settings and bottles and offers non-destructive import of an existing bundled runtime. See [runtime status and recovery](docs/build/STANDARD-STATUS.md) and [universal architecture](docs/architecture/UNIVERSAL_RUNTIME_ARCHITECTURE.md).
+- **Universal on-demand runtimes:** Download or import official **FEX Preview 3.3.0 (r18)** and **Rosetta v3.2.2 (r17)** runtimes independently, verified by byte size and SHA-256, with separate Wine bottles per engine
+- **Client profiles:** Dedicated support for Turtle WoW `1.12.1` / `1.18.1` (builds `7272` & `7979`) and other 32-bit Direct3D 9 games
+- **Unblocked DLL & mod manager:** Install and toggle any DLL on both FEX and Rosetta with advisory compatibility warnings (no hard policy blocks), order-preserving `dlls.txt` edits, companion trial backup/restore, and root vs `mods/` visibility
+- **`wow_turbo` status & overlap helper:** Dedicated status card in **DLL load order** with conflict warnings (`UnitXP_SP3.dll`, `libSiliconPatch.dll`, `transmogfix.dll`, `weirdperformance.dll`), one-click **Disable overlapping DLLs** (preserves `VanillaHelpers.dll`), and rollback via `Backups/WowTurbo`
+- **Read-only MPQ & patch inspection:** **Inspect (RO)** tab parses `Data/*.mpq` headers (bounded 64-byte read), client fingerprint, patch status, and `dlls.txt` diagnostics with zero client writes
+- **Performance profiles & upstream parity:** Selectable `upstreamReference`, `enhanced`, `safeMode`, and `experimental` profiles, shader cache isolation, cross-runtime env leak stripping, and automated `optimization-registry.json` validation
+- **Addons & display tools:** Addon installation from Git URLs, updates, bulk import/export, realm audit, Retina mode (fail-closed process guard), cursor scaling, Option-as-Alt, and Metal HUD
+- **Isolation & privacy:** Dedicated `~/Library/Application Support/TortoiseSiliconMod/` and `~/TortoiseSiliconMod/` paths, Sparkle auto-update and telemetry disabled, bottle-scoped Wine shutdown, symlink rejection in config/DLL paths, and redacted diagnostics
 
-## Install or update
+## Install or Update
 
-1. Download a test DMG and its checksum from this fork. For [GitHub Actions](https://github.com/Ildourol/TurtleSilicon/actions/workflows/ci-macos.yml), sign in, select a completed packaging run and unzip the DMG artifact. Static checks do not produce an installer.
-2. Open Terminal in the extracted folder containing the DMG and its matching checksum. For the lightweight preview, run the command below. For another build, use its actual checksum filename. Continue only if the result is **OK** and you trust the source.
+1. Download the release/test DMG and its checksum from this fork. For [GitHub Actions](https://github.com/Ildourol/TurtleSilicon/actions/workflows/ci-macos.yml), sign in, select a completed packaging run and unzip the DMG artifact. Static checks do not produce an installer.
+2. Open Terminal in the extracted folder containing the DMG and its matching checksum, then verify the checksum before installing. Continue only if the result is **OK** and you trust the source.
 
    ```sh
    shasum -a 256 -c TortoiseWoW-Lightweight-test.dmg.sha256
@@ -61,16 +68,13 @@ Replace only the application. Keep these folders and files intact.
 
 | Data | Default location |
 |---|---|
-| Launcher settings and profiles | `~/Library/Application Support/TortoiseSiliconMod/` |
+| Launcher settings, profiles and installed runtimes | `~/Library/Application Support/TortoiseSiliconMod/` |
 | Wine bottle | `~/TortoiseSiliconMod/` |
 | Game, addons, DLLs, INI files and `dlls.txt` | Your selected game folder |
 
-## Features
+## Legacy Standard Preview Note
 
-- Separate profiles for 1.12.1 clients and other 32-bit Direct3D 9 games
-- Bundled Wine, game patching and DLL management
-- Addon installation from Git URLs, updates, bulk import and export
-- Realm selection, Retina mode, cursor scaling, Option-as-Alt and Metal HUD
+Earlier builds bundled FEX inside the app (`standard-runtime`). Upgrading to the v1 lightweight universal launcher preserves existing settings and bottles and offers non-destructive import of an existing bundled runtime. See [runtime status and recovery](docs/build/STANDARD-STATUS.md) and [universal architecture](docs/architecture/UNIVERSAL_RUNTIME_ARCHITECTURE.md).
 
 ## Development
 
@@ -83,7 +87,7 @@ swift build
 swift test
 ```
 
-See the [build architecture](docs/build/BUILD_ARCHITECTURE.md) and [DMG packaging guide](docs/build/DMG_PACKAGING.md) for runtime restoration, helper compilation and mounted-image verification. Production release automation is disabled.
+See the [build architecture](docs/build/BUILD_ARCHITECTURE.md) and [DMG packaging guide](docs/build/DMG_PACKAGING.md) for runtime restoration, helper compilation and mounted-image verification. Unsigned lightweight DMG builds can run on GitHub Actions ([`ci-macos.yml`](.github/workflows/ci-macos.yml)) or Codemagic ([`codemagic.yaml`](codemagic.yaml)). Production release automation is disabled.
 
 - [Contributor instructions](AGENTS.md)
 - [Current development status](docs/migration/CURRENT-STATE.md)
