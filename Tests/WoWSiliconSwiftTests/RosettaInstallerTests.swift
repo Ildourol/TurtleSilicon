@@ -249,7 +249,7 @@ final class RosettaInstallerTests: XCTestCase {
         XCTAssertTrue(summary.mounted)
         XCTAssertTrue(summary.unmounted)
         XCTAssertTrue(summary.activated)
-        XCTAssertEqual(summary.topLevel, ["Patching", "Wine", "X87"])
+        XCTAssertEqual(summary.topLevel, ["Patching", "Wine"])
         XCTAssertTrue(summary.hasWine)
         XCTAssertTrue(summary.hasPatching)
         XCTAssertFalse(summary.hasX87)
