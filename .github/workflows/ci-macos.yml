@@ -51,11 +51,12 @@ on:
         default: false
         type: boolean
       runtime_channel:
-        description: "Wine runtime channel to pack into the unsigned test DMG"
+        description: "Packaging channel: lightweight (default, no Wine bundled), or opt-in integration preview-3.3.0-fex / r17-rosetta"
         required: false
-        default: "preview-3.3.0-fex"
+        default: "lightweight"
         type: choice
         options:
+          - lightweight
           - preview-3.3.0-fex
           - r17-rosetta
 
@@ -84,6 +85,9 @@ jobs:
 
       - name: Run Linux static CI checks
         run: python3 scripts/ci/check-linux-static.py
+
+      - name: Validate runtime manifests
+        run: python3 scripts/ci/validate-runtime-manifests.py
 
       - name: Run CI helper unit tests
         run: python3 -m unittest discover -s scripts/ci/tests -v
@@ -122,7 +126,7 @@ jobs:
           mkdir -p "$CI_TIMINGS_DIR" "$CI_REPORTS_DIR" "$CI_ARCHIVE_DIR"
 
           runner_label="${INPUT_RUNNER:-macos-26}"
-          runtime_channel="${INPUT_CHANNEL:-preview-3.3.0-fex}"
+          runtime_channel="${INPUT_CHANNEL:-lightweight}"
           requested_mode="${INPUT_MODE:-test-only}"
           requested_dmg="${INPUT_BUILD_DMG:-false}"
 
@@ -290,7 +294,7 @@ jobs:
 
       - name: Compute pinned Wine runtime cache key
         id: runtime-key
-        if: steps.params.outputs.build_dmg == 'true'
+        if: steps.params.outputs.build_dmg == 'true' && steps.params.outputs.runtime_channel != 'lightweight'
         run: |
           set -euo pipefail
           channel="${{ steps.params.outputs.runtime_channel }}"
@@ -301,7 +305,7 @@ jobs:
 
       - name: Restore pinned Wine runtime archive cache
         id: runtime-cache
-        if: steps.params.outputs.build_dmg == 'true'
+        if: steps.params.outputs.build_dmg == 'true' && steps.params.outputs.runtime_channel != 'lightweight'
         uses: actions/cache/restore@v4
         with:
           path: .cache/wine-runtime
@@ -309,7 +313,7 @@ jobs:
 
       - name: Restore and verify pinned Wine runtime
         id: runtime-restore
-        if: steps.params.outputs.build_dmg == 'true'
+        if: steps.params.outputs.build_dmg == 'true' && steps.params.outputs.runtime_channel != 'lightweight'
         run: |
           set -euo pipefail
           channel="${{ steps.params.outputs.runtime_channel }}"
@@ -359,7 +363,7 @@ jobs:
           test "$status" = "ok"
 
       - name: Save pinned Wine runtime archive cache
-        if: steps.params.outputs.build_dmg == 'true' && steps.runtime-cache.outputs.cache-hit != 'true' && steps.runtime-restore.outcome == 'success'
+        if: steps.params.outputs.build_dmg == 'true' && steps.params.outputs.runtime_channel != 'lightweight' && steps.runtime-cache.outputs.cache-hit != 'true' && steps.runtime-restore.outcome == 'success'
         uses: actions/cache/save@v4
         with:
           path: .cache/wine-runtime

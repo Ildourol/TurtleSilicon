@@ -2,14 +2,17 @@
 set -euo pipefail
 
 # 12-stage DMG packaging & fail-closed verification pipeline for Tortoise WoW.
-# Supports both Preview 3.3.0 ARM64/FEX and r17 Rosetta channels.
+# Supports the default runtime-independent `lightweight` channel as well as
+# opt-in integration channels (`preview-3.3.0-fex`, `r17-rosetta`).
 # Does NOT sign with Apple Developer ID, notarize, publish releases, or touch
 # upstream WoWSilicon/wowsilicon.github.io.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 VERIFIER="$SCRIPT_DIR/verify-bundle-dlls.py"
+LIGHTWEIGHT_VERIFIER="$SCRIPT_DIR/lightweight_payload.py"
 PREVIEW_LOCK="$REPO_ROOT/Packaging/WineRuntime/preview-runtime-lock.json"
+MANIFESTS_DIR="$REPO_ROOT/Packaging/RuntimeManifests"
 INFO_PLIST_SRC="$REPO_ROOT/Packaging/Info.plist"
 BUILD_DIR="$REPO_ROOT/.build"
 APP_BUNDLE="$BUILD_DIR/WoWSilicon.app"
@@ -128,17 +131,23 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$CHANNEL" in
-  preview-3.3.0-fex|r17-rosetta) ;;
-  *) die "--channel must be 'preview-3.3.0-fex' or 'r17-rosetta' (got '$CHANNEL')" ;;
+  lightweight|preview-3.3.0-fex|r17-rosetta) ;;
+  *) die "--channel must be 'lightweight', 'preview-3.3.0-fex', or 'r17-rosetta' (got '$CHANNEL')" ;;
 esac
-[[ -n "$RUNTIME_DIR" ]] || die "--runtime-dir is required"
 [[ -n "$OUTPUT_DIR" ]] || die "--output-dir is required"
+if [[ "$CHANNEL" != "lightweight" ]]; then
+  [[ -n "$RUNTIME_DIR" ]] || die "--runtime-dir is required for channel $CHANNEL"
+fi
 if [[ "$CHANNEL" == "preview-3.3.0-fex" && -z "$DLL_SOURCE_DIR" ]]; then
   die "--dll-source-dir is required for channel preview-3.3.0-fex"
 fi
 [[ -n "$CODESIGN_IDENTITY" ]] || die "--codesign-identity must not be empty (use '-' for ad-hoc)"
 
-if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
+if [[ "$CHANNEL" == "lightweight" ]]; then
+  MIN_MACOS="14.0"
+  DMG_FILENAME="TortoiseWoW-Lightweight-test.dmg"
+  LOCK_FILE="$MANIFESTS_DIR"
+elif [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
   MIN_MACOS="26.5"
   DMG_FILENAME="TortoiseWoW-Preview3.3.0-FEX-test.dmg"
   LOCK_FILE="$PREVIEW_LOCK"
@@ -302,15 +311,19 @@ verify_plist_and_app() {
   [[ "$min_ver" == "$MIN_MACOS" ]] || die "LSMinimumSystemVersion mismatch: expected $MIN_MACOS, got $min_ver"
 
   lipo "$app_dir/Contents/MacOS/WoWSilicon" -verify_arch arm64
-  [[ -x "$app_dir/Contents/Resources/Wine/bin/wine" ]] || die "Missing executable Wine binary in $app_dir"
-  [[ -x "$app_dir/Contents/Resources/Wine/bin/wineserver" ]] || die "Missing executable wineserver in $app_dir"
   [[ -f "$app_dir/Contents/Resources/Audio/wowsilicon-audio.exe" ]] || die "Missing wowsilicon-audio.exe in $app_dir"
   [[ -f "$app_dir/Contents/Resources/turtle.icns" ]] || die "Missing turtle.icns in $app_dir"
-  if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
+  if [[ "$CHANNEL" == "lightweight" ]]; then
+    python3 "$LIGHTWEIGHT_VERIFIER" "$app_dir"
+  elif [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
+    [[ -x "$app_dir/Contents/Resources/Wine/bin/wine" ]] || die "Missing executable Wine binary in $app_dir"
+    [[ -x "$app_dir/Contents/Resources/Wine/bin/wineserver" ]] || die "Missing executable wineserver in $app_dir"
     python3 "$SCRIPT_DIR/standard_payload.py" "$app_dir/Contents/Resources"
     [[ -f "$app_dir/Contents/Resources/Wine/share/wowsilicon/arm64-runtime-lock.json" ]] \
       || die "Missing arm64-runtime-lock.json in $app_dir"
   else
+    [[ -x "$app_dir/Contents/Resources/Wine/bin/wine" ]] || die "Missing executable Wine binary in $app_dir"
+    [[ -x "$app_dir/Contents/Resources/Wine/bin/wineserver" ]] || die "Missing executable wineserver in $app_dir"
     [[ -f "$app_dir/Contents/Resources/Wine/share/wowsilicon/runtime-lock.json" ]] \
       || die "Missing runtime-lock.json in $app_dir"
   fi
@@ -318,21 +331,27 @@ verify_plist_and_app() {
 
 # 1. validate-runtime
 begin_stage "validate-runtime"
-[[ -d "$RUNTIME_DIR" ]] || die "Runtime directory not found: $RUNTIME_DIR"
-[[ -x "$RUNTIME_DIR/bin/wine" ]] || die "Runtime bin/wine is missing or not executable"
-[[ -x "$RUNTIME_DIR/bin/wineserver" ]] || die "Runtime bin/wineserver is missing or not executable"
-if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
-  [[ -f "$RUNTIME_DIR/share/wowsilicon/arm64-runtime-lock.json" ]] \
-    || die "Preview runtime lock missing: $RUNTIME_DIR/share/wowsilicon/arm64-runtime-lock.json"
-  [[ -f "$LOCK_FILE" ]] || die "Repository Preview lock missing: $LOCK_FILE"
+if [[ "$CHANNEL" == "lightweight" ]]; then
+  python3 "$SCRIPT_DIR/validate-runtime-manifests.py" --repo-root "$REPO_ROOT"
 else
-  "$REPO_ROOT/tools/wine-runtime/validate.sh" --runtime "$RUNTIME_DIR"
+  [[ -d "$RUNTIME_DIR" ]] || die "Runtime directory not found: $RUNTIME_DIR"
+  [[ -x "$RUNTIME_DIR/bin/wine" ]] || die "Runtime bin/wine is missing or not executable"
+  [[ -x "$RUNTIME_DIR/bin/wineserver" ]] || die "Runtime bin/wineserver is missing or not executable"
+  if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
+    [[ -f "$RUNTIME_DIR/share/wowsilicon/arm64-runtime-lock.json" ]] \
+      || die "Preview runtime lock missing: $RUNTIME_DIR/share/wowsilicon/arm64-runtime-lock.json"
+    [[ -f "$LOCK_FILE" ]] || die "Repository Preview lock missing: $LOCK_FILE"
+  else
+    "$REPO_ROOT/tools/wine-runtime/validate.sh" --runtime "$RUNTIME_DIR"
+  fi
 fi
 end_stage
 
 # 2. validate-dll-source
 begin_stage "validate-dll-source"
-if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
+if [[ "$CHANNEL" == "lightweight" ]]; then
+  echo "    lightweight: no runtime DLLs bundled; skipping source DLL verification."
+elif [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
   python3 "$VERIFIER" \
     --mode source \
     --lock "$LOCK_FILE" \
@@ -367,7 +386,21 @@ cp "$INFO_PLIST_SRC" "$APP_BUNDLE/Contents/Info.plist"
 cp "$RELEASE_DIR/WoWSilicon" "$APP_BUNDLE/Contents/MacOS/WoWSilicon"
 chmod +x "$APP_BUNDLE/Contents/MacOS/WoWSilicon"
 cp -R "$RELEASE_DIR/Sparkle.framework" "$APP_BUNDLE/Contents/Frameworks/"
-if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
+if [[ "$CHANNEL" == "lightweight" ]]; then
+  printf 'universal-on-demand\n' > "$APP_BUNDLE/Contents/Resources/universal-runtime"
+  mkdir -p "$APP_BUNDLE/Contents/Resources/RuntimeManifests"
+  cp "$MANIFESTS_DIR"/*.json "$APP_BUNDLE/Contents/Resources/RuntimeManifests/"
+  python3 - "$RELEASE_DIR/$BUNDLE_DIR_NAME" "$APP_BUNDLE/Contents/Resources/$BUNDLE_DIR_NAME" <<'PY'
+import pathlib, shutil, sys
+
+EXCLUDED = {"d9vk", "dxvk-kosmickrisp", "winerosetta", "DllLoader", "rosettax87", "x87sidecar", "libSiliconPatch"}
+
+def ignore(directory, names):
+    return EXCLUDED.intersection(names) if pathlib.Path(directory).name == "Patching" else set()
+
+shutil.copytree(sys.argv[1], sys.argv[2], symlinks=True, ignore=ignore)
+PY
+elif [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
   printf '%s\n' "$CHANNEL" > "$APP_BUNDLE/Contents/Resources/standard-runtime"
   python3 - "$SCRIPT_DIR" "$RELEASE_DIR/$BUNDLE_DIR_NAME" "$APP_BUNDLE/Contents/Resources/$BUNDLE_DIR_NAME" <<'PY'
 import pathlib, shutil, sys
@@ -387,9 +420,11 @@ end_stage
 # 5. stage-resources
 begin_stage "stage-resources"
 STAGED_BUNDLE="$APP_BUNDLE/Contents/Resources/$BUNDLE_DIR_NAME"
-RESOLVED_PATCHES="$(python3 "$VERIFIER" --mode resolve-layout --lock "$LOCK_FILE" --channel "$CHANNEL" --bundle "$STAGED_BUNDLE")"
-[[ -d "$RESOLVED_PATCHES" ]] || die "Resolved Patching directory does not exist: $RESOLVED_PATCHES"
-echo "    Resolved Patching layout: $RESOLVED_PATCHES"
+if [[ "$CHANNEL" != "lightweight" ]]; then
+  RESOLVED_PATCHES="$(python3 "$VERIFIER" --mode resolve-layout --lock "$LOCK_FILE" --channel "$CHANNEL" --bundle "$STAGED_BUNDLE")"
+  [[ -d "$RESOLVED_PATCHES" ]] || die "Resolved Patching directory does not exist: $RESOLVED_PATCHES"
+  echo "    Resolved Patching layout: $RESOLVED_PATCHES"
+fi
 
 if [[ "$CHANNEL" == "preview-3.3.0-fex" ]]; then
   # Stage pinned DLLs into resolved bundle Patching/ path without mutating Sources/.
@@ -415,9 +450,11 @@ print(f"    Staged {len(items)} pinned DLL(s) into {dst_dir}")
 PY
 fi
 
-mkdir -p "$APP_BUNDLE/Contents/Resources/Wine"
-cp -R "$RUNTIME_DIR/." "$APP_BUNDLE/Contents/Resources/Wine/"
-find "$APP_BUNDLE/Contents/Resources/Wine" -name '.DS_Store' -delete
+if [[ "$CHANNEL" != "lightweight" ]]; then
+  mkdir -p "$APP_BUNDLE/Contents/Resources/Wine"
+  cp -R "$RUNTIME_DIR/." "$APP_BUNDLE/Contents/Resources/Wine/"
+  find "$APP_BUNDLE/Contents/Resources/Wine" -name '.DS_Store' -delete
+fi
 mkdir -p "$APP_BUNDLE/Contents/Resources/Audio"
 cp "$BUILD_DIR/audio-helper/wowsilicon-audio.exe" "$APP_BUNDLE/Contents/Resources/Audio/"
 cp "$BUILD_DIR/turtle.icns" "$APP_BUNDLE/Contents/Resources/turtle.icns"
@@ -426,17 +463,21 @@ end_stage
 # 6. pre-sign-verify
 begin_stage "pre-sign-verify"
 verify_plist_and_app "$APP_BUNDLE"
-pre_args=(
-  --mode pre-sign
-  --lock "$LOCK_FILE"
-  --channel "$CHANNEL"
-  --bundle "$STAGED_BUNDLE"
-  --write-manifest "$PRE_SIGN_MANIFEST"
-)
-if [[ -n "$DLL_SOURCE_DIR" ]]; then
-  pre_args+=(--source-dir "$DLL_SOURCE_DIR")
+if [[ "$CHANNEL" != "lightweight" ]]; then
+  pre_args=(
+    --mode pre-sign
+    --lock "$LOCK_FILE"
+    --channel "$CHANNEL"
+    --bundle "$STAGED_BUNDLE"
+    --write-manifest "$PRE_SIGN_MANIFEST"
+  )
+  if [[ -n "$DLL_SOURCE_DIR" ]]; then
+    pre_args+=(--source-dir "$DLL_SOURCE_DIR")
+  fi
+  python3 "$VERIFIER" "${pre_args[@]}"
+else
+  printf '{"layout":"universal-lightweight","patchingRelativePath":null,"dlls":{}}\n' > "$PRE_SIGN_MANIFEST"
 fi
-python3 "$VERIFIER" "${pre_args[@]}"
 end_stage
 
 # 7. codesign-app
@@ -450,12 +491,14 @@ end_stage
 begin_stage "post-sign-verify"
 codesign --verify --deep --strict "$APP_BUNDLE"
 verify_plist_and_app "$APP_BUNDLE"
-python3 "$VERIFIER" \
-  --mode post-sign \
-  --lock "$LOCK_FILE" \
-  --channel "$CHANNEL" \
-  --bundle "$STAGED_BUNDLE" \
-  --manifest "$PRE_SIGN_MANIFEST"
+if [[ "$CHANNEL" != "lightweight" ]]; then
+  python3 "$VERIFIER" \
+    --mode post-sign \
+    --lock "$LOCK_FILE" \
+    --channel "$CHANNEL" \
+    --bundle "$STAGED_BUNDLE" \
+    --manifest "$PRE_SIGN_MANIFEST"
+fi
 end_stage
 
 # 9. create-dmg
@@ -482,12 +525,14 @@ MOUNTED_APP="$MOUNT_DIR/$STAGED_APP_NAME"
 [[ -d "$MOUNTED_APP" ]] || die "Expected app bundle '$STAGED_APP_NAME' not found in mounted DMG"
 verify_plist_and_app "$MOUNTED_APP"
 codesign --verify --deep --strict "$MOUNTED_APP"
-python3 "$VERIFIER" \
-  --mode mounted-dmg \
-  --lock "$LOCK_FILE" \
-  --channel "$CHANNEL" \
-  --bundle "$MOUNTED_APP/Contents/Resources/$BUNDLE_DIR_NAME" \
-  --manifest "$PRE_SIGN_MANIFEST"
+if [[ "$CHANNEL" != "lightweight" ]]; then
+  python3 "$VERIFIER" \
+    --mode mounted-dmg \
+    --lock "$LOCK_FILE" \
+    --channel "$CHANNEL" \
+    --bundle "$MOUNTED_APP/Contents/Resources/$BUNDLE_DIR_NAME" \
+    --manifest "$PRE_SIGN_MANIFEST"
+fi
 hdiutil detach "$MOUNT_DIR" -quiet
 rm -rf "$MOUNT_DIR"
 MOUNT_DIR=""

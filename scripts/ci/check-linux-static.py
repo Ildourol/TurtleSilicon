@@ -731,12 +731,48 @@ def check_paths_and_secrets(root: Path, report: CheckReport) -> None:
         )
 
 
+def check_runtime_manifests(root: Path, report: CheckReport) -> None:
+    cid = "runtime-manifests"
+    manifests_dir = root / "Packaging" / "RuntimeManifests"
+    validator = root / "scripts" / "ci" / "validate-runtime-manifests.py"
+    if not manifests_dir.is_dir():
+        report.add_notice(cid, "Packaging/RuntimeManifests not present")
+        return
+    if not validator.is_file():
+        report.add_error(cid, "Missing scripts/ci/validate-runtime-manifests.py")
+        return
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("validate_runtime_manifests", validator)
+    if spec is None or spec.loader is None:
+        report.add_error(cid, "Could not load validate-runtime-manifests.py")
+        return
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if hasattr(mod, "validate_repo"):
+        errors = mod.validate_repo(root)
+        if errors:
+            report.add_error(cid, "; ".join(errors[:10]))
+        else:
+            report.add_ok(cid, "Packaging/RuntimeManifests/*.json validated (no shell exec, pins & conservative minos OK)")
+    else:
+        import subprocess
+        res = subprocess.run(
+            [sys.executable, "-B", str(validator), "--repo-root", str(root)],
+            capture_output=True, text=True, check=False
+        )
+        if res.returncode != 0:
+            report.add_error(cid, (res.stderr or res.stdout).strip().splitlines()[-1] if (res.stderr or res.stdout).strip() else "validation failed")
+        else:
+            report.add_ok(cid, "Packaging/RuntimeManifests/*.json validated")
+
+
 def run_checks(repo_root: Path, allow_missing_optional: bool = False) -> CheckReport:
     report = CheckReport(repo_root)
     check_info_plist(repo_root, report)
     check_upstream_endpoints(repo_root, report)
     check_legacy_versions(repo_root, report)
     check_lockfiles(repo_root, report, allow_missing_optional)
+    check_runtime_manifests(repo_root, report)
     check_swift_package(repo_root, report, allow_missing_optional)
     check_release_workflow(repo_root, report)
     check_ci_macos_workflow(repo_root, report, allow_missing_optional)
