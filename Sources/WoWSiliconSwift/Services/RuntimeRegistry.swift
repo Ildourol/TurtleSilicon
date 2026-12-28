@@ -213,6 +213,7 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
         }
         try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
 
+        var existingData: Data?
         if let type = posixType(at: file) {
             if type == Int32(S_IFLNK) {
                 throw RuntimeRegistryError.unsafeSymbolicLink(file.path)
@@ -225,13 +226,14 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
             // Never overwrite an unreadable or unsupported-schema registry. `load` normally
             // preserves it; this guard also protects direct `save` callers.
             do {
-                let existingData = try Data(contentsOf: file)
-                let existing = try JSONDecoder().decode(RuntimeRegistry.self, from: existingData)
+                let dataOnDisk = try Data(contentsOf: file)
+                let existing = try JSONDecoder().decode(RuntimeRegistry.self, from: dataOnDisk)
                 guard existing.schemaVersion == currentSchemaVersion else {
                     throw RuntimeRegistryError.persistenceBlocked(
                         "Existing registry.json has unsupported schemaVersion \(existing.schemaVersion)."
                     )
                 }
+                existingData = dataOnDisk
             } catch let error as RuntimeRegistryError {
                 throw error
             } catch {
@@ -254,7 +256,7 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
             )
         }
 
-        if let existing = try? Data(contentsOf: file), existing == data {
+        if existingData == data {
             try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
             return
         }
@@ -599,6 +601,27 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
             isBackupFileName(name)
         }
 
+        let launcherBytes = byteSize(
+            of: launcherAppURL,
+            fileManager: fileManager,
+            skip: skipBackup
+        )
+
+        guard case .directory = entryStat(at: storageBase) else {
+            return RuntimeStorageSummary(
+                launcherBytes: launcherBytes,
+                fexRuntimeBytes: 0,
+                rosettaRuntimeBytes: 0,
+                downloadCacheBytes: 0,
+                stagingBytes: 0,
+                fexBottleBytes: 0,
+                rosettaBottleBytes: 0,
+                clientOverlayBytes: 0,
+                graphicsCacheBytes: 0,
+                backupBytes: 0
+            )
+        }
+
         let fexContainer = StandardRuntime.runtimeContainerURL(
             descriptor: StandardRuntime.fex,
             storageBase: storageBase
@@ -607,88 +630,85 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
             descriptor: StandardRuntime.rosetta,
             storageBase: storageBase
         )
-
+        let downloadsDir = storageBase.appendingPathComponent(downloadsDirectoryName, isDirectory: true)
+        let topStagingDir = storageBase.appendingPathComponent(stagingDirectoryName, isDirectory: true)
+        let runtimeStagingDir = storageBase
+            .appendingPathComponent(runtimesDirectoryName, isDirectory: true)
+            .appendingPathComponent("staging", isDirectory: true)
         let fexBottle = storageBase
             .appendingPathComponent(bottlesDirectoryName, isDirectory: true)
             .appendingPathComponent(RuntimeProviders.fex.bottleDirectoryName, isDirectory: true)
         let rosettaBottle = storageBase
             .appendingPathComponent(bottlesDirectoryName, isDirectory: true)
             .appendingPathComponent(RuntimeProviders.rosetta.bottleDirectoryName, isDirectory: true)
+        let clientsDir = storageBase.appendingPathComponent(clientsDirectoryName, isDirectory: true)
 
-        let skipBottleContents: (URL, String) -> Bool = { child, name in
-            if isBackupFileName(name) { return true }
-            if name == "graphics-cache" {
-                let parent = child.deletingLastPathComponent().standardizedFileURL.path
-                return parent == fexBottle.standardizedFileURL.path
-                    || parent == rosettaBottle.standardizedFileURL.path
-            }
-            return false
-        }
+        var backupBytes: Int64 = 0
+        var graphicsCacheBytes: Int64 = 0
 
-        let launcherBytes = byteSize(
-            of: launcherAppURL,
+        let fexRuntimeBytes = measureSubtree(
+            at: fexContainer,
             fileManager: fileManager,
-            skip: skipBackup
+            backupBytes: &backupBytes
         )
-        let fexRuntimeBytes = byteSize(
-            of: fexContainer,
+        let rosettaRuntimeBytes = measureSubtree(
+            at: rosettaContainer,
             fileManager: fileManager,
-            skip: skipBackup
+            backupBytes: &backupBytes
         )
-        let rosettaRuntimeBytes = byteSize(
-            of: rosettaContainer,
+        let downloadCacheBytes = measureSubtree(
+            at: downloadsDir,
             fileManager: fileManager,
-            skip: skipBackup
-        )
-        let downloadCacheBytes = byteSize(
-            of: storageBase.appendingPathComponent(downloadsDirectoryName, isDirectory: true),
-            fileManager: fileManager,
-            skip: skipBackup
+            backupBytes: &backupBytes
         )
         let stagingBytes = saturatingAdd(
-            byteSize(
-                of: storageBase.appendingPathComponent(stagingDirectoryName, isDirectory: true),
+            measureSubtree(
+                at: topStagingDir,
                 fileManager: fileManager,
-                skip: skipBackup
+                backupBytes: &backupBytes
             ),
-            byteSize(
-                of: storageBase
-                    .appendingPathComponent(runtimesDirectoryName, isDirectory: true)
-                    .appendingPathComponent("staging", isDirectory: true),
+            measureSubtree(
+                at: runtimeStagingDir,
                 fileManager: fileManager,
-                skip: skipBackup
+                backupBytes: &backupBytes
             )
         )
-        let fexBottleBytes = byteSize(
-            of: fexBottle,
+        let fexBottleBytes = measureBottle(
+            at: fexBottle,
             fileManager: fileManager,
-            skip: skipBottleContents
+            graphicsCacheBytes: &graphicsCacheBytes,
+            backupBytes: &backupBytes
         )
-        let rosettaBottleBytes = byteSize(
-            of: rosettaBottle,
+        let rosettaBottleBytes = measureBottle(
+            at: rosettaBottle,
             fileManager: fileManager,
-            skip: skipBottleContents
+            graphicsCacheBytes: &graphicsCacheBytes,
+            backupBytes: &backupBytes
         )
-        let clientOverlayBytes = byteSize(
-            of: storageBase.appendingPathComponent(clientsDirectoryName, isDirectory: true),
+        let clientOverlayBytes = measureSubtree(
+            at: clientsDir,
             fileManager: fileManager,
-            skip: skipBackup
+            backupBytes: &backupBytes
         )
-        let graphicsCacheBytes = saturatingAdd(
-            byteSize(
-                of: fexBottle.appendingPathComponent("graphics-cache", isDirectory: true),
-                fileManager: fileManager,
-                skip: skipBackup
-            ),
-            byteSize(
-                of: rosettaBottle.appendingPathComponent("graphics-cache", isDirectory: true),
-                fileManager: fileManager,
-                skip: skipBackup
+
+        // Scan only remaining uncategorized entries under storageBase for stray backups.
+        let alreadyMeasured: Set<String> = [
+            fexContainer.standardizedFileURL.path,
+            rosettaContainer.standardizedFileURL.path,
+            downloadsDir.standardizedFileURL.path,
+            topStagingDir.standardizedFileURL.path,
+            runtimeStagingDir.standardizedFileURL.path,
+            fexBottle.standardizedFileURL.path,
+            rosettaBottle.standardizedFileURL.path,
+            clientsDir.standardizedFileURL.path
+        ]
+        backupBytes = saturatingAdd(
+            backupBytes,
+            backupFilesByteSize(
+                under: storageBase,
+                excludingPaths: alreadyMeasured,
+                fileManager: fileManager
             )
-        )
-        let backupBytes = backupFilesByteSize(
-            under: storageBase,
-            fileManager: fileManager
         )
 
         return RuntimeStorageSummary(
@@ -848,23 +868,130 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
         return lower.contains(".backup") || lower.contains(".corrupt-")
     }
 
+    private enum EntryStat {
+        case directory
+        case regular(Int64)
+        case symlink
+        case other
+    }
+
+    private static func entryStat(at url: URL) -> EntryStat? {
+        var st = stat()
+        guard lstat(url.path, &st) == 0 else { return nil }
+        let mode = Int32(st.st_mode) & Int32(S_IFMT)
+        if mode == Int32(S_IFDIR) {
+            return .directory
+        }
+        if mode == Int32(S_IFREG) {
+            return .regular(Int64(st.st_size))
+        }
+        if mode == Int32(S_IFLNK) {
+            return .symlink
+        }
+        return .other
+    }
+
+    private static func measureSubtree(
+        at root: URL,
+        fileManager: FileManager,
+        backupBytes: inout Int64
+    ) -> Int64 {
+        guard let rootStat = entryStat(at: root) else { return 0 }
+        switch rootStat {
+        case .regular(let size):
+            if isBackupFileName(root.lastPathComponent) {
+                backupBytes = saturatingAdd(backupBytes, size)
+                return 0
+            }
+            return size
+        case .directory:
+            break
+        case .symlink, .other:
+            return 0
+        }
+
+        var primaryBytes: Int64 = 0
+        var stack: [(url: URL, collectBackupOnly: Bool)] = [
+            (root, isBackupFileName(root.lastPathComponent))
+        ]
+        while let current = stack.popLast() {
+            let names = (try? fileManager.contentsOfDirectory(atPath: current.url.path)) ?? []
+            for name in names {
+                let child = current.url.appendingPathComponent(name)
+                guard let childStat = entryStat(at: child) else { continue }
+                let isBackup = isBackupFileName(name)
+                switch childStat {
+                case .directory:
+                    stack.append((child, current.collectBackupOnly || isBackup))
+                case .regular(let size):
+                    if isBackup {
+                        backupBytes = saturatingAdd(backupBytes, size)
+                    } else if !current.collectBackupOnly {
+                        primaryBytes = saturatingAdd(primaryBytes, size)
+                    }
+                case .symlink, .other:
+                    continue
+                }
+            }
+        }
+        return primaryBytes
+    }
+
+    private static func measureBottle(
+        at bottleURL: URL,
+        fileManager: FileManager,
+        graphicsCacheBytes: inout Int64,
+        backupBytes: inout Int64
+    ) -> Int64 {
+        guard case .directory = entryStat(at: bottleURL) else { return 0 }
+        let names = (try? fileManager.contentsOfDirectory(atPath: bottleURL.path)) ?? []
+        var primaryBytes: Int64 = 0
+        for name in names {
+            let child = bottleURL.appendingPathComponent(name)
+            if name == "graphics-cache" {
+                let cacheBytes = measureSubtree(
+                    at: child,
+                    fileManager: fileManager,
+                    backupBytes: &backupBytes
+                )
+                graphicsCacheBytes = saturatingAdd(graphicsCacheBytes, cacheBytes)
+                continue
+            }
+            primaryBytes = saturatingAdd(
+                primaryBytes,
+                measureSubtree(
+                    at: child,
+                    fileManager: fileManager,
+                    backupBytes: &backupBytes
+                )
+            )
+        }
+        return primaryBytes
+    }
+
     private static func backupFilesByteSize(
         under root: URL,
+        excludingPaths: Set<String> = [],
         fileManager: FileManager
     ) -> Int64 {
-        guard posixType(at: root) == Int32(S_IFDIR) else { return 0 }
+        guard case .directory = entryStat(at: root) else { return 0 }
         var total: Int64 = 0
         var stack: [URL] = [root]
         while let current = stack.popLast() {
             let children = (try? fileManager.contentsOfDirectory(atPath: current.path)) ?? []
             for name in children {
                 let child = current.appendingPathComponent(name)
-                guard let type = posixType(at: child) else { continue }
-                if type == Int32(S_IFLNK) { continue }
-                if type == Int32(S_IFDIR) {
+                if excludingPaths.contains(child.standardizedFileURL.path) { continue }
+                guard let childStat = entryStat(at: child) else { continue }
+                switch childStat {
+                case .directory:
                     stack.append(child)
-                } else if type == Int32(S_IFREG), isBackupFileName(name) {
-                    total = saturatingAdd(total, regularFileSize(at: child))
+                case .regular(let size):
+                    if isBackupFileName(name) {
+                        total = saturatingAdd(total, size)
+                    }
+                case .symlink, .other:
+                    continue
                 }
             }
         }
@@ -876,22 +1003,25 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
         fileManager: FileManager,
         filter: (URL) -> Bool
     ) -> Int64 {
-        guard posixType(at: directory) == Int32(S_IFDIR) else { return 0 }
+        guard case .directory = entryStat(at: directory) else { return 0 }
         let names = (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []
         var freed: Int64 = 0
         for name in names {
             let child = directory.appendingPathComponent(name)
             guard filter(child) else { continue }
-            guard let type = posixType(at: child) else { continue }
-            if type == Int32(S_IFLNK) {
-                if (try? fileManager.removeItem(at: child)) != nil {
-                    // Symlink itself occupies no target bytes.
-                }
+            guard let childStat = entryStat(at: child) else { continue }
+            let size: Int64
+            switch childStat {
+            case .symlink:
+                _ = try? fileManager.removeItem(at: child)
                 continue
+            case .regular(let regularSize):
+                size = regularSize
+            case .directory:
+                size = byteSize(of: child, fileManager: fileManager)
+            case .other:
+                size = 0
             }
-            let size = (type == Int32(S_IFDIR) || type == Int32(S_IFREG))
-                ? byteSize(of: child, fileManager: fileManager)
-                : 0
             do {
                 try fileManager.removeItem(at: child)
                 freed = saturatingAdd(freed, size)
@@ -907,11 +1037,15 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
         fileManager: FileManager,
         skip: ((URL, String) -> Bool)? = nil
     ) -> Int64 {
-        guard let type = posixType(at: url) else { return 0 }
-        if type == Int32(S_IFREG) {
-            return regularFileSize(at: url)
+        guard let rootStat = entryStat(at: url) else { return 0 }
+        switch rootStat {
+        case .regular(let size):
+            return size
+        case .directory:
+            break
+        case .symlink, .other:
+            return 0
         }
-        guard type == Int32(S_IFDIR) else { return 0 }
 
         var total: Int64 = 0
         var stack: [URL] = [url]
@@ -920,25 +1054,18 @@ struct RuntimeRegistry: Codable, Equatable, Sendable {
             for name in names {
                 let child = current.appendingPathComponent(name)
                 if skip?(child, name) == true { continue }
-                guard let childType = posixType(at: child) else { continue }
-                if childType == Int32(S_IFDIR) {
+                guard let childStat = entryStat(at: child) else { continue }
+                switch childStat {
+                case .directory:
                     stack.append(child)
-                } else if childType == Int32(S_IFREG) {
-                    total = saturatingAdd(total, regularFileSize(at: child))
+                case .regular(let size):
+                    total = saturatingAdd(total, size)
+                case .symlink, .other:
+                    continue
                 }
-                // Symbolic links and special files are not followed or counted.
             }
         }
         return total
-    }
-
-    private static func regularFileSize(at url: URL) -> Int64 {
-        var st = stat()
-        guard lstat(url.path, &st) == 0,
-              (Int32(st.st_mode) & Int32(S_IFMT)) == Int32(S_IFREG) else {
-            return 0
-        }
-        return Int64(st.st_size)
     }
 
     private static func posixType(at url: URL) -> Int32? {
