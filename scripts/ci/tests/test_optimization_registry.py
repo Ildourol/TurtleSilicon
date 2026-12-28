@@ -57,6 +57,15 @@ class OptimizationRegistryTests(unittest.TestCase):
         errors = validator.validate_registry_data(data)
         self.assertTrue(any("OPT-DLL-004" in e for e in errors))
 
+    def test_wow_turbo_default_enabled_rejected(self) -> None:
+        data = copy.deepcopy(_load_real())
+        target = next(e for e in data["optimizations"] if e["id"] == "OPT-DLL-005")
+        target["defaultStatus"] = "enabled"
+        target["classification"] = "preserved_and_active"
+        target["verificationStatus"] = "source_verified"
+        errors = validator.validate_registry_data(data)
+        self.assertTrue(any("OPT-DLL-005" in e for e in errors))
+
     def test_active_conflict_on_shared_runtime_rejected(self) -> None:
         data = copy.deepcopy(_load_real())
         for e in data["optimizations"]:

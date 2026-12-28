@@ -79,7 +79,7 @@ REQUIRED_ENTRY_FIELDS = {
     "rollbackMethod",
     "lastReview",
 }
-FORBIDDEN_DEFAULT_ON_IDS = {"OPT-DLL-004", "OPT-EXE-003", "OPT-CPU-006"}
+FORBIDDEN_DEFAULT_ON_IDS = {"OPT-DLL-004", "OPT-DLL-005", "OPT-EXE-003", "OPT-CPU-006"}
 
 
 def _is_nonempty_str(value: Any) -> bool:
@@ -224,6 +224,7 @@ def validate_registry_data(
             "OPT-DLL-002",
             "OPT-DLL-003",
             "OPT-DLL-004",
+            "OPT-DLL-005",
             "OPT-DISPLAY-001",
             "OPT-DISPLAY-002",
             "OPT-POWER-001",

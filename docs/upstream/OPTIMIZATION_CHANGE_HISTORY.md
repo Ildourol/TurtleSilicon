@@ -25,3 +25,11 @@ Permanent ledger recording every upstream optimization synchronization review. D
   - `OPT-DLL-004` (`VanillaHelpers.dll`): disabled by default behind pinned reversible `CompanionTrial`.
   - `OPT-CPU-006` (experimental FEX `xtajit` disk cache/TSO tuning): disabled pending M4 A/B testing.
 - **Verification:** Windows offline checks & `tree_sitter_swift` AST validation only; macOS CI & M4 five-way benchmarks pending approval.
+
+## 2026-12-28 — `wow_turbo` Phase Added (Fail-Closed, No `wow_translate`, Uncommitted)
+
+- **Upstream pinned:** `athei/wow-mods` `v1.13.3` (`fa1274f23f2033d5f83f9ccbc790bd6d533b2043`, MIT). Official SSE reference zip verified read-only outside repo (`1410c364…`, inner DLL `1a3ca600…`).
+- **Actual hook counts:** `384` `symbols.toml` entries (`378` default + `6` `armed_only` PERF), `5` non-manifest `fmod.dll` detours, `2` `transmog.rs` byte patches (`383` default detours + `2` byte patches).
+- **Client static gate (`4cbd65eb…`):** **`444/444` (100%)** static `WoW.exe` signatures matched; `fmod.dll` packed RVAs, global data layouts, and 9-DLL runtime coexistence (`VanillaHelpers.dll`, `UnitXP_SP3.dll`, `transmogfix.dll`, etc.) remain unverified.
+- **Registry:** Added `OPT-DLL-005` (`disabled`, `requires_hardware_benchmarking`, `archive_verified`).
+- **Scope verified:** Zero `wow_translate`, zero protected runtime/manifest/loader/graphics/env edits, zero commits/pushes/builds.

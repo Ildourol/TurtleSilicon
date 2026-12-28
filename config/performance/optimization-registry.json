@@ -831,6 +831,31 @@
       "regressionTests": ["Tests/WoWSiliconSwiftTests/OptimizationProfileAndDiagnosticsTests.swift", "scripts/ci/tests/test_optimization_registry.py"],
       "rollbackMethod": "Switch active profile back to TurtleSilicon Enhanced.",
       "lastReview": "2026-12-28"
+    },
+    {
+      "id": "OPT-DLL-005",
+      "name": "wow_turbo.dll optional SSE optimization (fail-closed, no wow_translate)",
+      "category": "dll",
+      "sourceProject": "athei/wow-mods",
+      "sourceVersion": "v1.13.3",
+      "sourceCommit": "fa1274f23f2033d5f83f9ccbc790bd6d533b2043",
+      "sourceLocation": "windows/turbo/ (384 symbols.toml entries: 378 default + 6 armed_only PERF, + 5 FMOD detours = 383 default / 389 PERF detours, + 2 transmog byte patches)",
+      "purpose": "Optional PE32 i386 SSE4.2 (nehalem, no BMI) optimization DLL replacing hot x87 math, text layout, Lua fast paths, and MPQ inflate. Disabled by default and fail-closed pending FMOD unpacked check, multi-DLL coexistence (VanillaHelpers/UnitXP_SP3/transmogfix), and M4 Rosetta/FEX runtime validation.",
+      "runtimeCompatibility": ["fex", "rosetta"],
+      "clientCompatibility": ["turtle-1.18.1-7979-4cbd65eb"],
+      "dependencies": ["libDllLdr.dll"],
+      "conflicts": ["UnitXP_SP3.dll", "libSiliconPatch.dll", "transmogfix.dll", "weirdperformance.dll"],
+      "currentImplementation": "Sources/WoWSiliconSwift/Services/WowTurboService.swift; Sources/WoWSiliconSwift/Services/ModService.swift",
+      "defaultStatus": "disabled",
+      "activationState": "experimental-fail-closed",
+      "classification": "requires_hardware_benchmarking",
+      "verificationStatus": "archive_verified",
+      "performanceEvidence": "444/444 static WoW.exe signatures matched on build 4cbd65eb...; zero runtime/M4 benchmark measurements yet.",
+      "safetyConsiderations": "Never auto-enable, never disable VanillaHelpers.dll, never include wow_translate, never run AVX/BMI builds under ARM64 Wine xtajit. Note: WowClient__IntegrityScan__42a320 is blanked upstream; Rust/xwin/lld-link toolchain absent on Windows host. Libdeflate-sys license notice gap noted in THIRD-PARTY-LICENSES.md.",
+      "changesMade": "Added narrowly scoped fail-closed WowTurboService.swift, minimal ModService.swift routing, WowTurboServiceTests.swift, and six WOW_TURBO_* docs. Zero protected runtime files modified.",
+      "regressionTests": ["Tests/WoWSiliconSwiftTests/WowTurboServiceTests.swift", "scripts/ci/tests/test_optimization_registry.py"],
+      "rollbackMethod": "Call WowTurboService.disable / rollback or remove mods/wow_turbo.dll and restore Backups/WowTurbo record.",
+      "lastReview": "2026-12-28"
     }
   ]
 }

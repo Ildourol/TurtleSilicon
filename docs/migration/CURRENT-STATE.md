@@ -2,6 +2,13 @@
 
 **Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## `wow_turbo` Integration Phase (0.2.0 preview, fail-closed)
+
+Local Windows toolchain verified at 0111c16 plus integration changes. [Native build evidence](../WOW_TURBO_BUILD.md) records the unmodified upstream x86 build. It remains outside the client and repository. Next prompt: Review the local artifact and remaining FMOD and companion compatibility gates without changing the official hash or enabling Turbo.
+
+
+Added narrowly scoped `wow_turbo` source integration (no `wow_translate`, zero protected runtime edits, no commits/pushes/builds) pinned to `athei/wow-mods` `v1.13.3` (`fa1274f2…`, MIT, `383` default detours + `2` byte patches). Target client `WoW.exe` (`4cbd65eb…`) passed **`444/444` static signature checks** (PE version still `1.12.1.5875`; embedded `1.18.1`/`7272`), but stays **disabled by default and fail-closed** (`signature_matched_pending_runtime`) pending `fmod.dll` unpacked checks and Rosetta r17 / FEX r18 M4 testing. `VanillaHelpers.dll` is always preserved. See [WOW_TURBO_INTEGRATION.md](../WOW_TURBO_INTEGRATION.md), [WOW_TURBO_CLIENT_COMPATIBILITY.md](../WOW_TURBO_CLIENT_COMPATIBILITY.md), [WOW_TURBO_DLL_COMPATIBILITY.md](../WOW_TURBO_DLL_COMPATIBILITY.md), [WOW_TURBO_BUILD.md](../WOW_TURBO_BUILD.md), [WOW_TURBO_TESTING.md](../WOW_TURBO_TESTING.md), and [WOW_TURBO_UPSTREAM_SYNC.md](../WOW_TURBO_UPSTREAM_SYNC.md).
+
 ## Upstream Optimization Preservation, Rosetta Parity & Regression Prevention (feat/0.2.0-dll-manager)
 
 Completed full read-only DeepSeek V4.1 Flash specialist audits (A01–A08) across upstream WoWSilicon `v3.2.2` (`5276d926`), `Preview3.3.0` (`2d383ffa`), Tortoise-Mac (`74877eb`), OctoMac (`248bb41`), and both official runtime archives (`WoWSilicon-3.2.2.dmg` and `WoWSilicon_3.3.0_Preview.zip`).

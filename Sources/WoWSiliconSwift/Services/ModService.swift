@@ -178,6 +178,9 @@ enum ModService {
         if let reason = activationBlock(name, fex: BundledWineRuntime.usesFEX()) {
             throw ModServiceError.copyFailed(reason)
         }
+        if name.caseInsensitiveCompare(WowTurboService.moduleFilename) == .orderedSame {
+            throw ModServiceError.copyFailed("Use WowTurboService to validate and install wow_turbo.dll disabled by default (requires verified client profile and conflict checks).")
+        }
         if name.caseInsensitiveCompare("VanillaHelpers.dll") == .orderedSame {
             throw ModServiceError.copyFailed("VanillaHelpers must be installed separately in the client root. It is never enabled automatically.")
         }
@@ -225,7 +228,14 @@ enum ModService {
             throw ModServiceError.gamePathMissing
         }
 
-        if mod.isCamera, let root = version.gameDirectoryURL,
+        if mod.name.caseInsensitiveCompare(WowTurboService.moduleFilename) == .orderedSame,
+           let root = version.gameDirectoryURL {
+            if enabled {
+                try WowTurboService.enable(in: root, executableURL: version.gameExecutableURL)
+            } else {
+                try WowTurboService.disable(in: root)
+            }
+        } else if mod.isCamera, let root = version.gameDirectoryURL,
            mod.path == root.appendingPathComponent("TortoiseCamera.dll").path {
             try setRootCamera(in: root, enabled: enabled)
         } else {
@@ -423,6 +433,8 @@ enum ModService {
 
     private static func descriptionForMod(_ name: String) -> String {
         switch name.lowercased() {
+        case "wow_turbo.dll":
+            return "Optional SSE optimization DLL (athei/wow-mods v1.13.3, MIT). Disabled by default; fails closed until client runtime compatibility is verified."
         case "libsiliconpatch.dll":
             return "Replaces X87 instructions with SSE2 instructions for significant FPS gains."
         case "winerosetta.dll":
