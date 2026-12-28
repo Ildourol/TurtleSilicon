@@ -156,10 +156,13 @@ struct RuntimeSection: View {
                         Text("Uninstalling a runtime never deletes your game files or Wine bottles.")
                             .foregroundStyle(.secondary)
                         HStack {
+                            Button("Sync Client Files") { syncActiveClientFiles() }
                             Button("New bottle...") { confirmation = .resetBottle }
                             Button("Restore bottle...") { confirmation = .restoreBottle }
                         }
                         .disabled(busy)
+                        Text("Sync Client Files toggles winerosetta.dll and refreshes d3d9.dll for the active runtime (leaves WoW.exe and other DLLs untouched).")
+                            .foregroundStyle(.secondary)
                     }
                     .font(.caption)
                 }
@@ -412,6 +415,28 @@ struct RuntimeSection: View {
                 statusMessage = "\(error.localizedDescription) (Recovery: \(category.recommendedActions.first ?? "Open diagnostic log"))"
             }
             await refresh()
+        }
+    }
+
+    private func syncActiveClientFiles() {
+        guard !busy, let version = model.versionManager.currentVersion else {
+            statusMessage = "No game profile selected."
+            return
+        }
+        let toRosetta = RuntimeSession.bootRosetta
+        model.managingRuntime = true
+        runningTask = Task {
+            defer { runningTask = nil; model.managingRuntime = false }
+            do {
+                let notes = try await Task.detached {
+                    try RuntimeSession.syncClientFiles(for: version, toRosetta: toRosetta)
+                }.value
+                statusMessage = notes.isEmpty
+                    ? "Client files already match \(toRosetta ? "Rosetta" : "FEX")."
+                    : notes.joined(separator: " · ")
+            } catch {
+                statusMessage = error.localizedDescription
+            }
         }
     }
 

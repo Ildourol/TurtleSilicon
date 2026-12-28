@@ -299,6 +299,64 @@ enum RuntimeSession {
         target.wantsLauncher = false
         return target
     }
+
+    /// Synchronizes only runtime-specific helper files inside the game folder for the target engine:
+    /// - Removes `winerosetta.dll` from `dlls.txt` on FEX, or enables `mods/winerosetta.dll` on Rosetta
+    ///   (byte-preserving: comments, CRLF/LF, BOM, and all other DLL entries stay untouched).
+    /// - Refreshes `d3d9.dll` via `PatchService.installD3D9DLL` when `backend == .d9vk`.
+    /// Never modifies `WoW.exe`, `VanillaFixes.exe`, addons, or `WTF/`.
+    @discardableResult
+    static func syncClientFiles(
+        for version: GameVersion,
+        toRosetta: Bool,
+        fileManager: FileManager = .default
+    ) throws -> [String] {
+        guard let gameURL = version.gameDirectoryURL else {
+            throw fail("Choose a valid game folder first.")
+        }
+        var notes: [String] = []
+
+        let dllsURL = gameURL.appendingPathComponent("dlls.txt", isDirectory: false)
+        if (try? fileManager.destinationOfSymbolicLink(atPath: dllsURL.path)) != nil {
+            throw fail("Refusing to edit a symlinked dlls.txt.")
+        }
+        let hasDllsTxt = fileManager.fileExists(atPath: dllsURL.path)
+        let original = hasDllsTxt ? try Data(contentsOf: dllsURL) : Data()
+
+        if toRosetta {
+            let modsDir = gameURL.appendingPathComponent("mods", isDirectory: true)
+            let dest = modsDir.appendingPathComponent("winerosetta.dll", isDirectory: false)
+            if !fileManager.fileExists(atPath: dest.path),
+               let resourceURL = Bundle.main.resourceURL {
+                let bundled = resourceURL.appendingPathComponent("Patching/winerosetta/winerosetta.dll", isDirectory: false)
+                if fileManager.fileExists(atPath: bundled.path) {
+                    try fileManager.createDirectory(at: modsDir, withIntermediateDirectories: true)
+                    try fileManager.copyItem(at: bundled, to: dest)
+                    notes.append("Copied mods/winerosetta.dll")
+                }
+            }
+            let updated = WowTurboService.upsertLastEntry(original, entry: "mods/winerosetta.dll")
+            if updated != original {
+                try updated.write(to: dllsURL, options: .atomic)
+                notes.append("Enabled mods/winerosetta.dll in dlls.txt")
+            }
+        } else if hasDllsTxt {
+            let updated = WowTurboService.removeEntryPreservingBytes(original, targetBasename: "winerosetta.dll")
+            if updated != original {
+                try updated.write(to: dllsURL, options: .atomic)
+                notes.append("Disabled winerosetta.dll in dlls.txt")
+            }
+        }
+
+        if version.settings.graphicsSettings.backend == .d9vk {
+            try PatchService.installD3D9DLL(for: version)
+            notes.append("Refreshed d3d9.dll for \(toRosetta ? "Rosetta" : "FEX")")
+        } else {
+            notes.append("MTLd3D active (builtin d3d9; no d3d9.dll change needed)")
+        }
+
+        return notes
+    }
 }
 
 extension VersionManager {
@@ -375,21 +433,19 @@ extension RuntimeSession {
                     throw fail("Bottle setup failed. The previous profile remains selected.")
                 }
             }
+            let target: GameVersion
             if let saved {
                 try validateClient(saved)
                 guard let exe = saved.gameExecutableURL, fm.fileExists(atPath: exe.path) else {
                     throw fail("Previous game folder is unavailable. Reconnect its volume first.")
                 }
-                if toRosetta {
-                    try GraphicsRuntime.check(saved)
-                    guard PatchingStatusChecker.evaluateGamePatch(for: saved).applied else {
-                        throw fail("The isolated Rosetta client needs repair.")
-                    }
-                }
-                return saved
+                target = saved
+            } else {
+                guard toRosetta else { throw fail("Missing saved FEX profile.") }
+                target = try prepareRosettaClient(from: current)
             }
-            guard toRosetta else { throw fail("Missing saved FEX profile.") }
-            return try prepareRosettaClient(from: current)
+            _ = try? syncClientFiles(for: target, toRosetta: toRosetta, fileManager: fm)
+            return target
         }
     }
 }
