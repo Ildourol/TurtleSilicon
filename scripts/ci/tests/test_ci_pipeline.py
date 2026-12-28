@@ -669,6 +669,9 @@ class TestShellScriptsStaticAndCompat(unittest.TestCase):
             self.skipTest("bash not available on this host; skipping compat matrix execution")
 
         matrix = [
+            ("arm64", "26.5", "lightweight", "package", "true", True),
+            ("x86_64", "26.5", "lightweight", "package", "true", False),
+            ("arm64", "13.6", "lightweight", "package", "true", False),
             ("arm64", "26.5", "preview-3.3.0-fex", "package", "true", True),
             ("arm64", "15.4", "preview-3.3.0-fex", "package", "true", False),
             ("x86_64", "26.5", "preview-3.3.0-fex", "package", "true", False),

@@ -14,7 +14,7 @@ Usage: check-runner-compat.sh [options]
 
 Required:
   --runner-label <label>        GitHub runner label (e.g. macos-26, macos-15, macos-15-intel)
-  --runtime-channel <channel>   preview-3.3.0-fex | r17-rosetta
+  --runtime-channel <channel>   lightweight | preview-3.3.0-fex | r17-rosetta
   --build-dmg <true|false>      Whether DMG packaging will be performed
   --mode <test-only|package|compat>
 
@@ -81,9 +81,9 @@ done
 [[ -n "$mode" ]] || { echo "Missing --mode" >&2; usage; }
 
 case "$runtime_channel" in
-  preview-3.3.0-fex|r17-rosetta) ;;
+  lightweight|preview-3.3.0-fex|r17-rosetta) ;;
   *)
-    echo "Unsupported --runtime-channel: $runtime_channel (expected preview-3.3.0-fex or r17-rosetta)" >&2
+    echo "Unsupported --runtime-channel: $runtime_channel (expected lightweight, preview-3.3.0-fex or r17-rosetta)" >&2
     exit 2
     ;;
 esac
@@ -174,12 +174,12 @@ if [[ "$is_packaging" == "true" ]]; then
       reason="Packaging preview-3.3.0-fex requires macOS 26.x arm64 (LSMinimumSystemVersion 26.5); got macOS $macos_version on '$runner_label'. Use macos-26 for packaging, or pass --mode compat for cross-deployment-target builds."
     fi
   else
-    # r17-rosetta packaging requires arm64 + macOS >= 14.0.
+    # Lightweight and r17-rosetta packaging requires arm64 + macOS >= 14.0.
     if (( ver_major < 14 )); then
       compatible="false"
-      reason="Packaging r17-rosetta requires macOS >= 14.0 arm64; got macOS $macos_version on '$runner_label'."
+      reason="Packaging $runtime_channel requires macOS >= 14.0 arm64; got macOS $macos_version on '$runner_label'."
     else
-      reason="ARM64 macOS $macos_version supports r17-rosetta packaging."
+      reason="ARM64 macOS $macos_version supports $runtime_channel packaging."
     fi
   fi
 else
