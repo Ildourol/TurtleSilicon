@@ -69,7 +69,28 @@ final class MainDashboardViewModel: ObservableObject {
     private var optionsSessionInitialVanillaTweaksParameters: String?
     private var optionsSessionInitialVersionID: String?
     private var hasActiveOptionsSession = false
+    private struct CursorSyncKey: Equatable {
+        let versionID: String
+        let gamePath: String
+        let supportsCustomGraphics: Bool
+    }
+
+    private struct PatchCheckKey: Equatable {
+        let versionID: String
+        let gamePath: String
+        let executableName: String
+        let profileKindRaw: String
+        let usesRosettaPatching: Bool
+        let supportsDLLLoading: Bool
+        let enableLibSiliconPatch: Bool
+        let graphicsBackend: GraphicsBackend
+        let runtimeDriver: VulkanDriver
+        let usesFEX: Bool
+    }
+
     private var patchStatusRefreshID = 0
+    private var lastCursorSyncKey: CursorSyncKey?
+    private var lastPatchCheckKey: PatchCheckKey?
     private var optionAsAltStatusRefreshID = 0
     private var retinaModeStatusRefreshID = 0
     private var didRecordLaunchTelemetry = false
@@ -1666,7 +1687,7 @@ final class MainDashboardViewModel: ObservableObject {
         }
     }
 
-    private func refreshSnapshot() {
+    private func refreshSnapshot(skipUnchangedChecks: Bool = false) {
         guard var currentVersion = versionManager.currentVersion else {
             versionDisplayName = AppIdentity.displayName
             subtitleText = "Launch Turtle WoW 1.12.1 on Apple Silicon Macs"
@@ -1678,6 +1699,8 @@ final class MainDashboardViewModel: ObservableObject {
             versions = versionManager.orderedVersions()
             currentVersionID = versionManager.currentVersionID
             patchStatusRefreshID += 1
+            lastCursorSyncKey = nil
+            lastPatchCheckKey = nil
             isGamePatched = false
             isGamePatchActionable = false
             canLaunch = false
@@ -1688,7 +1711,15 @@ final class MainDashboardViewModel: ObservableObject {
             return
         }
 
-        currentVersion = syncCursorSizeMultiplierFromConfig(for: currentVersion)
+        let cursorSyncKey = CursorSyncKey(
+            versionID: currentVersion.id,
+            gamePath: currentVersion.gamePath,
+            supportsCustomGraphics: currentVersion.supportsCustomGraphicsSettings
+        )
+        if !skipUnchangedChecks || lastCursorSyncKey != cursorSyncKey {
+            currentVersion = syncCursorSizeMultiplierFromConfig(for: currentVersion)
+            lastCursorSyncKey = cursorSyncKey
+        }
 
         versionDisplayName = currentVersion.displayName
         subtitleText = currentVersion.isWorldOfWarcraft
@@ -1701,11 +1732,26 @@ final class MainDashboardViewModel: ObservableObject {
         currentVersionID = versionManager.currentVersionID
         gamePathStatus = makePathStatus(for: currentVersion.gamePath)
 
-        gamePatchStatus = StatusValue(text: "Checking...", level: .info)
-        isGamePatched = false
-        isGamePatchActionable = false
-        canLaunch = false
-        refreshPatchStatuses(for: currentVersion)
+        let patchCheckKey = PatchCheckKey(
+            versionID: currentVersion.id,
+            gamePath: currentVersion.gamePath,
+            executableName: currentVersion.executableName,
+            profileKindRaw: currentVersion.profileKind.rawValue,
+            usesRosettaPatching: currentVersion.usesRosettaPatching,
+            supportsDLLLoading: currentVersion.supportsDLLLoading,
+            enableLibSiliconPatch: currentVersion.settings.enableLibSiliconPatch,
+            graphicsBackend: currentVersion.settings.graphicsSettings.backend,
+            runtimeDriver: currentVersion.settings.graphicsSettings.runtimeDriver,
+            usesFEX: BundledWineRuntime.usesFEX()
+        )
+        if !skipUnchangedChecks || lastPatchCheckKey != patchCheckKey {
+            lastPatchCheckKey = patchCheckKey
+            gamePatchStatus = StatusValue(text: "Checking...", level: .info)
+            isGamePatched = false
+            isGamePatchActionable = false
+            canLaunch = false
+            refreshPatchStatuses(for: currentVersion)
+        }
 
         if currentVersion.hasLauncher && !FileManager.default.fileExists(atPath: currentVersion.launcherExePath) {
             versionManager.updateCurrentVersion { $0.launcherExePath = "" }
@@ -1744,7 +1790,7 @@ final class MainDashboardViewModel: ObservableObject {
     private func updateCurrentVersion(_ perform: (inout GameVersion) -> Void) {
         versionManager.updateCurrentVersion(perform)
         persistVersionManager()
-        refreshSnapshot()
+        refreshSnapshot(skipUnchangedChecks: true)
     }
 
     private func migrateLegacyPrefsToCurrentVersion() {
