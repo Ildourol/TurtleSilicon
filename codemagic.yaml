@@ -44,7 +44,7 @@ workflows:
         script: |
           set -euo pipefail
           mkdir -p "$CI_ARCHIVE_DIR" "$CI_TIMINGS_DIR" "$CI_REPORTS_DIR"
-          swift test
+          swift test --enable-xctest --disable-swift-testing
 
       - name: Ensure mingw-w64 cross-compiler for Wine audio helper
         script: |
