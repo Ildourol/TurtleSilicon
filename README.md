@@ -62,14 +62,16 @@ It bundles a customized Wine runtime alongside RosettaX87, DX9 translation, and 
 This fork (`Ildourol/TurtleSilicon`) currently distributes **unsigned, unnotarized test DMGs** via GitHub Actions (`ci-macos.yml`), not through the upstream `wowsilicon.github.io` site. Sparkle auto-update is disabled.
 
 1. Open **Actions → macOS CI (Build, Test & Unsigned DMG)** on [`Ildourol/TurtleSilicon`](https://github.com/Ildourol/TurtleSilicon/actions) and download the unsigned test DMG artifact (unzip it to get the `.dmg` and `.sha256`).
-2. Quit the app if it is running, open the `.dmg`, and drag `WoWSilicon.app` into `/Applications` (choose **Replace** when updating).
-3. Because test builds are ad-hoc signed and unnotarized, remove macOS's download quarantine flag from the app **and its bundled Wine helpers** (only on builds you trust after verifying `.sha256`):
+2. Verify the DMG against its `.sha256` file. Quit the game and launcher, open the DMG and drag **Tortoise WoW.app** into **Applications**. Choose **Replace** when updating.
+3. Open **Tortoise WoW** from Applications. If macOS cannot verify the developer and you trust this test build, follow [Apple's Open Anyway instructions](https://support.apple.com/en-us/102445) under **System Settings → Privacy & Security**.
+
+If macOS still blocks a bundled Wine helper, the following command removes quarantine from the installed app and its contents. Use it only for a trusted, verified build. Keep the quotes around the path because the name contains a space.
 
 ```sh
-xattr -dr com.apple.quarantine /Applications/WoWSilicon.app
+xattr -dr com.apple.quarantine "/Applications/Tortoise WoW.app"
 ```
 
-*(Alternatively, try opening the app once and click **Open Anyway** in **System Settings → Privacy & Security**; use the `xattr` command above if macOS blocks any bundled Wine helper inside the app.)*
+**No such file?** Check that you copied the app out of the mounted DMG. If you installed it elsewhere, type `xattr -dr com.apple.quarantine` followed by a space, drag the installed app from Finder into Terminal and press Return.
 
 Replacing the `.app` does **not** delete your settings (`~/Library/Application Support/TortoiseSiliconMod/`), your Wine bottle (`~/TortoiseSiliconMod/`), or your game folders.
 
