@@ -131,7 +131,79 @@ final class MainDashboardViewModel: ObservableObject {
         recordLaunchTelemetryIfNeeded()
     }
 
+    @Published var managingRuntime = false
+
+    var runtimeChangesAllowed: Bool {
+        !isWineProcessPollingActive && !isApplyingVanillaTweaks && !isWineConfigurationLoading
+            && !isWineTerminalLoading && !isAudioOutputBusy && wineProcessCount == 0
+            && !isShortcutExportInProgress && !wineMigration.isMigrationInProgress
+    }
+
+    private func persistAndQuit(_ next: VersionManager) throws {
+        guard !versionsPersistenceBlocked else { throw RuntimeSession.fail("Profile storage is unavailable.") }
+        let source = RuntimeSession.home.appendingPathComponent("versions.json")
+        if FileManager.default.fileExists(atPath: source.path) {
+            try FileManager.default.copyItem(at: source, to: source.appendingPathExtension(UUID().uuidString + ".backup"))
+        }
+        try versionStore.save(manager: next)
+        versionsPersistenceBlocked = true
+        NSApplication.shared.terminate(nil)
+    }
+
+    func switchRuntime() async throws {
+        guard RuntimeSession.standard, runtimeChangesAllowed, !versionsPersistenceBlocked,
+              let version = versionManager.currentVersion else { throw RuntimeSession.fail("Profile unavailable or busy.") }
+        let saved = versionManager.alternateProfiles?[version.id]
+        let rosetta = !RuntimeSession.bootRosetta
+        isGameOperationInProgress = true
+        defer { isGameOperationInProgress = false }
+        let target = try await Task.detached {
+            try RuntimeSession.prepare(current: version, saved: saved, toRosetta: rosetta)
+        }.value
+        do {
+            guard versionManager.currentVersion == version else { throw RuntimeSession.fail("Profile changed during setup.") }
+            var next = versionManager
+            try next.switchRuntime(toRosetta: rosetta, target: target)
+            try persistAndQuit(next)
+        } catch {
+            if rosetta && saved == nil {
+                let clone = RuntimeSession.overlay(for: version.id)
+                try FileManager.default.moveItem(at: clone, to: clone.appendingPathExtension(UUID().uuidString))
+            }
+            throw error
+        }
+    }
+
     func selectVersion(id: String) {
+        guard !managingRuntime else { return }
+        if RuntimeSession.standard, let target = versionManager.versions[id],
+           (versionManager.rosettaProfiles?.contains(id) == true) != RuntimeSession.bootRosetta {
+            guard runtimeChangesAllowed else { return }
+            let alert = NSAlert()
+            alert.messageText = "Switch to " + target.displayName + " and quit?"
+            alert.informativeText = "This profile uses another runtime. Reopen Tortoise WoW after switching."
+            alert.addButton(withTitle: "Switch and Quit")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            var next = versionManager
+            next.setCurrentVersion(id: id)
+            let snapshot = next
+            managingRuntime = true
+            Task {
+                defer { managingRuntime = false }
+                do {
+                    try await Task.detached {
+                        try RuntimeSession.ensureIdle()
+                        try RuntimeSession.verify(snapshot.usesDownloadedRuntime)
+                    }.value
+                    guard runtimeChangesAllowed else { throw RuntimeSession.fail("Close all active sessions.") }
+                    try persistAndQuit(snapshot)
+                } catch {
+                    patchFeedback = PatchFeedback(title: "Runtime Switch", message: error.localizedDescription, isError: true)
+                }
+            }
+            return
+        }
         guard id != currentVersionID else { return }
 
         versionManager.setCurrentVersion(id: id)
@@ -140,7 +212,7 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     func addVersion(name: String, baseID: String, wantsLauncher: Bool) {
-        guard let base = VersionManager.profileTemplates[baseID] else { return }
+        guard !managingRuntime, !RuntimeSession.downloaded, let base = VersionManager.profileTemplates[baseID] else { return }
         let newID = UUID().uuidString
         var newVersion = base
         newVersion.id = newID
@@ -155,7 +227,10 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     func removeVersion(id: String) {
-        guard !VersionManager.defaultVersions.keys.contains(id) else { return }
+        guard !managingRuntime, !RuntimeSession.downloaded, !VersionManager.defaultVersions.keys.contains(id) else { return }
+        if versionManager.currentVersionID == id, versionManager.rosettaProfiles?.contains(VersionManager.defaultCurrentVersionID) == true { return }
+        versionManager.rosettaProfiles?.remove(id)
+        versionManager.alternateProfiles?.removeValue(forKey: id)
         versionManager.versions.removeValue(forKey: id)
         if versionManager.currentVersionID == id {
             versionManager.currentVersionID = VersionManager.defaultCurrentVersionID
@@ -195,8 +270,8 @@ final class MainDashboardViewModel: ObservableObject {
         alert.alertStyle = .informational
         alert.messageText = "Choose an Installed Launcher"
         alert.informativeText = "Launcher Path is for the actual installed launcher .exe, not the installer file. If the launcher is not installed yet, use Install Launcher first."
-        alert.addButton(withTitle: "Choose Installed Launcher…")
-        alert.addButton(withTitle: "Install Launcher…")
+        alert.addButton(withTitle: "Choose Installed Launcherâ€¦")
+        alert.addButton(withTitle: "Install Launcherâ€¦")
         alert.addButton(withTitle: "Cancel")
 
         switch alert.runModal() {
@@ -397,6 +472,11 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     func setGamePath(_ url: URL) {
+        guard !RuntimeSession.downloaded, !managingRuntime,
+              !url.resolvingSymlinksInPath().path.hasPrefix(RuntimeSession.home.appendingPathComponent("Clients").path + "/") else {
+            patchFeedback = PatchFeedback(title: "Isolated client", message: "Choose an original game folder with FEX selected.", isError: true)
+            return
+        }
         updateCurrentVersion { version in
             version.gamePath = url.path
             version.executableName = url.lastPathComponent
@@ -424,6 +504,7 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     func clearGamePath() {
+        guard !RuntimeSession.downloaded, !managingRuntime else { return }
         guard canClearGamePath else { return }
         updateCurrentVersion { $0.gamePath = "" }
     }
@@ -441,7 +522,7 @@ final class MainDashboardViewModel: ObservableObject {
         refreshVisualCppRuntimeStatus()
         refreshWineMonoStatus()
         refreshGitStatus()
-        refreshRosettaStatus(promptIfMissing: true)
+        refreshRosettaStatus(promptIfMissing: !BundledWineRuntime.usesFEX())
     }
 
     func completeOptionsSession() {
@@ -476,7 +557,7 @@ final class MainDashboardViewModel: ObservableObject {
                 patchFeedback = PatchFeedback(title: "Migration Failed", message: error.localizedDescription, isError: true)
             }
         }
-        // Reload and persist regardless — either migrated data or defaults
+        // Reload and persist regardless â€” either migrated data or defaults
         let result = versionStore.loadVersionManager()
         versionManager = result.manager
         versionsPersistenceBlocked = result.persistenceBlocked
@@ -580,7 +661,7 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     var canChangeWineBottleLocation: Bool {
-        !wineMigration.isMigrationInProgress
+        !RuntimeSession.standard && !wineMigration.isMigrationInProgress
     }
 
     func selectWineBottleLocation() {
@@ -724,7 +805,7 @@ final class MainDashboardViewModel: ObservableObject {
     }
 
     func launchGame() {
-        guard canLaunch, let currentVersion = versionManager.currentVersion else {
+        guard !managingRuntime, canLaunch, let currentVersion = versionManager.currentVersion else {
             patchFeedback = PatchFeedback(title: "Cannot Launch", message: "Ensure the game path is set and the game patch is applied.", isError: true)
             return
         }
@@ -1247,7 +1328,7 @@ final class MainDashboardViewModel: ObservableObject {
 
         optionAsAltStatusRefreshID += 1
         isOptionAsAltBusy = true
-        optionAsAltStatus = .inProgress(enabled ? "Enabling…" : "Disabling…")
+        optionAsAltStatus = .inProgress(enabled ? "Enablingâ€¦" : "Disablingâ€¦")
         let customVariables = versionManager.currentVersion?.settings.environmentVariables ?? ""
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -1301,7 +1382,7 @@ final class MainDashboardViewModel: ObservableObject {
 
         retinaModeStatusRefreshID += 1
         isRetinaModeBusy = true
-        retinaModeStatus = .inProgress(enabled ? "Enabling…" : "Disabling…")
+        retinaModeStatus = .inProgress(enabled ? "Enablingâ€¦" : "Disablingâ€¦")
         let customVariables = versionManager.currentVersion?.settings.environmentVariables ?? ""
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in

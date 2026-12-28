@@ -262,12 +262,10 @@ enum PatchingStatusChecker {
     }
 
     private static func bundledD3D9Checksum(for driver: VulkanDriver) -> String? {
-        switch driver {
-        case .moltenVK:
-            return moltenVKD3D9Checksum
-        case .kosmicKrisp:
-            return kosmicKrispD3D9Checksum
+        if RuntimeSession.standard {
+            return GraphicsRuntime.expectedHash(driver, fex: !RuntimeSession.downloaded)
         }
+        return driver == .moltenVK ? moltenVKD3D9Checksum : kosmicKrispD3D9Checksum
     }
 
     private static let moltenVKD3D9Checksum = computeBundledD3D9Checksum(for: .moltenVK)

@@ -128,7 +128,7 @@ enum PatchService {
         if fex {
             try updateFEXList(in: gameURL, enabled: siliconPatch)
         } else {
-            try normalizeRootDllMods(in: gameURL)
+            if !RuntimeSession.downloaded { try normalizeRootDllMods(in: gameURL) }
             try updateDllsTxt(in: gameURL, enableLibSiliconPatch: siliconPatch)
         }
 
@@ -573,6 +573,14 @@ enum PatchService {
     }
 
     static func resourceURL(named name: String, extension ext: String?, subdirectory: String) -> URL? {
+        if RuntimeSession.downloaded && subdirectory.hasPrefix("Patching/") {
+            let path = subdirectory + "/" + name + (ext.map { "." + $0 } ?? "")
+            guard StandardRuntime.isSafeRelativePath(path) else { return nil }
+            let file = StandardRuntime.installedRoot.appendingPathComponent(path)
+            guard file.resolvingSymlinksInPath().path.hasPrefix(StandardRuntime.installedRoot.path + "/"),
+                  FileManager.default.fileExists(atPath: file.path) else { return nil }
+            return file
+        }
         for bundle in CandidateBundles.all {
             if let url = bundle.url(forResource: name, withExtension: ext, subdirectory: subdirectory) {
                 return url

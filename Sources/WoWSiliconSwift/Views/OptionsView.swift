@@ -24,6 +24,7 @@ struct OptionsView: View {
                     .fontWeight(.semibold)
                 Spacer()
                 Button("Close", role: .cancel) {
+                    guard !viewModel.managingRuntime else { return }
                     viewModel.completeOptionsSession()
                     onClose()
                 }
@@ -36,6 +37,7 @@ struct OptionsView: View {
                         Text(tab.title).tag(tab)
                     }
                 }
+                .disabled(viewModel.managingRuntime)
                 .pickerStyle(.segmented)
                 .fixedSize(horizontal: true, vertical: false)
                 Spacer()
@@ -83,6 +85,7 @@ struct OptionsView: View {
 
     private var generalSection: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if RuntimeSession.standard { RuntimeSection(model: viewModel) }
             toggleRow(
                 "Enable Metal Hud (show FPS)",
                 binding: viewModel.boolBinding(\.enableMetalHud)

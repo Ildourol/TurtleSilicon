@@ -59,7 +59,7 @@ enum BundledX87Runtime {
         }
 
         let executableURL: URL?
-        if let override = environment[overrideKey]?
+        if !RuntimeSession.standard, let override = environment[overrideKey]?
             .trimmingCharacters(in: .whitespacesAndNewlines),
            !override.isEmpty {
             executableURL = URL(fileURLWithPath: override, isDirectory: false)

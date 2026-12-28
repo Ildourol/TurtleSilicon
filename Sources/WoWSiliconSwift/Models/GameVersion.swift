@@ -631,6 +631,9 @@ struct GameVersion: Codable, Identifiable, Equatable, Sendable {
 struct VersionManager: Codable, Sendable {
     var currentVersionID: String
     var versions: [String: GameVersion]
+    // Absent in pre-Standard profiles. No path or settings are rewritten on decode.
+    var rosettaProfiles: Set<String>? = nil
+    var alternateProfiles: [String: GameVersion]? = nil
 
     static let defaultCurrentVersionID = "vanillasilicon"
     static let genericD3D9TemplateID = "genericd3d9"

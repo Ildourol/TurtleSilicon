@@ -7,6 +7,13 @@ enum BundledWineRuntime {
         resourceURL: URL? = Bundle.main.resourceURL,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> URL? {
+        if RuntimeSession.standard, resourceURL == Bundle.main.resourceURL {
+            if RuntimeSession.downloaded {
+                guard StandardRuntime.installed else { return nil }
+                return RuntimeSession.installedWine
+            }
+            return resourceURL?.appendingPathComponent("Wine", isDirectory: true)
+        }
         if let override = environment[environmentOverride]?
             .trimmingCharacters(in: .whitespacesAndNewlines),
            !override.isEmpty {
@@ -23,6 +30,7 @@ enum BundledWineRuntime {
         guard let rootURL = rootURL(resourceURL: resourceURL, environment: environment) else {
             return nil
         }
+        guard resourceURL != Bundle.main.resourceURL || RuntimeSession.allowExecutable() else { return nil }
         let executableURL = rootURL
             .appendingPathComponent("bin", isDirectory: true)
             .appendingPathComponent("wine", isDirectory: false)
@@ -37,6 +45,7 @@ enum BundledWineRuntime {
         guard let rootURL = rootURL(resourceURL: resourceURL, environment: environment) else {
             return nil
         }
+        guard resourceURL != Bundle.main.resourceURL || RuntimeSession.allowExecutable() else { return nil }
         let executableURL = rootURL
             .appendingPathComponent("bin", isDirectory: true)
             .appendingPathComponent("wineserver", isDirectory: false)
@@ -88,6 +97,11 @@ enum BundledWineRuntime {
         result = BundledX87Runtime.removingWineEnvironmentKeys(from: result)
         for key in graphicsEnvironmentKeys { result.removeValue(forKey: key) }
         result["WINEPREFIX"] = winePrefixURL.path
+        if RuntimeSession.standard {
+            let cache = winePrefixURL.appendingPathComponent("graphics-cache")
+            result["DXVK_STATE_CACHE_PATH"] = cache.path
+            result["MESA_SHADER_CACHE_DIR"] = cache.path
+        }
         guard let rootURL = rootURL(
             resourceURL: resourceURL,
             environment: environment
@@ -141,7 +155,7 @@ enum BundledWineRuntime {
     ]
 
     static let protectedEnvironmentKeys: Set<String> = [
-        "WINEPREFIX",
+        "WINEPREFIX", "DXVK_STATE_CACHE_PATH", "MESA_SHADER_CACHE_DIR", "WINEDLLOVERRIDES",
         "DYLD_LIBRARY_PATH",
         "WOWSILICON_SPATIAL_AUDIO_CONTROL",
         "WOWSILICON_NORMALIZE_AUDIO_CONTROL"

@@ -112,6 +112,8 @@ final class LaunchService: @unchecked Sendable {
         try Task.checkCancellation()
         let preparation = Task.detached(priority: .userInitiated) { [self] in
             try Task.checkCancellation()
+            try RuntimeSession.validateClient(version)
+            if RuntimeSession.downloaded { try RuntimeSession.verify(true) }
             if version.settings.enableVanillaTweaks,
                let mismatch = checkVersionMismatch(for: version) {
                 throw LaunchServiceError.versionMismatch(mismatch.base, mismatch.tweaked)

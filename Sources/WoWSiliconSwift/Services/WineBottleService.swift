@@ -38,6 +38,9 @@ enum WineBottleService {
         prefs: UserPrefs = UserPrefsStore().load(),
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> URL {
+        if RuntimeSession.standard && homeDirectory == FileManager.default.homeDirectoryForCurrentUser {
+            return RuntimeSession.selectedBottle
+        }
         let path = prefs.wineBottlePath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !path.isEmpty else { return defaultBottleURL(homeDirectory: homeDirectory) }
         return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
