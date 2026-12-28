@@ -1,6 +1,10 @@
-# DXVK builds used by WoWSilicon
+# DXVK builds for Tortoise WoW
 
-WoWSilicon bundles separate Direct3D 9 builds for the two Vulkan drivers:
+[Tortoise WoW installation and update instructions](../../README.md#install-or-update)
+
+The FEX package stages the matching DLL from the [pinned preview archive](../../Packaging/WineRuntime/preview-runtime-lock.json). These source build notes are for maintainers.
+
+The inherited WoWSilicon source includes separate Direct3D 9 builds for the two Vulkan drivers:
 
 - `Patching/d9vk/d3d9.dll` is the macOS D9VK 1.10.3 build for MoltenVK,
   with the hardware cursor scaling patch from `tairasu/d9vk` commit `7437b616`.

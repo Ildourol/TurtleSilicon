@@ -1,5 +1,7 @@
 # Role and skill routing
 
+[Tortoise WoW installation and update instructions](../README.md#install-or-update)
+
 Paths are relative to the repository root. Read only the role card and skills required for the task. Role cards and skills are portable Markdown instructions; treat them as explicit checklists, not as guarantees that a provider auto-discovers or executes them.
 
 For **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`), load the relevant role card and its primary skills explicitly at the start of a task. Use an independent review pass (`qa-security`) when more than one agent is available; otherwise do the second pass yourself and mark it as self-review.
@@ -51,7 +53,9 @@ For **Tortoise Silicon Mod** (`Ildourol/TurtleSilicon`), load the relevant role 
 8. Ask `qa-security` for independent review, or perform a labelled self-review of the diff, failure paths and rollback if working alone.
 9. Complete the handoff using [templates/handoff.md](../docs/migration/templates/handoff.md) and update state only when you own the shared index.
 
-## Copy-paste T3 request examples for Stage 1
+## Historical Stage 1 examples
+
+Check [current status](../docs/migration/CURRENT-STATE.md) before using these examples. Their branch names and commits refer to earlier work.
 
 Use these as bounded starting points. Adjust the base SHA only after confirming it with `git rev-parse HEAD`. Never include live game folders, Wine bottles, `~/Library/Application Support/WoWSilicon` or credentials in scope.
 

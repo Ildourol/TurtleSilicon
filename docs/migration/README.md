@@ -1,5 +1,7 @@
 # Tortoise Silicon Mod Handbook
 
+[Tortoise WoW installation and update instructions](../../README.md#install-or-update)
+
 Start here to onboard in under 10 minutes. This handbook governs **Tortoise Silicon Mod**, built in the fork [`Ildourol/TurtleSilicon`](https://github.com/Ildourol/TurtleSilicon) on top of [`WoWSilicon/WoWSilicon`](https://github.com/WoWSilicon/WoWSilicon) at commit `2d383ffa0e01faa4a768c2bacb2c635c6c0c2e0e`.
 
 ## 10-Minute Onboarding
@@ -7,7 +9,7 @@ Start here to onboard in under 10 minutes. This handbook governs **Tortoise Sili
 1. Read [AGENTS.md](../../AGENTS.md) for hard boundaries, verified commands, and role ownership.
 2. Check [CURRENT-STATE.md](CURRENT-STATE.md) for what is verified today, open blockers, and the next T3 task.
 3. Read [BASELINES.md](BASELINES.md) — **note the critical finding:** `2d383ff` is `3.2.2` + two telemetry commits (x86_64 Wine 11.13, mtld3d v0.7.0), **not** the advertised Preview 3.3.0 FEX/ARM64 runtime.
-4. Review [ISOLATION.md](ISOLATION.md) before ever launching a build — `MigrationService.swift` collides with the directory name `TurtleSilicon`.
+4. Review [ISOLATION.md](ISOLATION.md) before launching a build — automatic legacy migration is disabled in this fork.
 5. Pick the next ready task from [TASKS.md](TASKS.md) and load the matching role card from [agents/README.md](../../agents/README.md) and skill from `.agents/skills/<slug>/SKILL.md`.
 
 ## Priorities (In Order)
@@ -32,12 +34,7 @@ Start here to onboard in under 10 minutes. This handbook governs **Tortoise Sili
 
 ## Current Stage & Next Task
 
-- **Stage:** Stage 0 — Documentation & Tooling Foundation (complete once final checks pass; **no production code modified**).
-- **Key Blockers Before Stage 1 Launch:**
-  - Confirm actual runtime baseline decision (stay on x86_64 Wine 11.13 r17 / mtld3d v0.7.0 vs wait for/obtain Preview 3.3.0 FEX/ARM64 source — see [ADR-002](decisions/ADR-002.md)).
-  - Neutralize `MigrationService` (`legacyDirectoryName = "TurtleSilicon"`), upstream Sparkle feed/key, `telemetry.wowsilicon.workers.dev`, and `.github/workflows/release.yml` upstream publishing targets.
-  - Scope `forceQuitWine()` strictly to this app's bottle/process tree before any live test launch.
-- **Next Task:** `TS-01` — Establish isolated identity, defaults, App Support, bottle, and log paths (see [CURRENT-STATE.md](CURRENT-STATE.md) for the copy-paste T3 prompt).
+The default branch is `tortoise`. The Preview 3.3.0 package uses ARM64 Wine 11.13 r18 with FEX on macOS 26.5 or later. The table above describes the inherited baseline. See [current status](CURRENT-STATE.md) for remaining tests and [runtime integrity](../build/WINE_RUNTIME_INTEGRITY.md) for the packaging checks.
 
 ## Document Map
 
