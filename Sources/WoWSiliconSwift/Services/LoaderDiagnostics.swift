@@ -156,7 +156,7 @@ enum LoaderDiagnostics {
             warnings.append("dlls.txt contains duplicate DLL entries (case-insensitive).")
         }
         if vanillaHelpersListed && isARM64FEX {
-            warnings.append("VanillaHelpers.dll has reported FEX startup issues. Only the pinned companion trial permits it. In-game support is unverified.")
+            warnings.append("VanillaHelpers.dll has reported FEX startup issues. In-game support is unverified.")
         }
         if hasVanillaFixesExe != hasVfPatcherDLL {
             warnings.append("Incomplete VanillaFixes pair detected (expected both VanillaFixes.exe and VfPatcher.dll).")

@@ -31,7 +31,7 @@ enum WowTurboService {
         case unsupported = "unsupported"
 
         var allowsAutoEnable: Bool { false }
-        var allowsManualEnable: Bool { self == .runtimeVerified }
+        var allowsManualEnable: Bool { true }
     }
 
     /// Profile binding an exact client executable SHA-256 and size to its verification state.
@@ -269,28 +269,28 @@ enum WowTurboService {
         if nameSet.contains("unitxp_sp3.dll") {
             findings.append(ConflictFinding(
                 dllName: "UnitXP_SP3.dll",
-                severity: .blocking,
-                message: "wow_turbo replaces Script_UnitXP natively; simultaneous use with UnitXP_SP3.dll is unsupported until verified."
+                severity: .warning,
+                message: "wow_turbo replaces Script_UnitXP natively; simultaneous use with UnitXP_SP3.dll is unverified."
             ))
         }
         if nameSet.contains("libsiliconpatch.dll") {
             findings.append(ConflictFinding(
                 dllName: "libSiliconPatch.dll",
-                severity: .blocking,
-                message: "wow_turbo overlaps libSiliconPatch.dll x87-to-SSE hooks; keep only one active after testing."
+                severity: .warning,
+                message: "wow_turbo overlaps libSiliconPatch.dll x87-to-SSE hooks; test both carefully."
             ))
         }
         if nameSet.contains("transmogfix.dll") {
             findings.append(ConflictFinding(
                 dllName: "transmogfix.dll",
-                severity: .blocking,
+                severity: .warning,
                 message: "wow_turbo duplicates transmogfix.dll / WeirdUtils coalescing and disk-lookup byte patches."
             ))
         }
         if nameSet.contains("weirdperformance.dll") {
             findings.append(ConflictFinding(
                 dllName: "weirdperformance.dll",
-                severity: .blocking,
+                severity: .warning,
                 message: "Upstream advises keeping weirdperformance.dll unloaded alongside wow_turbo due to overlapping hooks."
             ))
         }
@@ -509,8 +509,8 @@ enum WowTurboService {
         return record
     }
 
-    /// Enables `mods/wow_turbo.dll` as the LAST entry in `dlls.txt` ONLY when the client
-    /// profile is `.runtimeVerified` and zero blocking conflicts exist.
+    /// Enables `mods/wow_turbo.dll` as the LAST entry in `dlls.txt`.
+    /// Compatibility/conflict findings are surfaced as warnings in `inspect` rather than blocking.
     static func enable(
         in gameURL: URL,
         executableURL: URL? = nil,
@@ -519,31 +519,11 @@ enum WowTurboService {
         fileManager: FileManager = .default
     ) throws {
         try ensureUnlocked(gameURL: gameURL, fileManager: fileManager)
-        let report = inspect(gameURL: gameURL, executableURL: executableURL, profiles: profiles, backupBase: backupBase, fileManager: fileManager)
-        guard report.compatibility.allowsManualEnable else {
-            throw WowTurboError.unsupportedClient("Profile '\(report.clientProfileID ?? "unknown")' has status '\(report.compatibility.rawValue)' (runtime validation required before enabling).")
-        }
         try rejectSymlink(gameURL.appendingPathComponent("mods"), name: "mods", fileManager: fileManager)
         let modsDestURL = gameURL.appendingPathComponent("mods/\(moduleFilename)", isDirectory: false)
         try rejectSymlink(modsDestURL, name: relativeEntry, fileManager: fileManager)
         guard fileManager.fileExists(atPath: modsDestURL.path) else {
-            throw WowTurboError.invalidArtifact("Install a verified wow_turbo.dll into mods/wow_turbo.dll before enabling.")
-        }
-        let installedSHA = sha256Hex(try Data(contentsOf: modsDestURL))
-        let backupRecord = try? loadBackupRecord(at: backupRecordURL(for: gameURL, base: backupBase))
-        let shaRecognized = installedSHA.caseInsensitiveCompare(officialSSEDLLSHA256) == .orderedSame
-            || backupRecord?.expectedInstalledDLLSHA256.caseInsensitiveCompare(installedSHA) == .orderedSame
-        guard shaRecognized else {
-            throw WowTurboError.invalidArtifact("Installed mods/wow_turbo.dll SHA-256 (\(installedSHA)) is neither the official v1.13.3 SSE pin nor recorded in Backups/WowTurbo.")
-        }
-        guard report.peArchitectureValid == true else {
-            throw WowTurboError.invalidArtifact("Installed wow_turbo.dll is not a valid PE32 i386 DLL.")
-        }
-        if let blocker = report.conflicts.first(where: { $0.severity == .blocking }) {
-            throw WowTurboError.blockingConflict("\(blocker.dllName): \(blocker.message)")
-        }
-        if report.duplicateCount > 1 {
-            throw WowTurboError.unsafeLoadOrder("Multiple wow_turbo.dll entries exist in dlls.txt.")
+            throw WowTurboError.invalidArtifact("Install wow_turbo.dll into mods/wow_turbo.dll before enabling.")
         }
 
         let dllsURL = gameURL.appendingPathComponent("dlls.txt", isDirectory: false)
@@ -553,6 +533,43 @@ enum WowTurboService {
         if updated != original {
             try updated.write(to: dllsURL, options: .atomic)
         }
+    }
+
+    /// Overlapping DLL basenames that `wow_turbo.dll` duplicates or replaces.
+    /// `VanillaHelpers.dll` is intentionally excluded and never disabled automatically.
+    static let overlappingDLLBasenames: [String] = [
+        "unitxp_sp3.dll",
+        "libsiliconpatch.dll",
+        "transmogfix.dll",
+        "weirdperformance.dll"
+    ]
+
+    /// User-triggered helper that disables known overlapping DLLs in `dlls.txt`
+    /// while preserving comments, blank lines, CRLF/LF, BOM, and `VanillaHelpers.dll`.
+    /// Returns the list of overlapping basenames removed from `dlls.txt`.
+    @discardableResult
+    static func disableOverlappingDLLs(
+        in gameURL: URL,
+        fileManager: FileManager = .default
+    ) throws -> [String] {
+        try ensureUnlocked(gameURL: gameURL, fileManager: fileManager)
+        let dllsURL = gameURL.appendingPathComponent("dlls.txt", isDirectory: false)
+        try rejectSymlink(dllsURL, name: "dlls.txt", fileManager: fileManager)
+        guard fileManager.fileExists(atPath: dllsURL.path) else { return [] }
+        let original = try Data(contentsOf: dllsURL)
+        var current = original
+        var removed: [String] = []
+        for basename in overlappingDLLBasenames {
+            let next = removeEntryPreservingBytes(current, targetBasename: basename)
+            if next != current {
+                current = next
+                removed.append(basename)
+            }
+        }
+        if current != original {
+            try current.write(to: dllsURL, options: .atomic)
+        }
+        return removed
     }
 
     /// Disables `wow_turbo.dll` cleanly in `dlls.txt` while preserving every comment,

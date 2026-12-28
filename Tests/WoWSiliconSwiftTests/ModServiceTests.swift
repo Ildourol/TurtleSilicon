@@ -58,17 +58,16 @@ final class ModServiceTests: XCTestCase {
         let bytes = Data("# off.dll\r\nVanillaHelpers.dll\r\nTortoiseCamera.dll\r\nUnitXP_SP3.dll\r\n".utf8)
         try bytes.write(to: list)
         let lines = ModService.loaderSummary(in: root, fex: true)
-        XCTAssertEqual(lines.first, "1. vanillahelpers.dll - missing, blocked on FEX")
+        XCTAssertEqual(lines.first, "1. vanillahelpers.dll - missing")
         XCTAssertTrue(lines.contains { $0.contains("respect_unitxp_offsets") })
         XCTAssertNil(ModService.activationBlock("VanillaHelpers.dll", fex: false))
-        XCTAssertNotNil(ModService.activationBlock("WINEROSETTA.DLL", fex: true))
+        XCTAssertNil(ModService.activationBlock("WINEROSETTA.DLL", fex: true))
         for name in ["VanillaHelpers.dll", "TortoiseCamera.dll"] {
             let file = root.appendingPathComponent(name)
             try Data("fixture".utf8).write(to: file)
-            XCTAssertThrowsError(try ModService.installMod(from: file, version: makeVersion(gameURL: root), supportsDLL: true))
-            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("mods/" + name).path))
+            XCTAssertNoThrow(try ModService.installMod(from: file, version: makeVersion(gameURL: root), supportsDLL: true))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("mods/" + name).path))
         }
-        XCTAssertEqual(try Data(contentsOf: list), bytes)
     }
 
     func testInstallModRejectsNonDLLFile() throws {

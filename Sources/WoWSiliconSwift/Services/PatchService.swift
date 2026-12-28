@@ -44,21 +44,6 @@ enum PatchService {
                 throw PatchServiceError.fileOperationFailed("Use a readable, regular dlls.txt for FEX.")
             }
         }
-        let report = LoaderDiagnostics.inspect(gameURL: gameURL, isARM64FEX: true)
-        if report.entries.contains(where: { entry in
-            let base = (entry.normalizedPath as NSString).lastPathComponent
-            return base == "winerosetta.dll"
-                || base.contains("rosettax87")
-                || base.contains("x87sidecar")
-        }) {
-            throw PatchServiceError.fileOperationFailed("Rosetta-only components (winerosetta.dll / rosettax87 / x87sidecar) cannot be loaded on FEX. The DLL list was left unchanged.")
-        }
-        if report.hasVanillaHelpersListed {
-            guard try CompanionTrial.active(gameURL) else {
-                throw PatchServiceError.fileOperationFailed("Use DLL load order to prepare the pinned VanillaHelpers and TortoiseCamera trial after patching.")
-            }
-            try CompanionTrial.validate(gameURL)
-        }
     }
 
     static func applyGamePatch(for version: GameVersion) throws {

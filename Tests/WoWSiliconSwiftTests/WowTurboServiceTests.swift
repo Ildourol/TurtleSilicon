@@ -13,11 +13,11 @@ final class WowTurboServiceTests: XCTestCase {
         try super.tearDownWithError()
     }
 
-    func testDefaultProfilesFailClosedAndNeverAutoEnable() {
+    func testDefaultProfilesAllowManualEnableAndNeverAutoEnable() {
         XCTAssertFalse(WowTurboService.knownClientProfiles.isEmpty)
         for profile in WowTurboService.knownClientProfiles {
             XCTAssertFalse(profile.status.allowsAutoEnable)
-            XCTAssertFalse(profile.status.allowsManualEnable)
+            XCTAssertTrue(profile.status.allowsManualEnable)
         }
         let p7979 = WowTurboService.knownClientProfiles.first { $0.sha256.hasPrefix("4cbd65eb") }
         XCTAssertEqual(p7979?.status, .signatureMatchedPendingRuntime)
@@ -76,8 +76,8 @@ final class WowTurboServiceTests: XCTestCase {
         let (findings, isLast, dupCount) = WowTurboService.evaluateConflicts(activeEntries: active)
         XCTAssertTrue(isLast)
         XCTAssertEqual(dupCount, 1)
-        XCTAssertTrue(findings.contains { $0.dllName == "UnitXP_SP3.dll" && $0.severity == .blocking })
-        XCTAssertTrue(findings.contains { $0.dllName == "transmogfix.dll" && $0.severity == .blocking })
+        XCTAssertTrue(findings.contains { $0.dllName == "UnitXP_SP3.dll" && $0.severity == .warning })
+        XCTAssertTrue(findings.contains { $0.dllName == "transmogfix.dll" && $0.severity == .warning })
         XCTAssertTrue(findings.contains { $0.dllName == "VanillaHelpers.dll" && $0.severity == .warning && $0.message.contains("never disabled") })
         XCTAssertTrue(findings.contains { $0.dllName == "SuperWoWhook.dll" && $0.severity == .informational })
         XCTAssertTrue(findings.contains { $0.dllName == "nampower.dll" && $0.severity == .informational })
@@ -199,7 +199,7 @@ final class WowTurboServiceTests: XCTestCase {
         ))
     }
 
-    func testEnableBlocksOnActiveUnitXPOverlap() throws {
+    func testEnableAllowsActiveUnitXPOverlapAndAppendsLast() throws {
         let gameDir = try makeTempDir()
         let backupBase = try makeTempDir()
         let sourceDir = try makeTempDir()
@@ -228,17 +228,17 @@ final class WowTurboServiceTests: XCTestCase {
             profiles: [verified],
             backupBase: backupBase
         )
-        XCTAssertThrowsError(try WowTurboService.enable(
+        XCTAssertNoThrow(try WowTurboService.enable(
             in: gameDir,
             executableURL: exeURL,
             profiles: [verified],
             backupBase: backupBase
         ))
-        // Original UnitXP_SP3.dll line must stay untouched.
-        XCTAssertEqual(try Data(contentsOf: gameDir.appendingPathComponent("dlls.txt")), Data("UnitXP_SP3.dll\n".utf8))
+        // Original UnitXP_SP3.dll line must stay preserved before mods/wow_turbo.dll.
+        XCTAssertEqual(try Data(contentsOf: gameDir.appendingPathComponent("dlls.txt")), Data("UnitXP_SP3.dll\nmods/wow_turbo.dll\n".utf8))
     }
 
-    func testModServiceRefusesGenericSingleFileInstallForWowTurbo() throws {
+    func testModServiceAllowsGenericSingleFileInstallForWowTurbo() throws {
         let gameDir = try makeTempDir()
         let sourceDLL = gameDir.appendingPathComponent("wow_turbo.dll")
         try makeSyntheticPE32DLL(payload: "turbo").write(to: sourceDLL)
@@ -252,7 +252,23 @@ final class WowTurboServiceTests: XCTestCase {
             supportsDLLLoading: true,
             usesRosettaPatching: true
         )
-        XCTAssertThrowsError(try ModService.installMod(from: sourceDLL, version: version, supportsDLL: true))
+        XCTAssertNoThrow(try ModService.installMod(from: sourceDLL, version: version, supportsDLL: true))
+    }
+
+    func testDisableOverlappingDLLsPreservesVanillaHelpersAndFormatting() throws {
+        let gameDir = try makeTempDir()
+        let dllsURL = gameDir.appendingPathComponent("dlls.txt")
+        let original = Data([0xef, 0xbb, 0xbf]) + Data("# keep\r\nVanillaHelpers.dll\r\nUnitXP_SP3.dll\r\ntransmogfix.dll\r\nmods/wow_turbo.dll\r\n".utf8)
+        try original.write(to: dllsURL)
+
+        let removed = try WowTurboService.disableOverlappingDLLs(in: gameDir)
+        XCTAssertEqual(removed, ["unitxp_sp3.dll", "transmogfix.dll"])
+        let updated = String(decoding: try Data(contentsOf: dllsURL), as: UTF8.self)
+        XCTAssertTrue(updated.contains("# keep"))
+        XCTAssertTrue(updated.contains("VanillaHelpers.dll"))
+        XCTAssertTrue(updated.contains("mods/wow_turbo.dll"))
+        XCTAssertFalse(updated.contains("UnitXP_SP3.dll"))
+        XCTAssertFalse(updated.contains("transmogfix.dll"))
     }
 
     func testRollbackRemovesCreatedDllsTxtWhenAbsentBeforeInstall() throws {

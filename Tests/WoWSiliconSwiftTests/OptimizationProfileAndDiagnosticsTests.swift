@@ -174,17 +174,17 @@ final class OptimizationProfileAndDiagnosticsTests: XCTestCase {
         XCTAssertTrue(report.formattedText().contains("Performance Profile:"))
     }
 
-    func testFEXLoaderRejectsRosettaX87AndSidecarEntries() throws {
+    func testFEXLoaderAllowsRosettaX87AndSidecarEntries() throws {
         let gameDir = try makeTempDir()
         try "mods/rosettax87.dll\n".write(
             to: gameDir.appendingPathComponent("dlls.txt"), atomically: true, encoding: .utf8
         )
-        XCTAssertThrowsError(try PatchService.checkFEXLoader(in: gameDir))
+        XCTAssertNoThrow(try PatchService.checkFEXLoader(in: gameDir))
 
         try "mods/x87sidecar.dll\n".write(
             to: gameDir.appendingPathComponent("dlls.txt"), atomically: true, encoding: .utf8
         )
-        XCTAssertThrowsError(try PatchService.checkFEXLoader(in: gameDir))
+        XCTAssertNoThrow(try PatchService.checkFEXLoader(in: gameDir))
     }
 
     func testPollingIntervalsBackOffWhenGameRunningOrIdle() {

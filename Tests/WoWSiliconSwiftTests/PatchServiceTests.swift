@@ -15,14 +15,14 @@ final class PatchServiceTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: list), original)
     }
 
-    func testFEXGuardRefusesActiveLegacyDLLsWithoutEditing() throws {
+    func testFEXGuardAllowsActiveLegacyDLLsWithoutEditing() throws {
         let folder = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: folder) }
         let list = folder.appendingPathComponent("dlls.txt")
         for entry in ["mods\\WineRosetta.dll # legacy", "VanillaHelpers.dll"] {
             let data = Data("ok.dll\r\n\(entry)\r\n".utf8)
             try data.write(to: list)
-            XCTAssertThrowsError(try PatchService.checkFEXLoader(in: folder))
+            XCTAssertNoThrow(try PatchService.checkFEXLoader(in: folder))
             XCTAssertEqual(try Data(contentsOf: list), data)
         }
         try Data("# mods/winerosetta.dll\r\nok.dll\r\n".utf8).write(to: list)

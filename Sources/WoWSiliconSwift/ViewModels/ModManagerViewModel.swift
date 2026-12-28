@@ -13,6 +13,8 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
     }
 
     @Published private(set) var loaderLines: [String] = []
+    @Published private(set) var wowTurboReport: WowTurboService.InspectionReport?
+    @Published private(set) var mpqPatchReport: MPQAndPatchInspectionReport?
     let usesFEX = BundledWineRuntime.usesFEX()
 
     @Published var mods: [ModInfo] = []
@@ -71,6 +73,59 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
         }
     }
 
+    func disableOverlappingDLLsForWowTurbo() {
+        guard supportsDLL, !version.profileKind.isUnknown, !isPerformingAction,
+              let root = version.gameDirectoryURL else { return }
+        isPerformingAction = true
+        Task {
+            defer { isPerformingAction = false }
+            do {
+                let removed = try await Task.detached {
+                    try WowTurboService.disableOverlappingDLLs(in: root)
+                }.value
+                if removed.isEmpty {
+                    alert = ManagerAlert(message: "No overlapping DLLs were active in dlls.txt.")
+                } else {
+                    alert = ManagerAlert(message: "Disabled overlapping DLLs: \(removed.joined(separator: ", ")). VanillaHelpers.dll was preserved.")
+                }
+                refresh()
+            } catch {
+                alert = ManagerAlert(message: error.localizedDescription)
+                refresh()
+            }
+        }
+    }
+
+    func rollbackWowTurbo() {
+        guard !isPerformingAction, let root = version.gameDirectoryURL else { return }
+        isPerformingAction = true
+        Task {
+            defer { isPerformingAction = false }
+            do {
+                try await Task.detached {
+                    try WowTurboService.rollback(in: root)
+                }.value
+                alert = ManagerAlert(message: "wow_turbo rollback complete.")
+                refresh()
+            } catch {
+                alert = ManagerAlert(message: error.localizedDescription)
+                refresh()
+            }
+        }
+    }
+
+    func inspectMPQAndPatch() {
+        guard !isPerformingAction else { return }
+        let versionCopy = version
+        let fex = usesFEX
+        Task.detached { [weak self] in
+            let report = MPQAndPatchInspector.inspect(version: versionCopy, isARM64FEX: fex)
+            Task { @MainActor in
+                self?.mpqPatchReport = report
+            }
+        }
+    }
+
     func refresh() {
         status = .loading("Scanning mods…")
         Task.detached { [weak self] in
@@ -81,9 +136,13 @@ final class ModManagerViewModel: ObservableObject, Identifiable {
                 let lines = self.version.gameDirectoryURL.map {
                     ModService.loaderSummary(in: $0, fex: self.usesFEX)
                 } ?? []
+                let turboReport = self.version.gameDirectoryURL.map {
+                    WowTurboService.inspect(gameURL: $0, executableURL: self.version.gameExecutableURL)
+                }
                 Task { @MainActor in
                     self.trialActive = active
                     self.loaderLines = lines
+                    self.wowTurboReport = turboReport
                     self.mods = mods
                     self.status = .ready
                 }
