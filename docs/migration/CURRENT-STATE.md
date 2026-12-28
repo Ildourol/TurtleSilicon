@@ -2,6 +2,26 @@
 
 **Updated:** 2026-12-28. Default branch: tortoise. Historic main remains at 2d383ff.
 
+## 0.4.0 graphics & frame-pacing offline prep (branched from `5721643`)
+
+Branch `feat/0.4.0-graphics-frame-pacing` (on top of `5721643`; `feat/0.2.0-dll-manager` `74423a4` and `feat/0.3.0-runtime-efficiency` `5721643` untouched; manifests/locks/`optimization-registry.json` locked; `WowTurbo`, `VanillaHelpers.dll`, `ComfyAtmosphere`, INTZ, and advanced MSAA untouched/disabled; no pushes, tags, or CI runs):
+
+- `bfc9556` — `ConfigService` & `ConfigServiceTests` (`Sources/WoWSiliconSwift/Services/ConfigService.swift`, `Tests/WoWSiliconSwiftTests/ConfigServiceTests.swift`): added non-creating `existingConfigFileURL(for:)` so `readGraphicsSettings(for:)` performs zero writes (no longer creates `WTF/` on inspection) and decodes ISO Latin-1 via `readConfigText(from:)`; anchored `readSetting` to line start (`(?im)^[ \t]*SET[ \t]+`) to ignore commented `SET` lines; preserved CRLF and encoding across `updateMtld3dSetting` and `applyMtld3dSettings` (with symlink resolution); added 4 unit tests covering zero-write read, commented/Latin-1 read, CRLF/comment preservation in `mtld3d.conf`, and repeated save / backend switch round-trip.
+- `fc81266` — `DXVKConfigService` & `DXVKConfigServiceTests` (`Sources/WoWSiliconSwift/Services/DXVKConfigService.swift`, `Tests/WoWSiliconSwiftTests/DXVKConfigServiceTests.swift`): added `DXVKConfigServiceError.readFailed` so unreadable/non-decodable existing `dxvk.conf` is never silently overwritten; resolved symlinks on `dxvk.conf`/`mtld3d.conf`; preserved ISO Latin-1 encoding and CRLF line endings in `updateCursorSizeLine`/`removeCursorSizeLine`; matched `d3d9.enlargeHardwareCursor` key exactly (ignoring `#`/`;` comments and prefix collisions); rolled back `dxvk.conf` (restore original bytes or remove if newly created) if `mtld3d.conf` update fails; added 4 unit tests.
+- `92ac759` — `GraphicsSectionView` (`Sources/WoWSiliconSwift/Views/GraphicsSectionView.swift`): updated `vulkanDriverLabel(_:)` to append `(unavailable)` when a Vulkan driver is supported on the current macOS version but its manifest URL is missing. Confirmed zero config writes on status display and experimental graphics remain off by default.
+
+**Deferred / pending macOS & M4 verification:**
+- `RetinaModeService.swift`: live `wineserver` guard (`WineProcessMonitor.processIDs(inBottle:)`) and UUID batch filename verified present; external display/sleep recovery, exact-key matching (`"RetinaMode"="Y"`/`"N"` vs substring match) in `isRetinaModeEnabledFast()`, and rollback if `setRegistryValueFast` fails after `runBatch` are deferred pending macOS testing.
+- `ConfigService.applyGraphicsSettings` still calls `applyMtld3dSettings` on `.d9vk` switches solely to reset `color.hdr.enable = false` when reverting from `.mtld3d`.
+- No Metal vs DXVK FPS, p95/p99 frame-time, cursor alignment, Retina, focus, sleep, or external display recovery measurements exist yet (require macOS CI `swift test` + isolated M4 runs).
+
+**Offline verification (Windows — not macOS/GPU verification):**
+- `python scripts/check-migration-docs.py` — exit `0` (`Handbook OK. Tasks 17 test routes 105 skills 16`)
+- `python scripts/ci/check-linux-static.py` — exit `0` (`21 checks, 0 failed, 2 warning(s), 0 notice(s)`)
+- `python -m unittest discover -s scripts/ci/tests` — exit `0` (`Ran 68 tests in 5.761s`, `OK (skipped=1)`)
+- `git diff --check` — exit `0`
+- Swift delimiter/comment/string/interpolation balance check on all 5 `.swift` files modified since `5721643` — exit `0` (5/5 `OK`).
+
 ## 0.3.0 efficiency follow-up to 74423a4
 
 Branch `feat/0.3.0-runtime-efficiency` (on top of frozen `74423a4`; `feat/0.2.0-dll-manager` untouched, no pushes/tags/CI runs, `WowTurbo` disabled, zero bundled runtimes):
